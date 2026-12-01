@@ -1,0 +1,142 @@
+{{/*
+Non-secret configuration values (mirrors legacy user-console pattern — only
+non-sensitive settings here, secrets come from Vault-backed Secrets via envFrom).
+*/}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "control_plane.fullname" . }}-env
+  labels:
+    {{- include "control_plane.labels" . | nindent 4 }}
+data:
+  # --- App / runtime ---
+  APP_ENV: {{ .Values.app.env | quote }}
+  LOG_LEVEL: {{ .Values.app.logLevel | quote }}
+  CUSTOMER: {{ .Values.app.customer | quote }}
+  CORS_ORIGINS: {{ .Values.app.corsOrigins | quote }}
+  PUBLIC_BASE_URL: {{ .Values.app.publicBaseUrl | quote }}
+  STATIC_ROOT: {{ .Values.app.staticRoot | quote }}
+  RUN_MIGRATIONS_ON_STARTUP: {{ .Values.app.runMigrationsOnStartup | quote }}
+  # When true AND APP_ENV != production, get_current_principal
+  # returns a synthetic admin without checking Keycloak. NEVER set this
+  # in production. The chart defaults it to "false" so a fresh install
+  # is safe.
+  DISABLE_AUTH_FOR_DEV: {{ .Values.app.disableAuthForDev | default false | quote }}
+
+  # --- Database (non-secret parts) ---
+  DB_HOST: {{ .Values.db.host | quote }}
+  DB_PORT: {{ .Values.db.port | quote }}
+  DB_USER: {{ .Values.db.user | quote }}
+  DB_NAME: {{ .Values.db.database | quote }}
+  DB_SCHEMA: {{ .Values.db.schema | quote }}
+
+  # --- Keycloak (non-secret parts) ---
+  KEYCLOAK_ISSUER: {{ .Values.keycloak.issuer | quote }}
+  KEYCLOAK_REALM: {{ .Values.keycloak.realm | quote }}
+  KEYCLOAK_CLIENT_ID: {{ .Values.keycloak.publicClientId | quote }}
+  KEYCLOAK_AUDIENCE: {{ .Values.keycloak.audience | quote }}
+  KEYCLOAK_ADMIN_GROUP: {{ .Values.keycloak.adminGroup | quote }}
+  KEYCLOAK_DATA_PLATFORM_GROUP: {{ .Values.keycloak.dataPlatformGroup | quote }}
+  CI_OIDC_CLIENT_ID: {{ .Values.keycloak.ciClientId | default "fast2dev-cicd" | quote }}
+  {{- if .Values.keycloak.url }}
+  KEYCLOAK_URL: {{ .Values.keycloak.url | quote }}
+  {{- end }}
+  {{- if .Values.keycloak.adminUrl }}
+  KEYCLOAK_ADMIN_URL: {{ .Values.keycloak.adminUrl | quote }}
+  {{- end }}
+  {{- if .Values.stackgres.adminUrl }}
+  STACKGRES_ADMIN_URL: {{ .Values.stackgres.adminUrl | quote }}
+  {{- end }}
+
+  # --- DWH ---
+  PLATFORM_DWH: {{ .Values.dwh.type | quote }}
+  BQ_AUDIT_ENABLED: {{ .Values.bq.auditEnabled | quote }}
+  BQ_AUDIT_WAREHOUSE_DATASET: {{ .Values.bq.auditWarehouseDataset | quote }}
+  BQ_AUDIT_WAREHOUSE_PROJECT: {{ .Values.bq.auditWarehouseProject | quote }}
+  BQ_AUDIT_WAREHOUSE_DATASET_REGION: {{ .Values.bq.auditWarehouseRegion | quote }}
+  BQ_AUDIT_MONITORING_DATASET: {{ .Values.bq.monitoringDataset | quote }}
+  BQ_AUDIT_BILLING_EXPORT_ENABLED: {{ .Values.bq.billingExportEnabled | quote }}
+  BQ_AUDIT_DBT_SA_EMAIL: {{ .Values.bq.dbtSaEmail | quote }}
+  BQ_AUDIT_REPORT_TIME_ZONE: {{ .Values.bq.reportTimeZone | quote }}
+  BQ_AUDIT_CACHE_TTL: {{ .Values.bq.auditCacheTtl | quote }}
+
+  # --- Integrations (non-secret URLs) ---
+  DATA_ORCHESTRATOR_BASE_URL: {{ .Values.dataOrchestratorBaseUrl | quote }}
+  DATA_ORCHESTRATOR_API_URL: {{ .Values.dataOrchestratorApiUrl | default "http://data-orchestration-api-server.data-orchestration.svc.cluster.local:8080" | quote }}
+  DATA_ORCHESTRATOR_REPO_URL: {{ .Values.dataOrchestratorRepoUrl | quote }}
+  DATA_MODEL_REPO_URL: {{ .Values.dataModelRepoUrl | quote }}
+  GIT_PROVIDER: {{ .Values.gitProvider | default "github" | quote }}
+  AIRBYTE_API_URL: {{ .Values.airbyteApiUrl | quote }}
+  AIRBYTE_INTERNAL_API_URL: {{ .Values.airbyteInternalApiUrl | default "http://data-replication-airbyte-server-svc.data-replication.svc.cluster.local:8001" | quote }}
+  STREAMING_ENABLED: {{ .Values.streaming.enabled | quote }}
+  DATA_STREAMING_URL: {{ .Values.streaming.url | quote }}
+  SEATUNNEL_INTERNAL_URL: {{ .Values.streaming.internalUrl | quote }}
+  MCP_HUB_URL: {{ .Values.mcpHub.url | quote }}
+  MCP_HUB_INTERNAL_URL: {{ .Values.mcpHub.internalUrl | quote }}
+  MCP_HUB_SERVICES: {{ .Values.mcpHub.services | quote }}
+  PROMETHEUS_URL: {{ .Values.prometheusUrl | default "http://prometheus-server.monitoring.svc.cluster.local" | quote }}
+  VAULT_BASE_URL: {{ .Values.vaultBaseUrl | quote }}
+  VAULT_PROXY_TARGET: {{ .Values.vaultProxyTarget | default .Values.vaultBaseUrl | quote }}
+  # Empty on purpose. Helm ``default "/api/vault-proxy"`` previously
+  # forced the admin iframe onto a prefix Vault's UI cannot serve
+  # (rootURL is hardcoded to /ui/). See values.yaml vaultProxyPublicUrl.
+  VAULT_PROXY_PUBLIC_URL: {{ .Values.vaultProxyPublicUrl | quote }}
+
+  # --- Iframe base URLs (read by app/routers/iframes.py) ---
+  DATA_MANIPULATION_URL: {{ .Values.iframeUrls.dataManipulation | quote }}
+  DATA_MANIPULATION_ADMIN_URL: {{ .Values.iframeUrls.dataManipulationAdmin | quote }}
+  DATAHUB_FRONTEND_URL: {{ .Values.iframeUrls.datahubFrontend | quote }}
+  BI_URL: {{ .Values.iframeUrls.bi | quote }}
+  GRAFANA_BASE_URL: {{ .Values.iframeUrls.grafana | quote }}
+  CICD_NAMESPACE: {{ .Values.cicd.namespace | default "data-cicd-workflows" | quote }}
+  ARGO_SERVER_URL: {{ .Values.cicd.argoServerUrl | default "" | quote }}
+  METRICS_TIMEZONE: {{ (.Values.platformMetrics).timezone | default "UTC" | quote }}
+  GRAFANA_INTERNAL_URL: {{ .Values.grafanaApi.internalUrl | default "http://monitoring-grafana.monitoring.svc.cluster.local" | quote }}
+  MINIO_CONSOLE_URL: {{ .Values.iframeUrls.minioConsole | quote }}
+  ARGO_WORKFLOWS_URL: {{ .Values.iframeUrls.argoWorkflows | quote }}
+  GITLAB_BASE_URL: {{ .Values.iframeUrls.gitlab | quote }}
+  BIGQUERY_CONSOLE_URL: {{ .Values.iframeUrls.bigqueryConsole | default "https://console.cloud.google.com/bigquery" | quote }}
+  GCP_CONSOLE_URL: {{ .Values.iframeUrls.gcpConsole | default "https://console.cloud.google.com/welcome" | quote }}
+
+  # --- MinIO (non-secret parts) ---
+  MINIO_ENDPOINT: {{ .Values.minio.endpoint | quote }}
+  MINIO_BUCKET_NAME: {{ .Values.minio.bucket | quote }}
+  MINIO_SECURE: {{ .Values.minio.secure | quote }}
+
+  # --- Cache / session store (Redis or Valkey) ---
+  {{- $valkeyHost := printf "%s-valkey.%s.svc.cluster.local" (include "control_plane.fullname" .) .Release.Namespace }}
+  {{- $redisHost := .Values.redis.host | default (ternary $valkeyHost "" (.Values.valkey.enabled | default false)) }}
+  REDIS_HOST: {{ $redisHost | quote }}
+  REDIS_PORT: {{ .Values.redis.port | quote }}
+  REDIS_DB: {{ .Values.redis.db | quote }}
+  {{- if .Values.redis.password }}
+  REDIS_PASSWORD: {{ .Values.redis.password | quote }}
+  {{- end }}
+
+  # --- f2dq read-through cache --------------------------------------------
+  # Empty by default. When ``v2dqCache.url`` is set (default: the
+  # in-cluster Valkey Service above) the f2dq engine uses it as its
+  # L2 cache backend; when empty the engine falls back to its in-process
+  # ``cachetools.TTLCache`` L1 wrapper and reads degrade gracefully
+  # to direct generation on a cold miss.
+  {{- $v2dqUrl := .Values.v2dqCache.url | default (ternary (printf "redis://%s:6379/0" $valkeyHost) "" (.Values.valkey.enabled | default false)) }}
+  {{- if $v2dqUrl }}
+  V2DQ_CACHE_URL: {{ $v2dqUrl | quote }}
+  {{- end }}
+
+  # --- OpenTelemetry log export ------------------------------------------
+  # Points the optional OTLP/HTTP log exporter at the existing in-cluster
+  # collector (``data-orchestration-otel-collector:4318``). When the
+  # collector is unreachable the CP keeps logging to stdout — see
+  # ``app/logging_/config.py:_attach_otel_log_exporter``. Override via
+  # ``otel.exporterEndpoint`` in values.yaml (e.g. for a side-car OTel
+  # collector during local dev).
+  {{- if .Values.otel.exporterEndpoint }}
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ .Values.otel.exporterEndpoint | quote }}
+  {{- end }}
+
+  # --- Feature flags ---
+  FLAG_ENABLE_DBT_INIT: {{ .Values.flags.enableDbtInit | quote }}
+  FLAG_ENABLE_STATS_BQ_AUDIT: {{ .Values.flags.enableStatsBqAudit | quote }}
+  FLAG_ENABLE_QUALITY: {{ .Values.flags.enableQuality | quote }}
+  FLAG_ENABLE_CATALOG: {{ .Values.flags.enableCatalog | quote }}

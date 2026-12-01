@@ -1,0 +1,18 @@
+fast2.dev dbt CI/CD WorkflowTemplates {{ .Chart.AppVersion }}
+
+  Namespace: {{ .Values.namespace }}
+  Runner:    {{ .Values.images.runner.repository }}:{{ .Values.images.runner.tag }}
+  BI image:  {{ .Values.images.bi.repository }}:{{ .Values.images.bi.tag }}
+
+Pipelines (submit from the data repository CI):
+
+  argo submit --from workflowtemplate/f2d-dbt-branch -n {{ .Values.namespace }}
+  argo submit --from workflowtemplate/f2d-dbt-pr     -n {{ .Values.namespace }}
+  argo submit --from workflowtemplate/f2d-dbt-main   -n {{ .Values.namespace }}
+
+Parameters: repo_url, revision, branch, base_ref (PR), before_sha (main), run_id, lock,
+  author, commit_short, branch_label, base_ref_label, commit_message, github_run_url.
+Workflow labels (filter): git-branch, pipeline, place, project, commit, author, ci_job_id
+  (PR also base-branch). Richer text is on annotations (fast2.dev/* and
+  workflows.argoproj.io/title|description).
+Git credentials and warehouse/Airflow secrets come from {{ .Values.secrets.ci }}, not from submit parameters.

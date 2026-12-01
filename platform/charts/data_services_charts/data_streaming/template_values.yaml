@@ -1,0 +1,75 @@
+## Fast2.Dev Deployment
+# Helm deployment values for Service.
+# Helm Chart name: {{ chart_name }}
+# Helm Chart version {{ chart_version }}
+image:
+  repository: "{{ image_repository }}"
+  tag: "{{ image_tag }}"
+  pullPolicy: IfNotPresent
+
+env:
+  - name: TZ
+    value: UTC
+{%- if dwh_type == "bigquery" %}
+  - name: GOOGLE_APPLICATION_CREDENTIALS
+    value: /var/secrets/bigquery/key.json
+{%- endif %}
+
+rest:
+  port: 8080
+  basicAuth:
+    enabled: true
+    existingSecret: data-streaming-engine-secrets
+    usernameKey: username
+    passwordKey: password
+
+engine:
+  backupCount: 1
+  checkpoint:
+    interval: 10000
+    timeout: 60000
+    maxRetained: 3
+
+storage:
+  s3:
+    enabled: true
+    endpoint: "{{ s3_endpoint }}"
+    bucket: "{{ s3_bucket }}"
+    pathStyleAccess: true
+    sslEnabled: false
+    existingSecret: data-streaming-checkpoint-secrets
+    accessKeyKey: accessKey
+    secretKeyKey: secretKey
+
+master:
+  replicas: {{ master_replicas }}
+  heap: {{ master_heap }}
+  resources:
+    requests:
+      cpu: 250m
+      memory: {{ master_memory_request }}
+    limits:
+      memory: {{ master_memory_limit }}
+
+worker:
+  replicas: {{ worker_replicas }}
+  heap: {{ worker_heap }}
+  resources:
+    requests:
+      cpu: 500m
+      memory: {{ worker_memory_request }}
+    limits:
+      memory: {{ worker_memory_limit }}
+{%- if dwh_type == "bigquery" %}
+
+extraVolumes:
+  - name: sink-bigquery
+    secret:
+      secretName: data-streaming-sink-bigquery
+      optional: true
+
+extraVolumeMounts:
+  - name: sink-bigquery
+    mountPath: /var/secrets/bigquery
+    readOnly: true
+{%- endif %}

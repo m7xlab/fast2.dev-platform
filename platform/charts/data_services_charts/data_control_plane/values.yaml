@@ -1,0 +1,828 @@
+## Default values for control_plane.
+## The deployer (12.0_control_plane.py) overrides these via the rendered
+## template_values.yaml — keep defaults sane for `helm install --debug --dry-run`.
+
+## --- Extra objects (Lap XX) -------------------------------------------------
+## Render arbitrary Kubernetes manifests alongside the chart's own resources.
+## Each entry is a string containing one complete YAML document. Helm
+## templating is supported inside the string (``tpl`` is applied), so the
+## standard helpers (``{{ include "control_plane.fullname" . }}``,
+## ``{{ .Values.foo }}``, ``{{ .Release.Namespace }}`` …) work the same way
+## they do in any other template.
+##
+## Example:
+##   extraObjects:
+##     - |
+##       apiVersion: v1
+##       kind: ConfigMap
+##       metadata:
+##         name: {{ include "control_plane.fullname" . }}-extra
+##       data:
+##         hello: world
+
+nameOverride: ""
+fullnameOverride: ""
+
+namespace: control-plane
+
+image:
+  repository: docker.io/m7xlab/fast2dev-control-plane
+  pullPolicy: Always
+  digest: ""
+  tag: "v1.0.1"
+
+imagePullSecrets: []
+
+## The control-plane runs as a StatefulSet. replicaCount=1
+## is the only sane value because the StatefulSet's volumeClaimTemplate
+## creates RWO PVCs (one per pod ordinal). replicaCount>1 either
+## requires RWX (we don't have it on proxmox-data today) or breaks
+## because two pods try to bind the same volume. If you need HA
+## wait until the proxmox storage class exposes RWX and revisit.
+replicaCount: 1
+
+## StatefulSet update strategy. Defaults to RollingUpdate with
+## partition=0, which means "all pods update together" — for a
+## single-replica StatefulSet this is the Recreate-equivalent we
+## want (old pod terminates, new pod binds to the same volume).
+## Operators who want canary rollouts can set
+## ``updateStrategy.rollingUpdate.partition: 1`` so a 2-replica
+## StatefulSet only rolls the standby.
+updateStrategy:
+  type: RollingUpdate
+  rollingUpdate:
+    partition: 0
+
+## Single shared persistence for the whole pod. The StatefulSet
+## binds one volumeClaimTemplate; the deployment mounts it twice
+## with subPath (``/data/projects`` and ``/data/reports``) so the
+## app code is unchanged.
+##
+## The actual data is small (dbt project clones + f2dq JSON
+## artefacts). 1Gi is plenty for a single project; bump per
+## environment if you have many large dbt projects.
+persistence:
+  enabled: true
+  storageClass: ""
+  accessMode: ReadWriteOnce
+  size: 1Gi
+  # claimName is unused for a StatefulSet (the volumeClaimTemplate
+  # is the source of truth). If you need a pre-created PVC for
+  # some reason, drop a `claimName: <existing>` here AND remove
+  # the volumeClaimTemplate block from the rendered manifest.
+  claimName: ""
+
+## --- Security / runtime ----------------------------------------------------
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podAnnotations: {}
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  readOnlyRootFilesystem: true
+
+## --- Service ---------------------------------------------------------------
+
+platformMetrics:
+  port: 9100
+  timezone: "Europe/Vilnius"
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+## --- Ingress ---------------------------------------------------------------
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: ""
+    traefik.ingress.kubernetes.io/router.middlewares: data-control-plane-fast2dev-control-plane-redirect-https@kubernetescrd
+  hosts:
+    - host: ""
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  themeBridge:
+    path: /_f2d/theme-bridge
+    annotations: {}
+    hosts: []
+
+## --- Probes (mirror /health + /ready) --------------------------------------
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 30
+  periodSeconds: 30
+  timeoutSeconds: 10
+  failureThreshold: 5
+
+readinessProbe:
+  httpGet:
+    path: /ready
+    port: 8080
+  initialDelaySeconds: 15
+  periodSeconds: 30
+  timeoutSeconds: 10
+  failureThreshold: 5
+
+## --- Resources -------------------------------------------------------------
+resources:
+  # 300m was too low: a single f2dq artefact parse / dbt docs generate
+  # CPU-throttled the whole uvicorn worker so homepage DB GETs waited
+  # minutes in the accept queue. 1 CPU keeps list/home refresh snappy.
+  limits:
+    cpu: "2"
+    memory: 2Gi
+  requests:
+    cpu: 500m
+    memory: 1Gi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+## --- App configuration (env) -----------------------------------------------
+## Mirrors app/config.py Settings fields.
+
+app:
+  env: production
+  customer: data
+  logLevel: info
+  corsOrigins: ""
+  # SESSION_SECRET comes from the Vault-backed Secret
+  # ``fast2dev-control-plane-runtime-secrets`` and is wired into the pod
+  # via the explicit ``SESSION_SECRET`` secretKeyRef in
+  # templates/deployment.yaml. The chart-managed Opaque Secret exists
+  # only as a local-dev fallback (see templates/secret.yaml); operators
+  # should leave this empty in production values.
+  sessionSecret: ""
+  publicBaseUrl: ""
+  staticRoot: ""
+  runMigrationsOnStartup: "true"
+  # Set to true ONLY in non-production environments to bypass Keycloak.
+  # Refused automatically when app.env == "production". Defaults to
+  # ``false`` so a fresh ``helm install`` does not ship with the
+  # dev-bypass banner. Operators can set ``true`` for local debugging (the code path
+  # is preserved on purpose — see app/security/keycloak.py:bypass_enabled).
+  disableAuthForDev: false
+
+db:
+  # Shared platform Postgres (StackGres) in `global-postgresql`.
+  # Password comes from the Vault-backed Secret
+  # ``fast2dev-control-plane-db-secrets`` (populated by the
+  # ``hashicorp-fast2dev-control-plane-db-secrets`` ExternalSecret below)
+  # and is wired into the pod via ``DB_PASSWORD`` secretKeyRef in
+  # templates/deployment.yaml — no value needed here.
+  host: fast2dev-global-psql.global-postgresql.svc.cluster.local
+  port: 5432
+  user: fast2dev
+  password: ""
+  database: fast2dev
+  schema: control_plane
+
+## --- Keycloak client identity --------------------------------------------
+## The backend's auth router (services/control_plane/app/routers/auth.py)
+## reuses the legacy confidential client ``user-console-fast2dev-data-platform``
+## rather than registering a new client. This matches what's in Vault at
+## ``secret/user-console/sso-clients-secrets`` (the same secret that
+## populates ``fast2dev-control-plane-sso-clients-secrets`` via the
+## ExternalSecret in extraObjects), so ``KEYCLOAK_CLIENT_SECRET`` and
+## ``KEYCLOAK_CLIENT_ID`` line up at the Keycloak token endpoint.
+##
+## Why NOT ``fast2dev-control-plane``? That client DOES exist in the realm
+## but is configured as ``publicClient=True`` with PKCE required
+## (``pkce.code.challenge.method=S256``). The backend's /api/auth/login
+## does not implement PKCE (the legacy pattern was confidential+secret
+## only), so Keycloak rejects the redirect with
+## ``Missing parameter: code_challenge_method``.
+stackgres:
+  adminUrl: ""
+
+keycloak:
+  issuer: ""
+  realm: ""
+  publicClientId: user-console-fast2dev-data-platform
+  # JWT ``aud`` claim must equal the client_id used to obtain the token,
+  # otherwise the backend's audience check rejects the access_token.
+  audience: "user-console-fast2dev-data-platform"
+  # Confidential client — secret comes from the Vault-backed Secret
+  # declared in ``secrets.envRefs`` (KEYCLOAK_CLIENT_SECRET). No value
+  # belongs in this file; rotate by editing Vault + the ExternalSecret's
+  # source path.
+  clientSecret: ""
+  adminGroup: "Admin"
+  dataPlatformGroup: "Data Platform Services/Data_Platform"
+  # Client-credentials client used by Argo console-sync (POST /api/ci/projects/*/sync).
+  ciClientId: "fast2dev-cicd"
+  # Optional host-only Keycloak URL (no /realms/...). When empty the
+  # backend derives it from keycloak.issuer. Used by
+  # GET /api/admin/keycloak/groups.
+  url: ""
+  # Browser URL for the /admin/keycloak iframe (realm ``data`` console).
+  # CSP on this path allows frame-ancestors https://data.fast2.dev.
+  # When empty the backend derives the same URL from keycloak.issuer.
+  adminUrl: ""
+  # Master-realm admin credentials for the Keycloak Admin API group
+  # listing. Leave empty here — wire via secrets.envRefs below
+  # (secret ``fast2dev-control-plane-keycloak-admin``). When unset the
+  # admin form falls back to a static group allow-list.
+  adminUser: ""
+  adminPassword: ""
+
+## --- DWH / BigQuery FinOps -------------------------------------------------
+
+dwh:
+  type: "bigquery"   # one of: bigquery, snowflake, redshift, fabric
+
+bq:
+  auditEnabled: "false"
+  auditWarehouseProject: ""
+  auditWarehouseDataset: "fast2dev_monitoring_bigquery_usage"
+  auditWarehouseRegion: ""
+  monitoringDataset: "fast2dev_monitoring_dbt_bigquery_monitoring"
+  billingExportEnabled: "false"
+  dbtSaEmail: ""
+  reportTimeZone: "UTC"
+  auditCacheTtl: "3456000"
+
+warehouseStats:
+  enabled: false
+  schedule: "15 3 * * *"
+  projectArchive: ""
+  activeDeadlineSeconds: 3000
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  env: {}
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1536Mi
+
+bigquery:
+  # Service-account JSON is mounted by ExternalSecret
+  # ``hashicorp-data-warehouse-bigquery-secrets`` at
+  # ``/fast2dev/secrets/bigquery`` (DBT_DEPLOY_GCP_SA_SECRET, base64-encoded).
+  # The Python config reads the file from disk; nothing is wired through
+  # this values key.
+  serviceAccountJson: ""
+
+## --- Data platform integrations -------------------------------------------
+
+dataOrchestratorBaseUrl: ""
+dataOrchestratorApiUrl: "http://data-orchestration-api-server.data-orchestration.svc.cluster.local:8080"
+dataOrchestratorRepoUrl: ""
+dataModelRepoUrl: ""
+gitProvider: "github"
+
+# Browser OAuth entry (iframe / SSO start). Not used for in-cluster scrape.
+airbyteApiUrl: ""
+# In-cluster Airbyte server (public + config APIs share :8001).
+# Public picker:  {url}/api/public/v1/...
+# syncCatalog:    {url}/api/v1/connections/list
+airbyteInternalApiUrl: "http://data-replication-airbyte-server-svc.data-replication.svc.cluster.local:8001"
+prometheusUrl: "http://prometheus-server.monitoring.svc.cluster.local"
+airbyteApiUsername: ""
+airbyteApiPassword: ""
+
+mcpHub:
+  url: ""
+  internalUrl: "http://data-mcp-hub.data-mcp-hub.svc.cluster.local/mcp"
+  services: "controlplane,superset,airflow,datahub,grafana,airbyte,argo,kubernetes"
+
+streaming:
+  enabled: false
+  url: ""
+  internalUrl: ""
+
+vaultBaseUrl: "http://vault-ui.vault.svc.cluster.local:8200"
+# In-cluster Vault address used by the control-plane reverse proxy
+# (``/ui/*`` and ``/v1/*``). Same as vaultBaseUrl unless Vault UI is
+# exposed on a different Service.
+vaultProxyTarget: "http://vault-ui.vault.svc.cluster.local:8200"
+# Public iframe src prefix. MUST stay empty.
+# Vault's Ember UI hardcodes rootURL=/ui/ and API=/v1/. The backend
+# already proxies those paths on the control-plane host (admin-gated).
+# Setting this to "/api/vault-proxy" makes the admin iframe load
+# /api/vault-proxy/ui/vault/auth — Vault then 404s because the browser
+# path is not /ui/. Leave empty so GET /api/admin/vault/iframe returns
+# /ui/vault/auth?with=oidc.
+vaultProxyPublicUrl: ""
+
+## --- Iframe base URLs ----------------------------------------------------
+## These are read by app/routers/iframes.py via os.getenv(...). Defaults
+## here are the ingress-routed HTTPS endpoints so a fresh install (or a
+## redeploy that wipes the Vault-backed secrets) still serves HTTPS
+## iframes — no Mixed Content warnings on https://data.fast2.dev.
+cicd:
+  namespace: "data-cicd-workflows"
+  readWorkflows: true
+  argoServerUrl: "http://data-platform-argo-workflows-server.data-cicd-workflows.svc.cluster.local:2746"
+
+grafanaApi:
+  internalUrl: "http://monitoring-grafana.monitoring.svc.cluster.local"
+  secretName: "fast2dev-control-plane-grafana"
+
+iframeUrls:
+  dataManipulation: ""
+  dataManipulationAdmin: ""
+  datahubFrontend: ""
+  bi: ""
+  grafana: ""
+  minioConsole: ""
+  argoWorkflows: ""
+  gitlab: ""
+
+## --- Feature flags ---------------------------------------------------------
+
+flags:
+  enableDbtInit: "true"
+  enableStatsBqAudit: "true"
+  enableQuality: "true"
+  enableCatalog: "true"
+
+## --- Object storage (MinIO / RustFS) --------------------------------------
+
+minio:
+  endpoint: ""
+  # Credentials come from fast2dev-control-plane-root-secrets
+  # (MINIO_ACCESS_KEY / MINIO_SECRET_KEY keys), populated by the
+  # ``hashicorp-fast2dev-control-plane-root-secrets`` ExternalSecret below
+  # and consumed in templates/deployment.yaml via the
+  # ``MINIO_ACCESS_KEY`` / ``MINIO_SECRET_KEY`` secretKeyRefs.
+  accessKey: ""
+  secretKey: ""
+  bucket: data-fast2dev-bucket
+  secure: "true"
+
+## --- Cache / session store (Redis or Valkey) -------------------------------
+## When host is empty the app falls back to its in-process cache so
+## single-pod / dev environments still boot. ``password: ""`` means no AUTH.
+redis:
+  # NOTE: the actual service name is the release-prefixed chart fullname
+  # (e.g. ``data-control-plane-control-plane-valkey`` when the release is
+  # named ``data-control-plane``). Keep this in sync with ``helm install``
+  # / ``helm upgrade --install <release> .`` or the cache will fail DNS.
+  host: ""
+  port: 6379
+  db: 0
+  password: ""
+
+v2dqCache:
+  url: ""
+
+## In-cluster Valkey deployment. When enabled, a one-replica Valkey pod
+## is created next to the control plane and the Service above points at
+## it. Disable in dev environments that already have a shared Redis.
+valkey:
+  enabled: true
+  image:
+    repository: docker.io/valkey/valkey
+    tag: "9.2.1-alpine"
+    pullPolicy: IfNotPresent
+  maxmemory: "256mb"
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 100m
+      memory: 128Mi
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    readOnlyRootFilesystem: true
+    runAsNonRoot: true
+    runAsUser: 999  # redis user inside the valkey image
+
+## --- OpenTelemetry log export --------------------------------------------
+## OTLP/HTTP endpoint for the optional OTel log exporter. Defaults to the
+## existing in-cluster collector (``data-orchestration-otel-collector``).
+## When the endpoint is unreachable the CP keeps logging to stdout —
+## see ``app/logging_/config.py:_attach_otel_log_exporter``. Set to
+## ``""`` to disable OTel export entirely (e.g. dev environment without
+## an OTel collector).
+otel:
+  exporterEndpoint: "http://data-orchestration-otel-collector.data-orchestration.svc.cluster.local:4318"
+
+## --- Promtail sidecar (optional, off by default) ------------------------
+## Tails ``/var/log/pods/<ns>_<pod>/control-plane/*.log`` (the kubelet
+## symlink farm for container stdout) and ships every line as a JSON
+## envelope to the existing OTel collector's logs endpoint. The OTel
+## collector must have a ``logs`` pipeline + a Loki exporter for the
+## logs to land anywhere queryable; that collector configuration is not
+## part of this chart.
+##
+## Off by default. Flip to ``enabled: true`` AFTER the OTel collector
+## has been updated to receive logs. The sidecar uses the upstream
+## ``docker.io/grafana/promtail:2.9.3`` image (no Docker Hub pull,
+## but the cluster's containerd cache may already have it from earlier
+## monitoring-stack work; if not, set ``image.repository`` to a local
+## mirror).
+promtail:
+  enabled: false
+  image:
+    repository: docker.io/grafana/promtail
+    tag: "2.9.3"
+    pullPolicy: IfNotPresent
+  resources:
+    limits:
+      cpu: 100m
+      memory: 128Mi
+    requests:
+      cpu: 50m
+      memory: 64Mi
+  # Where to ship. Same OTel collector as the in-process exporter
+  # above — both paths converge there.
+  otlpEndpoint: "http://data-orchestration-otel-collector.data-orchestration.svc.cluster.local:4318"
+  # Labels added to every Promtail-shipped log line so a Loki query
+  # can filter to just control-plane traffic.
+  labels:
+    service: control-plane
+    customer: data
+    component: control-plane-promtail-sidecar
+
+## --- f2dq (fast2.dev Data Quality) per-functionality config ---------------
+## Storage is not per-functionality. Use this block for
+## *behavioural* settings only: cron schedules, alert channels, the
+## regen timeout, the per-project default enable flag. If you find
+## yourself wanting to add a storage field here, the answer is to
+## bump the top-level ``persistence.size`` instead.
+f2dq:
+  # Default cron applied to every newly-registered f2dq project.
+  # Empty string means "no cron, only manual regen" — useful for
+  # greenfield clusters where you want to wire projects up before
+  # letting the scheduler start firing.
+  defaultCron: "0 5 * * *"
+  # Subprocess timeout per regeneration, in seconds (30 min); dbt
+  # parse against BigQuery can spike on cold starts.
+  regenTimeoutSeconds: "1800"
+  # If true, newly registered projects start in the ``enabled=true``
+  # state and are scheduled immediately. If false, they're disabled
+  # until the operator flips the toggle.
+  newProjectsEnabled: true
+  # Slack webhook for anomaly / alert notifications. The value is
+  # passed verbatim to ``app.services.quality.alerts`` as the
+  # ``SLACK_WEBHOOK_URL`` env var; the app reads the secret from
+  # ``secretKeyRef`` declared in ``secrets.envRefs`` below — this
+  # value here is just a placeholder for documentation.
+  slack:
+    enabled: false
+    channel: "#data-quality"
+    webhookSecretRef: "f2dq-slack-webhook"   # name of the K8s Secret
+    webhookSecretKey: "url"                   # key inside that Secret
+  # Generic webhook for CI/CD pipelines (e.g. fire a regen on merge).
+  webhook:
+    enabled: false
+    url: ""
+    authHeader: "X-F2DQ-Token"
+
+## --- f2dc (fast2.dev Data Catalog) per-functionality config ---------------
+f2dc:
+  # Master switch — set to "false" to disable the catalog bootstrap block
+  # in app/main.py. Useful for greenfield clusters where no dbt projects
+  # are registered yet.
+  enabled: "true"
+  # Default cron applied to every newly-registered catalog project.
+  defaultCron: "0 5 * * *"
+  # Subprocess timeout per regeneration, in seconds.
+  regenTimeoutSeconds: "1800"
+  # Mirror of the f2dq webhook config — operators can wire the
+  # catalog to a different channel than data quality.
+  webhook:
+    enabled: false
+    url: ""
+    authHeader: "X-F2DC-Token"         # default: <fullname>-f2dc
+
+## --- Secret wiring (template-driven) --------------------------------------
+## Declares every env var sourced from a Vault-backed Kubernetes Secret.
+## The template (templates/deployment.yaml) loops over these two lists, so
+## the template itself contains no hard-coded Secret/key names — only this
+## values file does. This keeps secrets rotatable: rename a Secret in Vault,
+## flip the matching ``secretName`` here, re-render — no template edit.
+##
+## ``envFrom`` mirrors every Secret that should be wholesale-injected into
+## the pod (its keys become env-var names verbatim). ``envRefs`` is for
+## explicit one-off renames (env-var name ≠ Secret key, or remapping two
+## keys to one env var).
+##
+## All Secret names below correspond to the ExternalSecret ``target.name``
+## in the ``extraObjects`` block further down. The two stay in sync via
+## this comment alone; an operator who renames a target should rename the
+## matching ``secretName`` here too.
+secrets:
+  # Wholesale-injected Secrets. Each entry's ``secretName`` must match an
+  # ``ExternalSecret.spec.target.name`` in ``extraObjects`` below so that
+  # Vault can populate it before the pod starts.
+  envFrom:
+    - secretName: fast2dev-control-plane-root-secrets
+    - secretName: fast2dev-control-plane-db-secrets
+    - secretName: fast2dev-control-plane-sso-clients-secrets
+    - secretName: fast2dev-control-plane-git-secrets
+    - secretName: fast2dev-control-plane-smtp-secrets
+    - secretName: fast2dev-control-plane-runtime-secrets
+      optional: true
+  # Explicit env → Secret-key remappings. ``optional: false`` (DB_PASSWORD)
+  # blocks pod start until the Secret is populated.
+  envRefs:
+    - name: DB_PASSWORD
+      secretName: fast2dev-control-plane-db-secrets
+      key: password
+      optional: false
+    - name: KEYCLOAK_CLIENT_SECRET
+      secretName: fast2dev-control-plane-sso-clients-secrets
+      key: client_secret
+      optional: true
+    # Keycloak Admin API (group picker on /admin/iframe-sites). Create
+    # Secret ``fast2dev-control-plane-keycloak-admin`` in namespace
+    # ``data-control-plane`` with keys adminUser / adminPassword
+    # (e.g. copy from sso-keycloak root admin, or reuse the lakehouse
+    # Vault path). Do not inline password values in this chart.
+    - name: KEYCLOAK_ADMIN_USER
+      secretName: fast2dev-control-plane-keycloak-admin
+      key: adminUser
+      optional: true
+    - name: KEYCLOAK_ADMIN_PASSWORD
+      secretName: fast2dev-control-plane-keycloak-admin
+      key: adminPassword
+      optional: true
+    - name: MINIO_ACCESS_KEY
+      secretName: fast2dev-control-plane-root-secrets
+      key: MINIO_ACCESS_KEY
+      optional: true
+    - name: MINIO_SECRET_KEY
+      secretName: fast2dev-control-plane-root-secrets
+      key: MINIO_SECRET_KEY
+      optional: true
+    - name: GROUP_ACCESS_TOKEN
+      secretName: fast2dev-control-plane-git-secrets
+      key: PRIVATE-TOKEN
+      optional: true
+    - name: SEATUNNEL_REST_USER
+      secretName: fast2dev-control-plane-streaming-secrets
+      key: username
+      optional: true
+    - name: SEATUNNEL_REST_PASSWORD
+      secretName: fast2dev-control-plane-streaming-secrets
+      key: password
+      optional: true
+    - name: DBT_INIT_API_KEY
+      secretName: fast2dev-control-plane-root-secrets
+      key: DBT_INIT_API_KEY
+      optional: true
+    - name: DATA_ORCHESTRATOR_BASE_USER
+      secretName: fast2dev-control-plane-root-secrets
+      key: DATA_ORCHESTRATOR_BASE_USER
+      optional: true
+    - name: DATA_ORCHESTRATOR_BASE_USER_PASSWORD
+      secretName: fast2dev-control-plane-root-secrets
+      key: DATA_ORCHESTRATOR_BASE_USER_PASSWORD
+      optional: true
+    - name: GCP_SA_SECRET
+      secretName: fast2dev-control-plane-root-secrets
+      key: GCP_SA_SECRET
+      optional: true
+    - name: BQ_SA_SECRET_B64
+      secretName: fast2dev-control-plane-root-secrets
+      key: GCP_SA_SECRET
+      optional: true
+    - name: BQ_PROJECT_ID
+      secretName: fast2dev-control-plane-root-secrets
+      key: BQ_PROJECT_ID
+      optional: true
+    - name: BQ_REGION
+      secretName: fast2dev-control-plane-root-secrets
+      key: BQ_REGION
+      optional: true
+    - name: FN_FLASK_SECRET_KEY
+      secretName: fast2dev-control-plane-root-secrets
+      key: FN_FLASK_SECRET_KEY
+      optional: true
+    - name: SESSION_SECRET
+      secretName: fast2dev-control-plane-root-secrets
+      key: SESSION_SECRET
+      optional: true
+    - name: RUN_MIGRATIONS_ON_STARTUP
+      value: "true"
+    # Force-empty the stale ``REDIS_PASSWORD`` leaked by the
+    # ``fast2dev-control-plane-root-secrets`` envFrom (the in-cluster
+    # Valkey pod has no ``requirepass`` set). Explicit env vars win
+    # over envFrom, so this overrides whatever Vault has in there.
+    - name: REDIS_PASSWORD
+      value: ""
+
+## --- ExternalSecrets (Vault → k8s) ----------------------------------------
+## Every Secret consumed by ``envFrom`` / ``secretKeyRef`` in
+## templates/deployment.yaml is sourced from Vault via the cluster-wide
+## ``vault-backend`` ClusterSecretStore. No chart-rendered Opaque Secrets
+## remain — all sensitive values flow through ExternalSecrets, mirroring
+## the user_console chart's ``manifests:`` layout. The list below is the
+## single source of truth for which K8s Secrets exist in the
+## ``data-control-plane`` namespace.
+##
+## Why a list of strings, not a list of maps? Because
+## ``templates/extras.yaml`` runs ``tpl (trim .) $`` over each entry,
+## which requires a string. Structured YAML maps cause the helm error
+## ``wrong type for value; expected string; got map[string]interface {}``.
+extraObjects:
+  - |
+    {{- if .Values.streaming.enabled }}
+    apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: hashicorp-fast2dev-control-plane-streaming-secrets
+      namespace: "{{ .Release.Namespace }}"
+    spec:
+      refreshInterval: 1h
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: fast2dev-control-plane-streaming-secrets
+      dataFrom:
+        - extract:
+            key: data-streaming/engine-secrets
+    {{- end }}
+  # ===== ExternalSecrets (Vault → k8s) =======================================
+  # DB password — used by envFrom → fast2dev-control-plane-db-secrets
+  # and the explicit DB_PASSWORD secretKeyRef in deployment.yaml.
+  - |
+    apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: hashicorp-fast2dev-control-plane-db-secrets
+      namespace: "{{ .Release.Namespace }}"
+    spec:
+      refreshInterval: 24h
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: fast2dev-control-plane-db-secrets
+      dataFrom:
+        - extract:
+            key: user-console/database-secrets
+  # Root secrets — GCP_SA_SECRET, MINIO_*, BQ_*, DC_DQ_BEARER_TOKEN,
+  # DATA_ORCHESTRATOR_BASE_USER_*, DBT_INIT_API_KEY, FN_FLASK_SECRET_KEY,
+  # REDIS_PASSWORD, MAIL_*, MONITORING_*, etc. (all envKeyRefs in
+  # deployment.yaml read from this secret — verified: Vault path
+  # ``user-console/root-secrets`` exposes every required key).
+  - |
+    apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: hashicorp-fast2dev-control-plane-root-secrets
+      namespace: "{{ .Release.Namespace }}"
+    spec:
+      refreshInterval: 24h
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: fast2dev-control-plane-root-secrets
+      dataFrom:
+        - extract:
+            key: user-console/root-secrets
+  # Keycloak OIDC client_secret — KEYCLOAK_CLIENT_SECRET envKeyRef
+  # reads ``client_secret`` from this secret.
+  - |
+    apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: hashicorp-fast2dev-control-plane-sso-clients-secrets
+      namespace: "{{ .Release.Namespace }}"
+    spec:
+      refreshInterval: 24h
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: fast2dev-control-plane-sso-clients-secrets
+      dataFrom:
+        - extract:
+            key: user-console/sso-clients-secrets
+  # GitLab access token — GROUP_ACCESS_TOKEN (PRIVATE-TOKEN key) envKeyRef.
+  - |
+    apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: hashicorp-fast2dev-control-plane-git-secrets
+      namespace: "{{ .Release.Namespace }}"
+    spec:
+      refreshInterval: 24h
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: fast2dev-control-plane-git-secrets
+      dataFrom:
+        - extract:
+            key: data-platform-runner/ci-access-tokens/
+  # SMTP credentials for outbound mail (password reset, invitations).
+  - |
+    apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: hashicorp-fast2dev-control-plane-smtp-secrets
+      namespace: "{{ .Release.Namespace }}"
+    spec:
+      refreshInterval: 24h
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: fast2dev-control-plane-smtp-secrets
+      dataFrom:
+        - extract:
+            key: user-console/smtp-secrets
+  # BigQuery service-account JSON — mounted as volume
+  # data-warehouse-bigquery-secrets at /fast2dev/secrets/bigquery.
+  - |
+    apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: hashicorp-data-warehouse-bigquery-secrets
+      namespace: "{{ .Release.Namespace }}"
+    spec:
+      refreshInterval: 24h
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: data-warehouse-bigquery-secrets
+      dataFrom:
+        - extract:
+            key: data-platform-runner/gcp-cloud-dwh-service-accounts/
+  # Snowflake credentials — volume data-warehouse-snowflake-secrets.
+  - |
+    apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: hashicorp-data-warehouse-snowflake-secrets
+      namespace: "{{ .Release.Namespace }}"
+    spec:
+      refreshInterval: 24h
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: data-warehouse-snowflake-secrets
+      dataFrom:
+        - extract:
+            key: data-platform-runner/snowflake-cloud-dwh-service-accounts/
+  # Redshift credentials — volume data-warehouse-redshift-secrets.
+  - |
+    apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: hashicorp-data-warehouse-redshift-secrets
+      namespace: "{{ .Release.Namespace }}"
+    spec:
+      refreshInterval: 24h
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: data-warehouse-redshift-secrets
+      dataFrom:
+        - extract:
+            key: data-platform-runner/aws-cloud-dwh-service-accounts/
+  # Azure Fabric credentials — volume data-warehouse-fabric-secrets.
+  - |
+    apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: hashicorp-data-warehouse-fabric-secrets
+      namespace: "{{ .Release.Namespace }}"
+    spec:
+      refreshInterval: 24h
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: data-warehouse-fabric-secrets
+      dataFrom:
+        - extract:
+            key: data-platform-runner/azure-cloud-dwh-service-accounts/

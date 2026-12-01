@@ -1,0 +1,270 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+.op-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.op-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  line-height: 18px;
+
+  &--source {
+    background: #e8f1fd;
+    color: #1d5fb8;
+  }
+  &--transform {
+    background: #f1ebfd;
+    color: #6a3fc0;
+  }
+  &--sink {
+    background: #e6f6ec;
+    color: #1f7a45;
+  }
+}
+
+.op-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+
+  &__title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+
+    &--edge {
+      flex-wrap: wrap;
+      row-gap: 6px;
+    }
+  }
+
+  &__name {
+    font-size: 17px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__arrow {
+    color: #9ca3af;
+  }
+
+  &__meta {
+    font-size: 12px;
+    font-weight: 400;
+    color: #6b7280;
+  }
+}
+
+.op-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-bottom: 8px;
+}
+
+.op-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.op-tile {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f7f7f8;
+
+  &__label {
+    font-size: 12px;
+    color: #6b7280;
+  }
+
+  &__value {
+    margin-top: 4px;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  &__hint {
+    margin-top: 2px;
+    font-size: 11px;
+    color: #9ca3af;
+  }
+}
+
+.op-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #374151;
+  }
+}
+
+.op-search {
+  max-width: 240px;
+}
+
+.op-ratios {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px 20px;
+}
+
+.op-ratio__row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: #4b5563;
+}
+
+.op-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px 6px 6px;
+    border-radius: 999px;
+    background: #f7f7f8;
+    font-size: 13px;
+  }
+
+  &__index {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    background: #f1ebfd;
+    color: #6a3fc0;
+    font-size: 11px;
+    font-weight: 600;
+  }
+}
+
+.op-table-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  &__name {
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__ns {
+    font-size: 11px;
+    color: #9ca3af;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.op-kv {
+  display: flex;
+  flex-direction: column;
+
+  &__row {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    font-size: 13px;
+    border-bottom: 1px solid #f0f0f1;
+  }
+}
+
+.op-raw {
+  margin-top: 4px;
+}
+
+html.dark {
+  .op-badge--source {
+    background: rgba(59, 130, 246, 0.18);
+    color: #93c5fd;
+  }
+  .op-badge--transform {
+    background: rgba(139, 92, 246, 0.2);
+    color: #c4b5fd;
+  }
+  .op-badge--sink {
+    background: rgba(34, 197, 94, 0.18);
+    color: #86efac;
+  }
+
+  .op-header__meta,
+  .op-tile__label,
+  .op-ratio__row {
+    color: #a1a1aa;
+  }
+
+  .op-tile,
+  .op-steps li {
+    background: #232327;
+  }
+
+  .op-steps__index {
+    background: rgba(139, 92, 246, 0.25);
+    color: #c4b5fd;
+  }
+
+  .op-section__title {
+    color: #e4e4e7;
+  }
+
+  .op-kv__row {
+    border-bottom-color: #2c2c31;
+  }
+}

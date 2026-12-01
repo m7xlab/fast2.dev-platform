@@ -1,0 +1,845 @@
+## Fast2.Dev Deployment 
+# Helm deployment values for Service.
+# Helm Chart name: {{ chart_name }}
+# Helm Chart repo: {{ chart_repo }}
+# Helm Chart version {{ chart_version }}
+#
+# vault-operator.yaml
+{% raw %}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: vault-operator
+  namespace: vault
+spec:
+  schedule: "*/5 * * * *"
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          serviceAccountName: vault-operator
+          containers:
+            - name: vault-operator
+              image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.0
+              command: ["/bin/bash", "-c"]
+              args:
+                - |
+                  # Function to check if pod is running and ready
+                  check_pod_ready() {
+                    kubectl get pod vault-0 -n vault -o jsonpath='{.status.containerStatuses[0].started}' | grep -q "true"
+                  }
+
+                  # Function to check if vault responds to status
+                  check_vault_responding() {
+                    STATUS_OUTPUT=$(kubectl exec -n vault vault-0 -- vault status -format=json 2>/dev/null)
+                    if [ $? -eq 2 ]; then
+                      # Exit code 2 means vault is responding but not initialized - this is okay
+                      return 0
+                    elif [ -n "$STATUS_OUTPUT" ]; then
+                      # We got some output, vault is responding
+                      return 0
+                    else
+                      # No output, vault is not responding
+                      return 1
+                    fi
+                  }
+
+                  echo "Waiting for vault-0 pod to exist and be ready..."
+                  while ! check_pod_ready; do
+                    echo "Pod not ready yet, waiting..."
+                    sleep 5
+                  done
+
+                  echo "Pod is ready, checking Vault status..."
+                  RETRY_COUNT=0
+                  MAX_RETRIES=30  # 5 minutes with 10-second intervals
+                  while ! check_vault_responding; do
+                    RETRY_COUNT=$((RETRY_COUNT + 1))
+                    if [ $RETRY_COUNT -ge $MAX_RETRIES ]; then
+                      echo "Vault not responding after 5 minutes, exiting"
+                      exit 1
+                    fi
+                    echo "Vault not responding yet, waiting... (Attempt $RETRY_COUNT/$MAX_RETRIES)"
+                    sleep 10
+                  done
+
+                  echo "Vault is responding, checking initialization status..."
+                  STATUS=$(kubectl exec -n vault vault-0 -- vault status -format=json)
+                  INITIALIZED=$(echo $STATUS | jq -r '.initialized')
+                  SEALED=$(echo $STATUS | jq -r '.sealed')
+
+                  if [ "$INITIALIZED" = "false" ]; then
+                    echo "Vault is not initialized. Initializing..."
+                    INIT_RESPONSE=$(kubectl exec -n vault vault-0 -- vault operator init -key-shares=1 -key-threshold=1 -format=json)
+
+                    # Store the unseal key and root token
+                    UNSEAL_KEY=$(echo "$INIT_RESPONSE" | jq -r '.unseal_keys_b64[0]')
+                    ROOT_TOKEN=$(echo "$INIT_RESPONSE" | jq -r '.root_token')
+
+                    # Create Kubernetes secret
+                    kubectl create secret generic vault-init \
+                      --from-literal=unseal-key="$UNSEAL_KEY" \
+                      --from-literal=root-token="$ROOT_TOKEN" \
+                      -n vault
+
+                    echo "Unsealing vault..."
+                    kubectl exec -n vault vault-0 -- vault operator unseal "$UNSEAL_KEY"
+
+                    # Configure Vault with auth methods and secrets engines
+                    echo "Configuring Vault..."
+                    kubectl exec -n vault vault-0 -- sh -c "
+                      export VAULT_TOKEN='$ROOT_TOKEN'
+                      vault auth enable kubernetes
+                      vault write auth/kubernetes/config \
+                        kubernetes_host='https://\$KUBERNETES_PORT_443_TCP_ADDR:443' \
+                        kubernetes_ca_cert='\$(cat /var/run/secrets/kubernetes.io/serviceaccount/ca.crt)'
+
+                      vault policy write app - <<EOF
+                      path \"secret/data/*\" {
+                        capabilities = [\"read\", \"list\"]
+                      }
+                      EOF
+
+                      vault secrets enable -version=2 -path=secret kv
+                    "
+                  elif [ "$SEALED" = "true" ]; then
+                    echo "Vault is sealed. Unsealing..."
+                    UNSEAL_KEY=$(kubectl get secret vault-init -n vault -o jsonpath='{.data.unseal-key}' | base64 -d)
+                    kubectl exec -n vault vault-0 -- vault operator unseal "$UNSEAL_KEY"
+                  else
+                    echo "Vault is initialized and unsealed"
+                  fi
+          restartPolicy: OnFailure
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vault-operator
+  namespace: vault
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: vault-operator
+  namespace: vault
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "secrets"]
+    verbs: ["get", "list", "create", "update"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["create"]
+  - apiGroups: ["batch"]
+    resources: ["jobs", "cronjobs"]
+    verbs: ["get", "list", "create", "update", "delete", "watch"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vault-operator
+  namespace: vault
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: vault-operator
+subjects:
+  - kind: ServiceAccount
+    name: vault-operator
+    namespace: vault
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vault-populator-policy
+  namespace: vault
+data:
+  policy.hcl: |
+    # Enable managing the KV secrets engine
+    path "sys/mounts/*" {
+      capabilities = ["create", "read", "update", "delete", "list"]
+    }
+
+    # Enable managing secrets under the KV store
+    path "secret/*" {
+      capabilities = ["create", "read", "update", "delete", "list"]
+    }
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vault-populator
+  namespace: vault
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: vault-populator
+  namespace: vault
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vault-populator
+  namespace: vault
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: vault-populator
+subjects:
+  - kind: ServiceAccount
+    name: vault-populator
+    namespace: vault
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: vault-auth-config
+  namespace: vault
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      serviceAccountName: vault-operator
+      containers:
+        - name: vault-auth-config
+          image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.0
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              # Trigger the initialization cronjob.
+              kubectl create job --from=cronjob/vault-operator vault-operator-manual-trigger
+
+              # Wait for vault-0 pod to exist and be ready
+              until kubectl get pod vault-0 -n vault >/dev/null 2>&1; do
+                echo "Waiting for vault-0 pod to exist..."
+                sleep 5
+              done
+
+              # Wait for Vault to be unsealed
+              until kubectl exec -n vault vault-0 -- vault status >/dev/null 2>&1; do
+                echo "Waiting for Vault to be ready..."
+                sleep 5
+              done
+
+              # Get root token from secret
+              ROOT_TOKEN=$(kubectl get secret vault-init -n vault -o jsonpath='{.data.root-token}' | base64 -d)
+
+              # Enable kubernetes auth if not already enabled
+              if ! kubectl exec -n vault vault-0 -- sh -c "VAULT_TOKEN=$ROOT_TOKEN vault auth list" | grep -q kubernetes/; then
+                echo "Enabling Kubernetes auth..."
+                kubectl exec -n vault vault-0 -- sh -c "VAULT_TOKEN=$ROOT_TOKEN vault auth enable kubernetes"
+              fi
+
+              # Get service account token and CA cert
+              SA_JWT=$(kubectl exec -n vault vault-0 -- cat /var/run/secrets/kubernetes.io/serviceaccount/token)
+              SA_CA_CRT=$(kubectl exec -n vault vault-0 -- cat /var/run/secrets/kubernetes.io/serviceaccount/ca.crt | base64 -w0)
+
+              # Configure Kubernetes auth
+              kubectl exec -n vault vault-0 -- sh -c "VAULT_TOKEN=$ROOT_TOKEN vault write auth/kubernetes/config \
+                kubernetes_host='https://kubernetes.default.svc:443' \
+                kubernetes_ca_cert_base64='${SA_CA_CRT}' \
+                issuer='https://kubernetes.default.svc.cluster.local'"
+
+              # Create policy for populator with updated sys/mounts permissions
+              kubectl exec -n vault vault-0 -- sh -c "VAULT_TOKEN=$ROOT_TOKEN vault policy write vault-populator - <<EOF
+              # Enable reading mounts
+              path \"sys/mounts\" {
+                capabilities = [\"read\", \"list\"]
+              }
+
+              # Enable managing mounts
+              path \"sys/mounts/*\" {
+                capabilities = [\"create\", \"read\", \"update\", \"delete\", \"list\"]
+              }
+
+              # Enable managing secrets under the KV store
+              path \"secret/*\" {
+                capabilities = [\"create\", \"read\", \"update\", \"delete\", \"list\"]
+              }
+
+              # Enable managing secrets engine configuration
+              path \"sys/mounts/secret/tune\" {
+                capabilities = [\"create\", \"read\", \"update\", \"delete\", \"list\"]
+              }
+
+              # Allow checking capabilities
+              path \"sys/capabilities*\" {
+                capabilities = [\"create\", \"update\"]
+              }
+              EOF"
+
+              # Create Kubernetes auth role
+              kubectl exec -n vault vault-0 -- sh -c "VAULT_TOKEN=$ROOT_TOKEN vault write auth/kubernetes/role/vault-populator \
+                bound_service_account_names=vault-populator \
+                bound_service_account_namespaces=vault \
+                policies=vault-populator \
+                ttl=1h"
+
+              kubectl exec -n vault vault-0 -- sh -c "VAULT_TOKEN=$ROOT_TOKEN vault policy write control-plane-streaming - <<EOF
+              path \"secret/data/data-streaming/connections/*\" {
+                capabilities = [\"create\", \"read\", \"update\", \"delete\"]
+              }
+              path \"secret/metadata/data-streaming/connections/*\" {
+                capabilities = [\"read\", \"list\", \"delete\"]
+              }
+              EOF"
+
+              kubectl exec -n vault vault-0 -- sh -c "VAULT_TOKEN=$ROOT_TOKEN vault write auth/kubernetes/role/control-plane-streaming \
+                bound_service_account_names='*' \
+                bound_service_account_namespaces=data-control-plane \
+                policies=control-plane-streaming \
+                ttl=15m"
+      restartPolicy: OnFailure
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vault-populator
+  namespace: vault
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: vault-populator
+  namespace: vault
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/exec"]
+    verbs: ["get", "list", "watch", "create"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vault-populator
+  namespace: vault
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: vault-populator
+subjects:
+  - kind: ServiceAccount
+    name: vault-populator
+    namespace: vault
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: vault-populator
+  namespace: vault
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      serviceAccountName: vault-populator
+      initContainers:
+        - name: wait-for-auth
+          image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.0
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              # Wait for vault-0 pod to exist and be ready
+              until kubectl get pod vault-0 -n vault >/dev/null 2>&1; do
+                echo "Waiting for vault-0 pod to exist..."
+                sleep 5
+              done
+
+              # Wait for Vault to be unsealed
+              until kubectl exec -n vault vault-0 -- vault status >/dev/null 2>&1; do
+                echo "Waiting for Vault to be ready..."
+                sleep 5
+              done
+
+              # Wait for auth role to be created
+              ROOT_TOKEN=$(kubectl get secret vault-init -n vault -o jsonpath='{.data.root-token}' | base64 -d)
+              until kubectl exec -n vault vault-0 -- sh -c "VAULT_TOKEN=$ROOT_TOKEN vault read auth/kubernetes/role/vault-populator" >/dev/null 2>&1; do
+                echo "Waiting for Vault auth role to be configured..."
+                sleep 5
+              done
+      containers:
+        - name: vault-populator
+          image: python:3.9-slim
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              pip install hvac &&
+              python /app/populate_vault.py
+          env:
+            - name: VAULT_ADDR
+              value: "http://vault:8200"
+            - name: VAULT_ROLE
+              value: "vault-populator"
+            - name: VAULT_MOUNT_POINT
+              value: "secret"
+            - name: SECRETS_FILE
+              value: "/secrets/vault-secrets.json"
+          volumeMounts:
+            - name: app-code
+              mountPath: /app
+            - name: secrets
+              mountPath: /secrets
+              readOnly: true
+      volumes:
+        - name: app-code
+          configMap:
+            name: vault-populator-script
+        - name: secrets
+          secret:
+            secretName: vault-secrets
+      restartPolicy: Never
+
+---
+# Store the Python script in a ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vault-populator-script
+  namespace: vault
+data:
+  populate_vault.py: |
+    #!/usr/bin/env python3
+    import hvac
+    import json
+    import os
+    import logging
+    import sys
+    from typing import Any
+    import time
+    from pathlib import Path
+
+    # Configure logging
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    )
+    logger = logging.getLogger(__name__)
+
+    class VaultPopulator:
+        def __init__(self, vault_addr: str, mount_point: str = "secret"):
+            """
+            Initialize the VaultPopulator with connection details.
+            
+            Args:
+                vault_addr: The address of the Vault server
+                mount_point: The mount point for the KV secrets engine (default: "secret")
+            """
+            self.vault_addr = vault_addr
+            self.mount_point = mount_point
+            self.client = None
+            
+        def connect_with_k8s(self, role: str, jwt_path: str = '/var/run/secrets/kubernetes.io/serviceaccount/token') -> None:
+            """
+            Connect to Vault using Kubernetes authentication.
+            
+            Args:
+                role: The Vault role to authenticate with
+                jwt_path: Path to the JWT token file
+            """
+            try:
+                # Read the JWT token
+                with open(jwt_path, 'r') as f:
+                    jwt = f.read()
+
+                # Create Vault client
+                self.client = hvac.Client(url=self.vault_addr)
+                
+                # Authenticate with Kubernetes
+                auth_response = self.client.auth.kubernetes.login(
+                    role=role,
+                    jwt=jwt
+                )
+                
+                logger.info("Successfully authenticated to Vault using Kubernetes auth")
+                
+                # Verify client is authenticated
+                if not self.client.is_authenticated():
+                    raise Exception("Failed to authenticate with Vault")
+                    
+            except Exception as e:
+                logger.error(f"Failed to connect to Vault: {str(e)}")
+                raise
+
+        def ensure_kv_enabled(self) -> None:
+            """
+            Ensure the KV secrets engine is enabled at the specified mount point.
+            """
+            try:
+                # Check if KV is already enabled
+                mounts = self.client.sys.list_mounted_secrets_engines()
+                if f"{self.mount_point}/" not in mounts:
+                    # Enable KV secrets engine version 2
+                    self.client.sys.enable_secrets_engine(
+                        backend_type='kv',
+                        path=self.mount_point,
+                        options={'version': '2'}
+                    )
+                    logger.info(f"Enabled KV secrets engine at {self.mount_point}")
+                else:
+                    logger.info(f"KV secrets engine already enabled at {self.mount_point}")
+                    
+            except Exception as e:
+                logger.error(f"Failed to ensure KV secrets engine: {str(e)}")
+                raise
+
+        def create_folder_structure(self, structure: dict[str, Any], parent_path: str = "") -> None:
+            """
+            Create the folder structure in Vault based on the provided structure.
+            
+            Args:
+                structure: Dictionary representing the folder structure
+                parent_path: Current path in the hierarchy
+            """
+            try:
+                for key, value in structure.items():
+                    current_path = f"{parent_path}/{key}" if parent_path else key
+                    
+                    if isinstance(value, dict):
+                        # If all values in the dict are strings or None, it's a secrets directory
+                        if all(isinstance(v, (str, type(None))) for v in value.values()):
+                            # Store the secrets
+                            secrets_path = current_path.lstrip('/')
+                            self.store_secrets(secrets_path, value)
+                        else:
+                            # Recurse into the directory
+                            self.create_folder_structure(value, current_path)
+                            
+            except Exception as e:
+                logger.error(f"Failed to create folder structure at {parent_path}: {str(e)}")
+                raise
+
+        def store_secrets(self, path: str, secrets: dict[str, str]) -> None:
+            """
+            Store secrets at the specified path.
+            
+            Args:
+                path: Path where to store the secrets
+                secrets: Dictionary of secrets to store
+            """
+            try:
+                # Filter out None values and convert all values to strings
+                cleaned_secrets = {k: str(v if v is not None else "") for k, v in secrets.items()}
+                
+                # Store secrets
+                self.client.secrets.kv.v2.create_or_update_secret(
+                    path=path,
+                    secret=cleaned_secrets,
+                    mount_point=self.mount_point
+                )
+                
+                logger.info(f"Stored secrets at {path}")
+                
+            except Exception as e:
+                logger.error(f"Failed to store secrets at {path}: {str(e)}")
+                raise
+
+        def populate_from_file(self, file_path: str) -> None:
+            """
+            Populate Vault with secrets from a file.
+            
+            Args:
+                file_path: Path to the JSON file containing secrets
+            """
+            try:
+                # Read the secrets file
+                with open(file_path, 'r') as f:
+                    structure = json.load(f)
+                
+                # Ensure KV is enabled
+                self.ensure_kv_enabled()
+                
+                # Create structure and populate secrets
+                self.create_folder_structure(structure)
+                
+                logger.info("Successfully populated Vault with secrets from file")
+                
+            except Exception as e:
+                logger.error(f"Failed to populate Vault from file: {str(e)}")
+                raise
+
+    def main():
+        # Get configuration from environment
+        vault_addr = os.getenv('VAULT_ADDR', 'http://vault:8200')
+        vault_role = os.getenv('VAULT_ROLE', 'vault-populator')
+        secrets_file = os.getenv('SECRETS_FILE', '/secrets/vault-secrets.json')
+        mount_point = os.getenv('VAULT_MOUNT_POINT', 'secret')
+        
+        # Maximum number of retries
+        max_retries = 5
+        retry_delay = 10  # seconds
+        
+        for attempt in range(max_retries):
+            try:
+                # Initialize populator
+                populator = VaultPopulator(vault_addr, mount_point)
+                
+                # Connect to Vault
+                populator.connect_with_k8s(vault_role)
+                
+                # Populate secrets
+                populator.populate_from_file(secrets_file)
+                
+                logger.info("Secret population completed successfully")
+                break
+                
+            except Exception as e:
+                if attempt < max_retries - 1:
+                    logger.warning(f"Attempt {attempt + 1} failed: {str(e)}. Retrying in {retry_delay} seconds...")
+                    time.sleep(retry_delay)
+                else:
+                    logger.error(f"Failed to populate secrets after {max_retries} attempts")
+                    raise
+
+    if __name__ == "__main__":
+        main()
+
+---
+# ---------------------------------------------------------------------------
+# Vault OIDC (Keycloak) configuration — control-plane reverse-proxy shield
+#
+# Waits for Vault to be initialized/unsealed AND for Keycloak OIDC discovery
+# to respond (Keycloak is usually deployed after Vault). Idempotent: safe to
+# re-run. Reads non-secret + secret settings from Secret ``vault-oidc-config``
+# (created by 1.0_secret_operator.py from the customer vault structure).
+#
+# Access model (effective AND):
+#   * bound_claims requires ``/Data Platform Services/Vault`` to log in
+#   * ``/Access Management/Administrators`` → vault-admin policy (full access)
+#   * Vault group alone → default policy only (no useful rights)
+# ---------------------------------------------------------------------------
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: vault-oidc-config
+  namespace: vault
+  labels:
+    app.kubernetes.io/name: vault-oidc-config
+    app.kubernetes.io/component: oidc
+spec:
+  backoffLimit: 30
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: vault-oidc-config
+    spec:
+      serviceAccountName: vault-operator
+      restartPolicy: OnFailure
+      containers:
+        - name: vault-oidc-config
+          image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.0
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+
+              echo "=== Vault OIDC configuration (Keycloak) ==="
+
+              # --- wait: vault-0 exists ---
+              until kubectl get pod vault-0 -n vault >/dev/null 2>&1; do
+                echo "Waiting for vault-0 pod..."
+                sleep 5
+              done
+
+              # --- wait: vault-init secret (root token) ---
+              until kubectl get secret vault-init -n vault >/dev/null 2>&1; do
+                echo "Waiting for vault-init secret (init/unseal job)..."
+                sleep 5
+              done
+
+              # --- wait: Vault unsealed ---
+              until kubectl exec -n vault vault-0 -- vault status >/dev/null 2>&1; do
+                echo "Waiting for Vault to be unsealed..."
+                sleep 5
+              done
+              echo "Vault is ready"
+
+              ROOT_TOKEN=$(kubectl get secret vault-init -n vault -o jsonpath='{.data.root-token}' | base64 -d)
+              if [ -z "$ROOT_TOKEN" ]; then
+                echo "ERROR: empty root token in vault-init"
+                exit 1
+              fi
+
+              : "${KEYCLOAK_URL:?KEYCLOAK_URL missing}"
+              : "${KEYCLOAK_REALM:?KEYCLOAK_REALM missing}"
+              : "${VAULT_OIDC_CLIENT_ID:?VAULT_OIDC_CLIENT_ID missing}"
+              : "${VAULT_OIDC_CLIENT_SECRET:?VAULT_OIDC_CLIENT_SECRET missing}"
+              : "${VAULT_OIDC_PUBLIC_BASE:?VAULT_OIDC_PUBLIC_BASE missing}"
+              : "${VAULT_OIDC_GROUP_VAULT:?VAULT_OIDC_GROUP_VAULT missing}"
+              : "${VAULT_OIDC_GROUP_ADMINS:?VAULT_OIDC_GROUP_ADMINS missing}"
+
+              DISCOVERY="${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}/.well-known/openid-configuration"
+              echo "Waiting for Keycloak OIDC discovery at ${DISCOVERY} ..."
+              # Discovery is fetched by Vault itself at config-write time; probe via vault pod.
+              until kubectl exec -n vault vault-0 -- wget -qO- --timeout=5 "$DISCOVERY" >/dev/null 2>&1; do
+                echo "Keycloak not reachable yet, retrying..."
+                sleep 10
+              done
+              echo "Keycloak OIDC discovery OK"
+
+              CALLBACK_PRIMARY="${VAULT_OIDC_PUBLIC_BASE}/ui/vault/auth/oidc/oidc/callback"
+              CALLBACK_LEGACY="${VAULT_OIDC_PUBLIC_BASE}/api/vault-proxy/ui/vault/auth/oidc/oidc/callback"
+
+              # Run configuration inside vault-0 (has vault CLI; no jq required).
+              kubectl exec -n vault vault-0 -- sh -c "
+              set -e
+              export VAULT_TOKEN='$ROOT_TOKEN'
+
+              echo 'Enabling oidc auth method (idempotent)...'
+              vault auth enable oidc 2>/dev/null || echo 'oidc already enabled'
+
+              echo 'Writing OIDC client config...'
+              vault write auth/oidc/config \\
+                oidc_discovery_url='${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}' \\
+                oidc_client_id='${VAULT_OIDC_CLIENT_ID}' \\
+                oidc_client_secret='${VAULT_OIDC_CLIENT_SECRET}' \\
+                default_role='vault-access'
+
+              echo 'Writing policies...'
+              vault policy write vault-admin - <<'POL'
+              path \"*\" {
+                capabilities = [\"create\", \"read\", \"update\", \"delete\", \"list\", \"sudo\"]
+              }
+              POL
+
+              vault policy write vault-access - <<'POL'
+              path \"auth/token/lookup-self\" { capabilities = [\"read\"] }
+              path \"auth/token/renew-self\" { capabilities = [\"update\"] }
+              path \"auth/token/revoke-self\" { capabilities = [\"update\"] }
+              path \"identity/entity/id/{{identity.entity.id}}\" { capabilities = [\"read\"] }
+              POL
+
+              echo 'Writing OIDC role (bound_claims gate = Vault group)...'
+              cat > /tmp/oidc-role.json <<EOF
+              {
+                \"bound_audiences\": \"${VAULT_OIDC_CLIENT_ID}\",
+                \"allowed_redirect_uris\": [
+                  \"${CALLBACK_PRIMARY}\",
+                  \"${CALLBACK_LEGACY}\",
+                  \"http://localhost:8250/oidc/callback\"
+                ],
+                \"user_claim\": \"preferred_username\",
+                \"groups_claim\": \"groups\",
+                \"oidc_scopes\": \"openid,profile,email,groups\",
+                \"token_policies\": [\"default\"],
+                \"token_ttl\": \"1h\",
+                \"token_max_ttl\": \"12h\",
+                \"verbose_oidc_logging\": false,
+                \"bound_claims_type\": \"string\",
+                \"bound_claims\": {
+                  \"groups\": \"${VAULT_OIDC_GROUP_VAULT}\"
+                }
+              }
+              EOF
+              vault write auth/oidc/role/vault-access @/tmp/oidc-role.json
+              rm -f /tmp/oidc-role.json
+
+              OIDC_ACCESSOR=\$(vault auth list -format=json | sed -n 's/.*\"oidc\/\":{[^}]*\"accessor\":\"\\([^\"]*\\)\".*/\\1/p')
+              if [ -z \"\$OIDC_ACCESSOR\" ]; then
+                OIDC_ACCESSOR=\$(vault auth list | awk '/^oidc/ {print \$3}')
+              fi
+              echo \"OIDC accessor=\$OIDC_ACCESSOR\"
+
+              # External groups — Vault group has no policies (gate only via bound_claims).
+              # Administrators → vault-admin. Net: useful access requires BOTH groups.
+              vault write identity/group name=vault-users type=external policies='' \\
+                metadata=source=keycloak \\
+                metadata=keycloak_group='${VAULT_OIDC_GROUP_VAULT}' \\
+                metadata=description='Gatekeeper; login bound_claims requires this group' 2>/dev/null || \\
+              vault write identity/group name=vault-users policies='' \\
+                metadata=source=keycloak \\
+                metadata=keycloak_group='${VAULT_OIDC_GROUP_VAULT}'
+
+              vault write identity/group name=vault-administrators type=external policies=vault-admin \\
+                metadata=source=keycloak \\
+                metadata=keycloak_group='${VAULT_OIDC_GROUP_ADMINS}' \\
+                metadata=description='Grants vault-admin after Vault-group gate' 2>/dev/null || \\
+              vault write identity/group name=vault-administrators policies=vault-admin \\
+                metadata=source=keycloak \\
+                metadata=keycloak_group='${VAULT_OIDC_GROUP_ADMINS}'
+
+              GID_USERS=\$(vault read -field=id identity/group/name/vault-users)
+              GID_ADMINS=\$(vault read -field=id identity/group/name/vault-administrators)
+
+              # Recreate aliases if missing / wrong name (best-effort).
+              vault write identity/group-alias \\
+                name='${VAULT_OIDC_GROUP_VAULT}' \\
+                mount_accessor=\$OIDC_ACCESSOR \\
+                canonical_id=\$GID_USERS 2>/dev/null || echo 'vault-users alias already exists'
+
+              vault write identity/group-alias \\
+                name='${VAULT_OIDC_GROUP_ADMINS}' \\
+                mount_accessor=\$OIDC_ACCESSOR \\
+                canonical_id=\$GID_ADMINS 2>/dev/null || echo 'vault-administrators alias already exists'
+
+              echo '=== OIDC configuration complete ==='
+              vault read auth/oidc/config >/dev/null && echo 'config: OK'
+              vault read auth/oidc/role/vault-access >/dev/null && echo 'role: OK'
+              "
+
+              echo "Done."
+          env:
+            - name: KEYCLOAK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vault-oidc-config
+                  key: keycloak-url
+            - name: KEYCLOAK_REALM
+              valueFrom:
+                secretKeyRef:
+                  name: vault-oidc-config
+                  key: keycloak-realm
+            - name: VAULT_OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: vault-oidc-config
+                  key: client-id
+            - name: VAULT_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: vault-oidc-config
+                  key: client-secret
+            - name: VAULT_OIDC_PUBLIC_BASE
+              valueFrom:
+                secretKeyRef:
+                  name: vault-oidc-config
+                  key: public-base-url
+            - name: VAULT_OIDC_GROUP_VAULT
+              valueFrom:
+                secretKeyRef:
+                  name: vault-oidc-config
+                  key: group-vault
+            - name: VAULT_OIDC_GROUP_ADMINS
+              valueFrom:
+                secretKeyRef:
+                  name: vault-oidc-config
+                  key: group-admins
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "50m"
+            limits:
+              memory: "256Mi"
+              cpu: "200m"
+
+{%endraw%}

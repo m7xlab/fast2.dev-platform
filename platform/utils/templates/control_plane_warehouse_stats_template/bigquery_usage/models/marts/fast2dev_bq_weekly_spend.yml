@@ -1,0 +1,49 @@
+version: 2
+models:
+  - name: fast2dev_bq_weekly_spend
+    description: BigQuery spend per Monday-to-Sunday week, with the weekly limit (median of all complete weeks), week-on-week change and over-limit flag.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: ['time_zone', 'week_start']
+    columns:
+      - name: time_zone
+        description: "Time zone the dates are in: America/Los_Angeles (Google billing time, as the Cloud billing console) or the report time zone. Each row exists once per time zone, so always filter on one."
+        data_tests: [not_null]
+      - name: time_zone_label
+        description: "Readable time zone name, e.g. Billing (Pacific)"
+      - name: week_start
+        description: Monday of the week
+        data_tests: [not_null]
+      - name: week_end
+        description: Sunday of the week
+      - name: currency
+        description: Billing currency
+      - name: days_with_data
+        description: Days of the week with billing data
+      - name: is_complete_week
+        description: True when the week has all 7 days and has ended
+      - name: is_current_week
+        description: True for the week containing today
+      - name: total_cost
+        description: Net cost in the week so far
+      - name: compute_cost
+        description: Net query (analysis) cost
+      - name: storage_cost
+        description: Net storage cost
+      - name: streaming_cost
+        description: Net streaming insert / write API cost
+      - name: other_cost
+        description: Any other BigQuery SKUs
+      - name: full_week_pace
+        description: total_cost / days_with_data * 7. Equals total_cost for complete weeks.
+      - name: weekly_limit
+        description: Median total_cost of all complete weeks
+      - name: prev_week_cost
+        description: total_cost of the week before
+      - name: change_vs_prev_week_pct
+        description: Change against the previous week (pace for an incomplete week), as a ratio (0.1 = +10%)
+      - name: vs_limit_pct
+        description: Difference from the weekly limit (pace for an incomplete week), as a ratio
+      - name: is_over_limit
+        description: True when the week (or its pace) is above the weekly limit

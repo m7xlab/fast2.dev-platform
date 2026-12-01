@@ -1,0 +1,14 @@
+authlib==1.8.0
+prophet==1.4.0
+holidays==0.82
+psycopg2-binary==2.9.13
+flask-cors==6.0.2
+sqlalchemy-bigquery==1.17.2
+sqlalchemy-redshift==0.8.14
+snowflake-sqlalchemy==1.11.1
+google-cloud-bigquery-storage==2.41.0
+pymssql==2.4.1
+fastmcp==3.4.7
+sqlalchemy==1.4.54
+greenlet==3.1.1
+statsd==4.0.1

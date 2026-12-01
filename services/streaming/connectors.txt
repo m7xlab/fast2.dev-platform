@@ -1,0 +1,11 @@
+connector-cdc-base
+connector-cdc-pg-base
+connector-cdc-postgres
+connector-cdc-mysql
+connector-cdc-sqlserver
+connector-bigquery
+connector-jdbc
+connector-iceberg
+connector-kafka
+connector-console
+connector-fake

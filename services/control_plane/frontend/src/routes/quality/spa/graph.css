@@ -1,0 +1,104 @@
+/*
+ * Lineage canvas sizing.
+ *
+ * ``height: 93%`` resolves against the *parent*, and the parent chain
+ * (``div.col-span-8`` → ``div.grid ... rounded-lg``) is auto-height
+ * inside our themed shell, so 93% of auto-height collapses to ~160px. React
+ * Flow would then lay out all 8 nodes at their natural coordinates
+ * (y ≈ 168…844) inside a 162px box, so every node below the fold was
+ * clipped and the canvas swallowed clicks (the click landed on
+ * ``.react-flow__pane`` instead of the node).
+ *
+ * The upstream SPA renders the graph in a full-height flex column
+ * with a viewport-ish height. We keep an explicit viewport-based
+ * height (not % of auto).
+ *
+ * A fixed ``height: 720px`` would leave a huge white desert under
+ * the canvas when ModelDetails (``.col-span-4``) grew taller than
+ * 720px: CSS grid stretches ``.col-span-8`` while the
+ * canvas stays 720px. Cap both columns to the viewport band and
+ * let the details panel scroll internally.
+ */
+.layoutFlow {
+  position: relative;
+  width: 100%;
+  height: max(440px, calc(100vh - 22rem));
+  min-height: 440px;
+  margin-top: 0.5rem;
+  /* Clip React Flow's transformed viewport so node coordinates
+   * cannot inflate an ancestor scrollHeight. */
+  overflow: hidden;
+}
+
+/* Do not stretch with a taller ModelDetails sibling. */
+.col-span-8 {
+  min-width: 0;
+  min-height: 0;
+  align-self: start;
+}
+
+/*
+ * ModelDetails — scroll inside the same viewport band as the canvas.
+ *
+ * Grid items default to ``min-height: auto``, which refuses to shrink
+ * below content size.  ``max-height`` alone then fails to contain the
+ * tall anomalies/metrics outlet (~1400px), and that content expands
+ * the page scrollHeight under the graph.  Explicit height + min-height
+ * 0 + overflow makes the panel a real scrollport.
+ */
+.col-span-4 {
+  align-self: start;
+  min-height: 0;
+  height: calc(100vh - 14rem);
+  max-height: calc(100vh - 14rem);
+  overflow-x: hidden;
+  overflow-y: auto;
+  /* Without contain, tall outlet content (~1400px) still inflates
+   * ancestor scrollHeight even with overflow:auto + fixed height
+   * (negative-margin / inline-block descendants escape the clip). */
+  contain: strict;
+}
+  
+.controls {
+  display: none;
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 100;
+  box-shadow: 0 0 2px 1px rgb(0 0 0 / 8%);
+}
+
+.controls button {
+  align-items: center;
+  background: var(--card);
+  border-right: 1px solid var(--border);
+  color: var(--foreground);
+  box-sizing: content-box;
+  cursor: pointer;
+  display: flex;
+  height: 16px;
+  justify-content: center;
+  padding: 5px;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  width: 18px;
+}
+
+.controls svg {
+  height: 1rem;
+  width: 1rem;
+}
+
+/* https://reactflow.dev/docs/theming/ */
+.react-flow {
+  padding-top: 10px;
+  /* Let React Flow fill the canvas we now give it an explicit size. */
+  height: 100%;
+}
+
+.sd:checked ~ .dot {
+  transform: translateX(100%);
+  @apply bg-primary;
+}

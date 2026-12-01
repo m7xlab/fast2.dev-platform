@@ -1,0 +1,2031 @@
+{% raw %}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-bi-platform-alerts
+  labels:
+    grafana_bi_alerts: "1"
+data:
+  bi-platform-alerts.yaml: |
+    apiVersion: 1
+    deleteRules:
+    - orgId: 1
+      uid: b80d9b3e-4182-49da-9efd-5326ef4ae214
+    - orgId: 1
+      uid: acda761d-30c7-4c3d-9528-717b51f8d551
+    - orgId: 1
+      uid: bdff2e8d-1846-46ba-a389-aa469024e1c5
+    - orgId: 1
+      uid: f625d9c0-be86-4c08-be0a-55abd0b47301
+    - orgId: 1
+      uid: b2fd35c6-7e6f-4727-bac2-607683a4ef59
+    - orgId: 1
+      uid: ac09515a-9478-4f24-a93a-09156211ef1f
+    - orgId: 1
+      uid: b819d2d3-8e2e-4a05-a4b3-7a7e86996949
+    - orgId: 1
+      uid: ba19d2d5-dcec-4a61-ba36-43aef838c7a5
+    - orgId: 1
+      uid: a87fffcc-b4bd-4843-9fd9-a7f766ead36d
+    - orgId: 1
+      uid: e6f83a4d-973d-4d5c-a4af-7a8b5308a1c6
+    - orgId: 1
+      uid: fced300e-2877-450f-ae1f-ffb945531c0f
+    - orgId: 1
+      uid: c6148135-a588-43cf-b119-83ca75acd0ee
+    groups:
+    - orgId: 1
+      name: platform
+      folder: Platform Alerts
+      interval: 1m
+      rules:
+      - uid: f2d-metrics-source-unreachable
+        title: Metrics database unreachable
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Alerting
+        labels:
+          severity: critical
+          layer: platform
+          fast2dev: platform
+        annotations:
+          summary: Grafana cannot query Prometheus, so every other metric alert is paused
+          description: While Prometheus is unreachable, metric alerts keep their last state and dashboards stay empty. A short gap happens when the Prometheus pod moves to another node.
+          action: Check the prometheus-server pod in namespace monitoring (Pending, CrashLoop, volume attach) and its events.
+          dashboard_url: /d/f2d-k8s-cluster
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 300
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: vector(1)
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: lt
+                params:
+                - 0
+      - uid: f2d-logs-source-unreachable
+        title: Log database unreachable
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Alerting
+        labels:
+          severity: warning
+          layer: platform
+          fast2dev: platform
+        annotations:
+          summary: Grafana cannot query Loki, so log based alerts are paused
+          description: While Loki is unreachable, log alerts keep their last state and Platform Logs shows nothing new.
+          action: Check the loki pod in namespace monitoring and the alloy collectors.
+          dashboard_url: /d/f2d-logs
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 300
+            to: 0
+          datasourceUid: loki
+          model:
+            refId: A
+            expr: vector(1)
+            queryType: instant
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: lt
+                params:
+                - 0
+      - uid: f2d-node-not-ready
+        title: Node not ready
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: critical
+          layer: platform
+          fast2dev: platform
+        annotations:
+          summary: Node {{ $labels.node }} is not Ready
+          description: Kubernetes reports node {{ $labels.node }} as not Ready for 5 minutes. Pods on it are being moved or are down.
+          action: Check the node in the cloud console (preemption, maintenance, disk or memory pressure). GKE usually replaces it automatically.
+          dashboard_url: /d/f2d-k8s-cluster
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: kube_node_status_condition{condition="Ready", status="true"} == 0
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - -1
+      - uid: f2d-pod-crashloop
+        title: Container restarting repeatedly
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: platform
+          fast2dev: platform
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.pod }} restarted {{ printf "%.0f" $values.A.Value }} times in 15 min'
+          description: Container {{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} keeps restarting (crash loop).
+          action: Open Platform Logs for this pod and look at the last lines before each restart; check the OOM alert too.
+          dashboard_url: /d/f2d-service
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 900
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: increase(kube_pod_container_status_restarts_total[15m]) > 2
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 2
+      - uid: f2d-oom-killed
+        title: 'Container killed: out of memory'
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: platform
+          fast2dev: platform
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.container }} was OOM killed'
+          description: Container {{ $labels.container }} in pod {{ $labels.pod }} exceeded its memory limit and was killed.
+          action: Raise the memory limit for this service in environment_profiles.yaml or find the memory leak.
+          dashboard_url: /d/f2d-k8s-cluster
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: max by (namespace, pod, container) (kube_pod_container_status_last_terminated_reason{reason="OOMKilled"}) and on (namespace, pod, container) increase(kube_pod_container_status_restarts_total[10m]) > 0
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: f2d-pod-not-running
+        title: Pod stuck not running
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: platform
+          fast2dev: platform
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.pod }} is {{ $labels.phase }} for 15 min'
+          description: The pod has not reached Running for 15 minutes.
+          action: 'Pending: not enough CPU/memory on nodes or a volume cannot attach (see Kubernetes events). Failed: check pod logs.'
+          dashboard_url: /d/f2d-k8s-cluster
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum by (namespace, pod, phase) (kube_pod_status_phase{phase=~"Pending|Failed|Unknown"}) > 0
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: f2d-workload-unavailable
+        title: Deployment has unavailable replicas
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: platform
+          fast2dev: platform
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.deployment }}: {{ $values.A.Value }} replicas unavailable'
+          description: The deployment has had unavailable replicas for 10 minutes.
+          action: Open Service Overview for the namespace; look at restarts, events and logs.
+          dashboard_url: /d/f2d-service
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: kube_deployment_status_replicas_unavailable > 0
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: f2d-statefulset-degraded
+        title: StatefulSet not fully ready
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: platform
+          fast2dev: platform
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.statefulset }} is missing ready replicas'
+          description: Fewer ready replicas than desired for 10 minutes.
+          action: Check the pod and its volume in Service Overview.
+          dashboard_url: /d/f2d-service
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: (kube_statefulset_replicas - kube_statefulset_status_replicas_ready) > 0
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: f2d-pvc-85
+        title: Volume above 85% full
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: platform
+          fast2dev: platform
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} is {{ humanizePercentage $values.A.Value }} full'
+          description: The PVC autoscaler grows volumes at 90%. A volume staying above 85% may be at its size limit.
+          action: Check PVC Storage; raise the storage limit annotation or clean up data.
+          dashboard_url: /d/f2d-pvc-storage
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes)
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0.85
+      - uid: f2d-pvc-95
+        title: Volume almost full
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: critical
+          layer: platform
+          fast2dev: platform
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} is {{ humanizePercentage $values.A.Value }} full'
+          description: Writes will fail when the volume is full; databases and queues stop.
+          action: Expand the PVC now or free space. Check why the autoscaler did not grow it.
+          dashboard_url: /d/f2d-pvc-storage
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes)
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0.95
+      - uid: f2d-pvc-not-bound
+        title: Volume not bound
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: platform
+          fast2dev: platform
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} is {{ $labels.phase }}'
+          description: A volume claim has not been bound for 15 minutes; the pod using it cannot start.
+          action: Check the storage class and Kubernetes events for FailedProvisioning.
+          dashboard_url: /d/f2d-pvc-storage
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: kube_persistentvolumeclaim_status_phase{phase!="Bound"} == 1
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: f2d-node-cpu
+        title: Node CPU saturated
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: platform
+          fast2dev: platform
+        annotations:
+          summary: Node {{ $labels.node }} CPU at {{ humanizePercentage $values.A.Value }}
+          description: The node has been above 90% CPU for 15 minutes; services on it are slowed.
+          action: Check which pods use the CPU in Kubernetes Cluster; add nodes or move workloads.
+          dashboard_url: /d/f2d-k8s-cluster
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum by (node) (rate(container_cpu_usage_seconds_total{id="/"}[5m])) / on (node) sum by (node) (kube_node_status_allocatable{resource="cpu"})
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0.9
+      - uid: f2d-node-memory
+        title: Node memory saturated
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: platform
+          fast2dev: platform
+        annotations:
+          summary: Node {{ $labels.node }} memory at {{ humanizePercentage $values.A.Value }}
+          description: Above 90% memory the kubelet starts evicting pods.
+          action: Check top memory pods; add nodes or lower requests of idle services.
+          dashboard_url: /d/f2d-k8s-cluster
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum by (node) (container_memory_working_set_bytes{id="/"}) / on (node) sum by (node) (kube_node_status_allocatable{resource="memory"})
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0.9
+      - uid: f2d-cpu-requests-full
+        title: Cluster CPU requests almost exhausted
+        condition: C
+        for: 30m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: platform
+          fast2dev: platform
+        annotations:
+          summary: Cluster CPU requests at {{ humanizePercentage $values.A.Value }} of allocatable
+          description: New pods (IDE servers, Airflow workers, sync jobs) cannot be scheduled when requests reach 100%.
+          action: Let the node pool autoscale or lower oversized requests (see Efficiency in Kubernetes Cluster).
+          dashboard_url: /d/f2d-k8s-cluster
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum(kube_pod_container_resource_requests{resource="cpu"}) / sum(kube_node_status_allocatable{resource="cpu"})
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0.9
+    - orgId: 1
+      name: infrastructure
+      folder: Platform Alerts
+      interval: 1m
+      rules:
+      - uid: f2d-pvc-resize-failed
+        title: Volume could not be resized
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: infrastructure
+          fast2dev: platform
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} could not be grown'
+          description: The PVC autoscaler failed to expand the volume or it reached its storage limit; it will fill up.
+          action: Check the PVC events and the resize.topolvm.io/storage_limit annotation; raise the limit or free space.
+          dashboard_url: /d/f2d-pvc-storage
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 1800
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum by (namespace, persistentvolumeclaim) (increase(pvcautoresizer_failed_resize_total[30m]) + increase(pvcautoresizer_limit_reached_total[30m]))
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: f2d-pvc-autoscaler-blind
+        title: PVC autoscaler cannot read volume metrics
+        condition: C
+        for: 20m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: infrastructure
+          fast2dev: platform
+        annotations:
+          summary: PVC autoscaler failed to query Prometheus {{ printf "%.0f" $values.A.Value }} times in 15 min
+          description: While the autoscaler cannot read volume usage, no volume is grown automatically.
+          action: Check prometheus-server availability and the autoscaler --prometheus-url.
+          dashboard_url: /d/f2d-pvc-storage
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 900
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum(increase(pvcautoresizer_metrics_client_fail_total[15m]))
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 20
+      - uid: f2d-critical-service-down
+        title: Core infrastructure service not ready
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: critical
+          layer: infrastructure
+          fast2dev: platform
+        annotations:
+          summary: '{{ $labels.namespace }} is degraded ({{ humanizePercentage $values.A.Value }} ready)'
+          description: A core service that every data service depends on is not fully ready.
+          action: Open Service Overview for {{ $labels.namespace }} immediately; most data services fail while this is down.
+          dashboard_url: /d/f2d-service
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum by (namespace) ({__name__=~"kube_deployment_status_replicas_available|kube_statefulset_status_replicas_ready", namespace=~"traefik-ingress|global-postgresql|global-object-storage|vault|sso-keycloak|cert-manager"}) / sum by (namespace) ({__name__=~"kube_deployment_spec_replicas|kube_statefulset_replicas", namespace=~"traefik-ingress|global-postgresql|global-object-storage|vault|sso-keycloak|cert-manager"})
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: lt
+                params:
+                - 1
+      - uid: f2d-target-down
+        title: Metrics endpoint unreachable
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: infrastructure
+          fast2dev: platform
+        annotations:
+          summary: Prometheus cannot scrape {{ $labels.job }} {{ $labels.instance }}
+          description: Dashboards and alerts for this component are blind while the endpoint is down.
+          action: Check the pod is running and the metrics port, path and credentials are correct.
+          dashboard_url: /d/f2d-main
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: up == 0
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - -1
+      - uid: f2d-cert-expiring
+        title: Certificate expires soon
+        condition: C
+        for: 1h
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: infrastructure
+          fast2dev: platform
+        annotations:
+          summary: Certificate {{ $labels.namespace }}/{{ $labels.name }} expires in {{ printf "%.0f" $values.A.Value }} days
+          description: cert-manager should have renewed it already; renewal is failing.
+          action: Check Certificates dashboard and cert-manager logs (DNS challenge, issuer, rate limits).
+          dashboard_url: /d/f2d-cert-manager
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: (certmanager_certificate_expiration_timestamp_seconds - time()) / 86400
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: lt
+                params:
+                - 14
+      - uid: f2d-cert-expiring-critical
+        title: Certificate about to expire
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: critical
+          layer: infrastructure
+          fast2dev: platform
+        annotations:
+          summary: Certificate {{ $labels.namespace }}/{{ $labels.name }} expires in {{ printf "%.1f" $values.A.Value }} days
+          description: Browsers and API clients will reject the platform hostnames when it expires.
+          action: Fix the renewal now; as a last resort delete the Certificate's secret to force reissue.
+          dashboard_url: /d/f2d-cert-manager
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: (certmanager_certificate_expiration_timestamp_seconds - time()) / 86400
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: lt
+                params:
+                - 3
+      - uid: f2d-cert-not-ready
+        title: Certificate not ready
+        condition: C
+        for: 30m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: infrastructure
+          fast2dev: platform
+        annotations:
+          summary: Certificate {{ $labels.namespace }}/{{ $labels.name }} is not ready
+          description: cert-manager could not issue or renew this certificate for 30 minutes.
+          action: kubectl describe certificate and check the challenge/order status.
+          dashboard_url: /d/f2d-cert-manager
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: certmanager_certificate_ready_status{condition="False"} == 1
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: f2d-ingress-5xx
+        title: Service returning server errors
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: infrastructure
+          fast2dev: platform
+        annotations:
+          summary: '{{ $labels.service }}: {{ humanizePercentage $values.A.Value }} of requests fail with 5xx'
+          description: More than 5% of requests to this service return server errors.
+          action: Open Service Overview for the service namespace and look at error logs around the same time.
+          dashboard_url: /d/f2d-traefik
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum by (service) (rate(traefik_service_requests_total{code=~"5.."}[5m])) / sum by (service) (rate(traefik_service_requests_total[5m])) and sum by (service) (rate(traefik_service_requests_total[5m])) > 0.05
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0.05
+      - uid: f2d-ingress-slow
+        title: Service responding slowly
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: infrastructure
+          fast2dev: platform
+        annotations:
+          summary: '{{ $labels.service }}: p95 latency {{ humanizeDuration $values.A.Value }}'
+          description: 95th percentile response time has been above 1.2 s for 15 minutes.
+          action: Check CPU throttling and memory of the service and the database it uses.
+          dashboard_url: /d/f2d-traefik
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: histogram_quantile(0.95, sum by (service, le) (rate(traefik_service_request_duration_seconds_bucket[10m]))) and sum by (service) (rate(traefik_service_requests_total[10m])) > 0.05
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 1.2
+      - uid: f2d-postgres-down
+        title: PostgreSQL down
+        condition: C
+        for: 2m
+        noDataState: Alerting
+        execErrState: KeepLast
+        labels:
+          severity: critical
+          layer: infrastructure
+          fast2dev: platform
+        annotations:
+          summary: PostgreSQL {{ $labels.cluster }} ({{ $labels.pod }}) is down
+          description: The shared database is unreachable; Airflow, Airbyte, Keycloak, DataHub and the control plane will fail.
+          action: Check the StackGres cluster pods and Patroni logs in global-postgresql.
+          dashboard_url: /d/f2d-postgresql
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: pg_up
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: lt
+                params:
+                - 1
+      - uid: f2d-postgres-connections
+        title: PostgreSQL connections almost exhausted
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: infrastructure
+          fast2dev: platform
+        annotations:
+          summary: PostgreSQL {{ $labels.cluster }} at {{ humanizePercentage $values.A.Value }} of max connections
+          description: New connections will be refused at 100%.
+          action: See Connections by database in the PostgreSQL dashboard; fix leaking clients or raise pool limits.
+          dashboard_url: /d/f2d-postgresql
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum by (cluster) (pg_stat_activity_count) / max by (cluster) (pg_settings_max_connections)
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0.8
+      - uid: f2d-postgres-replication-lag
+        title: PostgreSQL replica lagging
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: infrastructure
+          fast2dev: platform
+        annotations:
+          summary: Replica {{ $labels.pod }} is {{ humanizeDuration $values.A.Value }} behind
+          description: A failover now would lose recent writes.
+          action: Check replica disk and network; look for long-running transactions on the primary.
+          dashboard_url: /d/f2d-postgresql
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: max by (cluster, pod) (pg_replication_lag_seconds)
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 60
+      - uid: f2d-postgres-deadlocks
+        title: PostgreSQL deadlocks
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: infrastructure
+          fast2dev: platform
+        annotations:
+          summary: Deadlocks in database {{ $labels.datname }}
+          description: Transactions in {{ $labels.datname }} blocked each other and were aborted.
+          action: Check the service using this database for concurrent updates on the same rows.
+          dashboard_url: /d/f2d-postgresql
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 900
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum by (datname) (increase(pg_stat_database_deadlocks[15m]))
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: f2d-prometheus-reload
+        title: Prometheus config reload failed
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: infrastructure
+          fast2dev: platform
+        annotations:
+          summary: Prometheus rejected its latest configuration
+          description: New scrape jobs or fixes are not active; Prometheus keeps the old config.
+          action: Check prometheus-server logs for the config error and redeploy services metrics.
+          dashboard_url: /d/f2d-main
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: prometheus_config_last_reload_successful
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: lt
+                params:
+                - 1
+    - orgId: 1
+      name: data-services
+      folder: Platform Alerts
+      interval: 1m
+      rules:
+      - uid: f2d-airbyte-sync-failed
+        title: Airbyte sync failed
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: data-services
+          fast2dev: platform
+        annotations:
+          summary: '{{ printf "%.0f" $values.A.Value }} Airbyte syncs failed in the last hour'
+          description: Data from the affected sources is not up to date in the warehouse.
+          action: Open Data Replication, find the connection with failures and check its failure type and logs.
+          dashboard_url: /d/f2d-data-replication
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: max(airbyte_sync_failed_last_1h)
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: f2d-airbyte-exporter-stale
+        title: Airbyte metrics stale
+        condition: C
+        for: 5m
+        noDataState: Alerting
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: data-services
+          fast2dev: platform
+        annotations:
+          summary: Airbyte exporter has not collected for {{ humanizeDuration $values.A.Value }}
+          description: Replication dashboards and alerts are not current.
+          action: Check the data-replication-metrics-collector pod and its database credentials.
+          dashboard_url: /d/f2d-data-replication
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: time() - max(airbyte_exporter_last_success_timestamp_seconds)
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 1800
+      - uid: f2d-airflow-scheduler-down
+        title: Airflow scheduler not heartbeating
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: critical
+          layer: data-services
+          fast2dev: platform
+        annotations:
+          summary: Airflow scheduler stopped
+          description: No DAG runs are being created while the scheduler is down.
+          action: Check the scheduler pod in data-orchestration and its database connection.
+          dashboard_url: /d/f2d-data-orchestration
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum(rate(airflow_scheduler_heartbeat_total[5m])) or vector(0)
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: lt
+                params:
+                - 0.001
+      - uid: f2d-airflow-import-errors
+        title: Airflow DAG import errors
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: data-services
+          fast2dev: platform
+        annotations:
+          summary: '{{ printf "%.0f" $values.A.Value }} DAG files fail to import'
+          description: Those DAGs no longer run until the code is fixed.
+          action: Open the Airflow UI import errors and fix the DAG repository.
+          dashboard_url: /d/f2d-data-orchestration
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: max(airflow_dag_processing_import_errors)
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: f2d-airflow-task-failed
+        title: Airflow task failed
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: data-services
+          fast2dev: platform
+        annotations:
+          summary: Task {{ $labels.dag_id }}.{{ $labels.task_id }} failed
+          description: A task failed after all retries; downstream tasks of this DAG did not run.
+          action: Open the task log in Airflow and the Insights table in Data Orchestration.
+          dashboard_url: /d/f2d-data-orchestration
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 900
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum by (dag_id, task_id) (increase(airflow_ti_finish_total{state="failed"}[15m]))
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: f2d-streaming-job-failed
+        title: Streaming job failing
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: data-services
+          fast2dev: platform
+          requires: streaming=true
+        annotations:
+          summary: '{{ printf "%.0f" $values.A.Value }} streaming jobs failing or failed'
+          description: Change data capture is not delivering rows to the warehouse.
+          action: Open Data Streaming and the pipeline in the console; check source credentials and checkpoint storage.
+          dashboard_url: /d/f2d-data-streaming
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: max(job_count{job="data-streaming", type=~"failing|failed"})
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: f2d-streaming-node-down
+        title: Streaming engine node missing
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: critical
+          layer: data-services
+          fast2dev: platform
+          requires: streaming=true
+        annotations:
+          summary: Streaming engine has nodes down
+          description: A SeaTunnel master or worker left the cluster; jobs on it stop.
+          action: Check data-streaming pods and JVM heap in Data Streaming.
+          dashboard_url: /d/f2d-data-streaming
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum(node_state{job="data-streaming"}) / count(node_state{job="data-streaming"})
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: lt
+                params:
+                - 1
+      - uid: f2d-streaming-pipeline-down
+        title: Streaming pipeline not running
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: critical
+          layer: data-services
+          fast2dev: platform
+          requires: streaming=true
+        annotations:
+          summary: Streaming pipeline {{ $labels.pipeline }} should run but is {{ $labels.job_status }}
+          description: Change data capture for this pipeline has stopped; the warehouse is falling behind the source.
+          action: Open the pipeline in the console and Data Streaming; check the job diagnostics and source credentials, then restart it.
+          dashboard_url: /d/f2d-data-streaming
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: max by (pipeline) (fast2dev_streaming_pipeline_info{desired_state="running", job_status!="running"})
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: f2d-dag-stale
+        title: DAG data is stale
+        condition: C
+        for: 30m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: data-services
+          fast2dev: platform
+        annotations:
+          summary: DAG {{ $labels.dag_id }} has not succeeded for {{ humanizeDuration $values.A.Value }}
+          description: The tables this DAG produces are older than a day.
+          action: Check recent runs of the DAG in Data Orchestration and the Airflow UI.
+          dashboard_url: /d/f2d-data-orchestration
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: (time() - max by (dag_id) (fast2dev_airflow_dag_last_success_timestamp_seconds)) and on (dag_id) max by (dag_id) (fast2dev_airflow_dag_info{paused="false"})
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 86400
+      - uid: f2d-f2dq-failed
+        title: Data quality run failed
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: data-services
+          fast2dev: platform
+        annotations:
+          summary: 'f2dq project {{ $labels.project }}: last run failed'
+          description: Data quality checks for this project did not complete, so new data problems are not detected.
+          action: Open the project in the console (Data Quality) and read the run error.
+          dashboard_url: /d/f2d-data-quality
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: max by (project) (fast2dev_f2dq_project_info{last_status=~"failed|error"})
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: f2d-f2dc-failed
+        title: Data catalog build failed
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: data-services
+          fast2dev: platform
+        annotations:
+          summary: 'f2dc project {{ $labels.project }}: last build failed'
+          description: The data catalog for this project is out of date.
+          action: Open the catalog project in the console and read the build error.
+          dashboard_url: /d/f2d-data-quality
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: max by (project) (fast2dev_f2dc_project_info{last_status=~"failed|error"})
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: f2d-cp-exporter-down
+        title: Control-plane metrics source failing
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: data-services
+          fast2dev: platform
+        annotations:
+          summary: Control-plane metrics for {{ $labels.source }} are not refreshing
+          description: Dashboards and alerts for {{ $labels.source }} show stale business data.
+          action: Check control-plane logs for 'platform metrics source {{ $labels.source }} failed'.
+          dashboard_url: /d/f2d-service
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: fast2dev_exporter_up
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: lt
+                params:
+                - 1
+      - uid: f2d-airbyte-backlog
+        title: Airbyte task backlog growing
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: data-services
+          fast2dev: platform
+        annotations:
+          summary: '{{ printf "%.0f" $values.A.Value }} Airbyte tasks waiting for a worker'
+          description: Syncs are queued because workers cannot keep up.
+          action: Check Airbyte worker and workload-launcher pods; raise worker capacity.
+          dashboard_url: /d/f2d-data-replication
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum(task_lag_per_tl{job="temporal", exported_namespace="default"})
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 100
+      - uid: f2d-runners-saturated
+        title: CI runners at maximum
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: data-services
+          fast2dev: platform
+        annotations:
+          summary: CI runners have been at their maximum for 15 minutes
+          description: New CI jobs wait on GitHub until a runner frees up.
+          action: Raise the runner maximum or check for stuck jobs.
+          dashboard_url: /d/f2d-cicd-workflows
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum(horizontalrunnerautoscaler_replicas_desired) / sum(horizontalrunnerautoscaler_spec_max_replicas)
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0.99
+      - uid: f2d-argo-workflow-failed
+        title: CI/CD workflow failed
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: data-services
+          fast2dev: platform
+        annotations:
+          summary: CI/CD workflow {{ $labels.name }} failed
+          description: A dbt build for a branch, pull request or main failed.
+          action: Open the workflow in Argo Workflows and read the failed step log.
+          dashboard_url: /d/f2d-cicd-workflows
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 900
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum by (name) (increase(argo_workflows_workflowtemplate_triggered_total{phase="Failed"}[15m]))
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: f2d-datahub-kafka-lag
+        title: DataHub ingestion falling behind
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: data-services
+          fast2dev: platform
+        annotations:
+          summary: DataHub consumer {{ $labels.consumergroup }} is {{ printf "%.0f" $values.A.Value }} messages behind
+          description: Metadata changes reach the catalog late; lineage and search show old information.
+          action: Check DataHub GMS / actions pods and their logs; scale consumers if the lag keeps growing.
+          dashboard_url: /d/f2d-data-governance
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: max by (consumergroup) (sum by (consumergroup) (kafka_consumergroup_lag{namespace="data-governance"}))
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 10000
+      - uid: f2d-opensearch-unhealthy
+        title: DataHub search index unhealthy
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: critical
+          layer: data-services
+          fast2dev: platform
+        annotations:
+          summary: OpenSearch for DataHub is RED
+          description: Some indices are unavailable; DataHub search and browse fail.
+          action: Check OpenSearch pod, disk and heap in Data Governance; restore indices if needed.
+          dashboard_url: /d/f2d-data-governance
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: max(opensearch_cluster_status{namespace="data-governance"})
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 1
+      - uid: f2d-opensearch-disk
+        title: DataHub search index disk low
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: data-services
+          fast2dev: platform
+        annotations:
+          summary: OpenSearch has {{ humanizePercentage $values.A.Value }} disk free
+          description: Below the disk watermark OpenSearch stops writing; new metadata is not indexed.
+          action: Expand the OpenSearch volume or clean old indices.
+          dashboard_url: /d/f2d-data-governance
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: min(opensearch_fs_path_free_bytes{namespace="data-governance"} / opensearch_fs_path_total_bytes{namespace="data-governance"})
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: lt
+                params:
+                - 0.15
+      - uid: f2d-superset-errors
+        title: BI errors high
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: data-services
+          fast2dev: platform
+          requires: bi=superset
+        annotations:
+          summary: '{{ humanizePercentage $values.A.Value }} of Superset requests fail'
+          description: Dashboards or charts fail to load for users.
+          action: Open Data Analysis (Superset) for the failing feature and the Superset error logs; check the warehouse connection.
+          dashboard_url: /d/f2d-data-analysis
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 900
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: sum(rate({__name__=~"superset_.*_(error|exception)", namespace="data-analysis"}[15m])) / clamp_min(sum(rate({__name__=~"superset_.*_(ok|error|exception)", namespace="data-analysis"}[15m])), 1e-9)
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0.1
+    - orgId: 1
+      name: logs
+      folder: Platform Alerts
+      interval: 1m
+      rules:
+      - uid: f2d-error-log-spike
+        title: Error log spike
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: logs
+          fast2dev: platform
+        annotations:
+          summary: '{{ $labels.namespace }} logged {{ printf "%.0f" $values.A.Value }} errors in 10 min'
+          description: A sudden increase in error lines usually means a service is failing in a loop.
+          action: Open Platform Logs filtered to this namespace.
+          dashboard_url: /d/f2d-logs
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: loki
+          model:
+            refId: A
+            expr: sum by (namespace) (count_over_time({namespace=~".+", level=~"error|fatal"}[10m]))
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+            queryType: instant
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 200
+{% endraw %}

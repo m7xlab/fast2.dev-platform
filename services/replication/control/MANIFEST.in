@@ -1,0 +1,23 @@
+include README.md
+include LICENSE
+include requirements.txt
+include pyproject.toml
+include MANIFEST.in
+include CHANGELOG.md
+include CONTRIBUTING.md
+
+recursive-include fast2dev_replication_control *.py
+recursive-include docs *.md *.rst *.txt
+
+global-exclude *.pyc
+global-exclude *.pyo
+global-exclude *.pyd
+global-exclude __pycache__
+global-exclude .git*
+global-exclude .DS_Store
+global-exclude *.egg-info
+global-exclude build
+global-exclude dist
+global-exclude .venv
+global-exclude .tox
+global-exclude .mypy_cache

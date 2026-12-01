@@ -1,0 +1,9 @@
+labels: ["idea"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea
+      description: Describe the idea and the problem it solves.
+    validations:
+      required: true

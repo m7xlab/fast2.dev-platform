@@ -1,0 +1,63 @@
+{{- if .Values.manifest.parseOnDeploy }}
+# The parse Job is a Helm hook: it runs on `helm install` and
+# `helm upgrade` before the rest of the release comes up. Workers
+# refuse to come up if the manifest artifact is missing, so a
+# successful Job is a precondition for a healthy release.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "dbtapi.fullname" . }}-parse-{{ .Release.Revision }}
+  labels:
+    {{- include "dbtapi.labels" . | nindent 4 }}
+    app.kubernetes.io/component: parse
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-1"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        {{- include "dbtapi.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: parse
+    spec:
+      serviceAccountName: {{ include "dbtapi.fullname" . }}
+      restartPolicy: OnFailure
+      securityContext:
+        {{- include "dbtapi.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: parse
+          image: {{ include "dbtapi.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "dbtapi.containerSecurityContext" . | nindent 12 }}
+          command: ["python", "-c"]
+          args:
+            - |
+              import os, sys
+              from dbt_api_server.dbt.manifest import STORE, ManifestInfo
+              from dbt_api_server.dbt import project as project_mod
+              from datetime import datetime, UTC
+
+              from dbt_api_server.config import Settings
+              settings = Settings()
+              project_path = project_mod.ensure_cloned(settings)
+              project_mod.run_dbt_deps(settings)
+              profiles = project_mod.ensure_profiles_dir(settings)
+              STORE.load_parsed(
+                  project_path,
+                  profiles_dir=profiles,
+                  profile=settings.dbt_profile,
+                  target=settings.dbt_target,
+              )
+          env:
+            {{- include "dbtapi.env" . | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          emptyDir: {}
+{{- end }}

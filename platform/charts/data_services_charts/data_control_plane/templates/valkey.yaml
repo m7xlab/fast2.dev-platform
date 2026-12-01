@@ -1,0 +1,113 @@
+{{/*
+Minimal one-replica Valkey (Redis 7.x fork) for the control plane's
+session store + response cache. Cluster-internal only — no auth, no TLS,
+no external Service. Sized for low traffic; scale up if the stats endpoints
+become a bottleneck.
+
+The Service DNS name is consumed by REDIS_HOST (set in configmap.yaml
+from .Values.redis.host). When this Valkey is healthy, the cache module
+auto-detects Redis and uses it; if it's down the app falls back to the
+in-process cache.
+
+NOTE: We deliberately use a Service selector that is NARROWER than the
+chart's selectorLabels — otherwise the generic ``app.kubernetes.io/name:
+control-plane`` label would cause the valkey pod to be matched by the
+control-plane Service (port 80 → port 8080), leading to 502s as Traefik
+round-robins between an 8080-listening pod and a 6379-listening pod.
+*/}}
+{{- if .Values.valkey.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "control_plane.fullname" . }}-valkey
+  labels:
+    {{- include "control_plane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: valkey
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "control_plane.name" . }}-valkey
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: valkey
+  strategy:
+    type: Recreate  # single-replica — Recreate avoids split-brain on restart.
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "control_plane.name" . }}-valkey
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: valkey
+        {{- if .Chart.AppVersion }}
+        app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+        {{- end }}
+        app.kubernetes.io/managed-by: {{ .Release.Service }}
+    spec:
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: valkey
+          image: "{{ .Values.valkey.image.repository }}:{{ .Values.valkey.image.tag }}"
+          imagePullPolicy: {{ .Values.valkey.image.pullPolicy }}
+          args:
+            # Disable RDB/AOF persistence for an ephemeral cache pod. Saves
+            # disk + startup time; on restart the cache cold-loads from the
+            # underlying source (Postgres / BQ) which is acceptable
+            # because the cache is non-authoritative.
+            - --save
+            - ""
+            - --appendonly
+            - "no"
+            - --maxmemory
+            - {{ .Values.valkey.maxmemory | quote }}
+            - --maxmemory-policy
+            - "allkeys-lru"
+          ports:
+            - name: redis
+              containerPort: 6379
+              protocol: TCP
+          resources:
+            {{- toYaml .Values.valkey.resources | nindent 12 }}
+          livenessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          securityContext:
+            {{- toYaml .Values.valkey.securityContext | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "control_plane.fullname" . }}-valkey
+  labels:
+    {{- include "control_plane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: valkey
+spec:
+  type: ClusterIP
+  clusterIP: None  # headless — single replica, no need for cluster IP
+  selector:
+    app.kubernetes.io/name: {{ include "control_plane.name" . }}-valkey
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: valkey
+  ports:
+    - name: redis
+      port: {{ .Values.redis.port }}
+      targetPort: redis
+      protocol: TCP
+{{- end }}

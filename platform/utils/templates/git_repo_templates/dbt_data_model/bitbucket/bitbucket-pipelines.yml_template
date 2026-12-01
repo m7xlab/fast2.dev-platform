@@ -1,0 +1,144 @@
+image: python:3.13.13-alpine3.23
+
+clone:
+  enabled: false
+
+definitions:
+  steps:
+    - step: &submit
+        name: Submit dbt CI pipeline
+{% if argo_server_url_type == "internal" %}
+        runs-on:
+          - self.hosted
+          - linux
+{% endif %}
+        script:
+          - |
+            set -eu
+            export ARGO_SERVER="{{ ARGO_SERVER_URL }}"
+            export ARGO_HTTP1=true
+{% if argo_server_url_type == "internal" %}
+            export ARGO_SECURE=false
+{% else %}
+            export ARGO_SECURE=true
+{% endif %}
+            export ARGO_NAMESPACE=data-cicd-workflows
+            export ARGO_CLI_VERSION="{{ ARGO_CLI_VERSION }}"
+            export ARGO_UI_BASE="{{ ARGO_UI_URL }}"
+{% raw %}
+            python3 -c 'import gzip, os, shutil, urllib.request
+            url = "https://github.com/argoproj/argo-workflows/releases/download/%s/argo-linux-amd64.gz" % os.environ["ARGO_CLI_VERSION"]
+            with urllib.request.urlopen(url) as r, open("/tmp/argo", "wb") as f:
+                shutil.copyfileobj(gzip.GzipFile(fileobj=r), f)
+            os.chmod("/tmp/argo", 0o755)'
+            /tmp/argo version
+
+            export ARGO_TOKEN="Bearer ${ARGO_WORKFLOW_SA_TOKEN}"
+            SHORT_SHA=$(printf '%s' "${BITBUCKET_COMMIT}" | cut -c1-7)
+            REPO_URL="https://bitbucket.org/${BITBUCKET_REPO_FULL_NAME}"
+            LOCK="${BITBUCKET_REPO_SLUG}"
+            RUN_ID="${BITBUCKET_BUILD_NUMBER}_${BITBUCKET_STEP_UUID:-1}"
+            RUN_URL="https://bitbucket.org/${BITBUCKET_REPO_FULL_NAME}/pipelines/results/${BITBUCKET_BUILD_NUMBER}"
+
+            sanitize_label() {
+              printf '%s' "${1:-}" \
+                | tr '/:@+ ' '-----' \
+                | tr -cd 'A-Za-z0-9._-' \
+                | cut -c1-63 \
+                | sed -e 's/^[._-]*//' -e 's/[._-]*$//'
+            }
+
+            COMMIT_SUBJECT=""
+            if [ -n "${BITBUCKET_PR_ID:-}" ]; then
+              PIPELINE=pr
+              PLACE=pull_request
+              BRANCH="${BITBUCKET_BRANCH}"
+              BASE_REF="${BITBUCKET_PR_DESTINATION_BRANCH}"
+              BEFORE=""
+            elif [ "${BITBUCKET_BRANCH}" = "main" ] || [ "${BITBUCKET_BRANCH}" = "master" ]; then
+              PIPELINE=main
+              PLACE=main
+              BRANCH="${BITBUCKET_BRANCH}"
+              BASE_REF=""
+              BEFORE=""
+            else
+              PIPELINE=branch
+              PLACE=branch
+              BRANCH="${BITBUCKET_BRANCH}"
+              BASE_REF=""
+              BEFORE=""
+            fi
+            REVISION="${BITBUCKET_COMMIT}"
+
+            BRANCH_LABEL=$(sanitize_label "${BRANCH}")
+            BASE_LABEL=$(sanitize_label "${BASE_REF}")
+            AUTHOR_LABEL=$(sanitize_label "${BITBUCKET_STEP_TRIGGERER_UUID:-}")
+
+            echo "Submitting f2d-dbt-${PIPELINE} revision=${REVISION} branch=${BRANCH}"
+            LABELS="project=${LOCK},commit=${SHORT_SHA},author=${AUTHOR_LABEL},ci_job_id=${RUN_ID},place=${PLACE},pipeline=${PIPELINE},git-branch=${BRANCH_LABEL}"
+            if [ -n "${BASE_LABEL}" ]; then
+              LABELS="${LABELS},base-branch=${BASE_LABEL}"
+            fi
+            WF=$(/tmp/argo submit --from "workflowtemplate/f2d-dbt-${PIPELINE}" \
+              -p "repo_url=${REPO_URL}" \
+              -p "revision=${REVISION}" \
+              -p "branch=${BRANCH}" \
+              -p "base_ref=${BASE_REF}" \
+              -p "before_sha=${BEFORE}" \
+              -p "run_id=${RUN_ID}" \
+              -p "lock=${LOCK}" \
+              -p "author=${AUTHOR_LABEL}" \
+              -p "commit_short=${SHORT_SHA}" \
+              -p "branch_label=${BRANCH_LABEL}" \
+              -p "base_ref_label=${BASE_LABEL}" \
+              -p "commit_message=${COMMIT_SUBJECT}" \
+              -p "github_run_url=${RUN_URL}" \
+              --labels "${LABELS}" \
+              --generate-name "${PIPELINE}-${LOCK}-cicd-${SHORT_SHA}-" \
+              -o name)
+            WF_NAME=${WF##*/}
+            WORKFLOW_URL="${ARGO_UI_BASE}/workflows/${ARGO_NAMESPACE}/${WF_NAME}"
+            echo "Workflow ${WF_NAME}  ${WORKFLOW_URL}"
+
+            /tmp/argo wait "${WF_NAME}"
+            /tmp/argo logs "${WF_NAME}" || true
+            PHASE=$(/tmp/argo get "${WF_NAME}" -o json | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",{}).get("phase",""))')
+            echo "phase=${PHASE}"
+
+            if [ "${PHASE}" != "Succeeded" ]; then
+              echo "Workflow ${PHASE}. ${WORKFLOW_URL}"
+              exit 1
+            fi
+            echo "Workflow succeeded. ${WORKFLOW_URL}"
+    - step: &pr_agent
+        name: PR Agent review
+        image: pragent/pr-agent:0.50.0
+        script:
+          - export CONFIG__GIT_PROVIDER="bitbucket"
+          - export BITBUCKET__BEARER_TOKEN="$PR_AGENT_BITBUCKET_TOKEN"
+          # Gemini by default. For another AI provider export its key instead (for example
+          # OPENAI__KEY or ANTHROPIC__KEY from a repository variable) and change CONFIG__MODEL
+          # and CONFIG__FALLBACK_MODELS: https://github.com/the-pr-agent/pr-agent/blob/main/docs/docs/usage-guide/changing_a_model.md
+          - export GOOGLE_AI_STUDIO__GEMINI_API_KEY="$GEMINI_API_KEY"
+          - export CONFIG__MODEL="gemini/gemini-4-argon"
+          - export CONFIG__FALLBACK_MODELS='["gemini/gemini-4-hydrogen"]'
+          - export CONFIG__CUSTOM_MODEL_MAX_TOKENS="1000000"
+          - export PR_URL="https://bitbucket.org/$BITBUCKET_WORKSPACE/$BITBUCKET_REPO_SLUG/pull-requests/$BITBUCKET_PR_ID"
+          - pr-agent --pr_url="$PR_URL" describe
+          - pr-agent --pr_url="$PR_URL" review
+          - pr-agent --pr_url="$PR_URL" improve
+{% endraw %}
+
+pipelines:
+  default:
+    - step: *submit
+  pull-requests:
+    '**':
+      - parallel:
+          - step: *submit
+          - step: *pr_agent
+  branches:
+    main:
+      - step: *submit
+    master:
+      - step: *submit

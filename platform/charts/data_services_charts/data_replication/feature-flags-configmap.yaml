@@ -1,0 +1,16 @@
+# Feature-flag overrides for Airbyte ConfigFileClient (FEATURE_FLAG_PATH).
+# Mounted into workload-launcher at /etc/launchdarkly/flags.yml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: data-replication-feature-flags
+  namespace: data-replication
+  labels:
+    app.kubernetes.io/part-of: data-replication
+data:
+  flags.yml: |
+    flags:
+      # Force STDIO/ORCHESTRATOR path so REPLICATION_ORCHESTRATOR_* is honored.
+      # SOCKET/BOOKKEEPER mode hardcodes orchestrator+init to 1CPU/1024Mi in the launcher.
+      - name: platform.force-run-stdio-mode
+        serve: true

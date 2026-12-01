@@ -1,0 +1,681 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Argo Workflows",
+    "version": "4.1"
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/api/v1/workflows/{namespace}": {
+      "get": {
+        "operationId": "list_workflows",
+        "summary": "List Argo workflows in a namespace (CI/CD and dbt pipeline runs). Keep the default 'fields' to get a compact list.",
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Kubernetes namespace of the workflows."
+          },
+          {
+            "name": "listOptions.labelSelector",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Label selector, e.g. workflows.argoproj.io/phase=Failed or workflows.argoproj.io/workflow-template=<template>."
+          },
+          {
+            "name": "listOptions.limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Maximum number of workflows to return."
+          },
+          {
+            "name": "listOptions.continue",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Continue token from a previous page."
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Fields to return. Recommended: items.metadata.name,items.metadata.namespace,items.metadata.creationTimestamp,items.metadata.labels,items.status.phase,items.status.startedAt,items.status.finishedAt,items.status.message"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflows/{namespace}/{name}": {
+      "get": {
+        "operationId": "get_workflow",
+        "summary": "Get one Argo workflow with its status and node tree. Use 'fields' to limit the response, e.g. metadata.name,status.phase,status.message,status.nodes.",
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Kubernetes namespace of the workflows."
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Workflow name."
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Fields to return."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflows/{namespace}/{name}/log": {
+      "get": {
+        "operationId": "get_workflow_logs",
+        "summary": "Get logs of a workflow (all pods) or of one pod of the workflow.",
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Kubernetes namespace of the workflows."
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Workflow name."
+          },
+          {
+            "name": "podName",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Pod (node id) to read logs from. Omit for all pods."
+          },
+          {
+            "name": "logOptions.container",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Container name, usually 'main'."
+          },
+          {
+            "name": "logOptions.tailLines",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Number of lines from the end of the logs."
+          },
+          {
+            "name": "grep",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only return lines matching this expression."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflows/{namespace}/submit": {
+      "post": {
+        "operationId": "submit_workflow",
+        "summary": "CHANGES STATE. Submit a new workflow from a WorkflowTemplate or CronWorkflow.",
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Kubernetes namespace of the workflows."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "resourceKind": {
+                    "type": "string",
+                    "enum": [
+                      "WorkflowTemplate",
+                      "CronWorkflow",
+                      "ClusterWorkflowTemplate"
+                    ]
+                  },
+                  "resourceName": {
+                    "type": "string",
+                    "description": "Name of the template to submit."
+                  },
+                  "submitOptions": {
+                    "type": "object",
+                    "properties": {
+                      "parameters": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Parameters as name=value strings."
+                      },
+                      "generateName": {
+                        "type": "string"
+                      },
+                      "labels": {
+                        "type": "string",
+                        "description": "Comma separated key=value labels."
+                      },
+                      "entryPoint": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "resourceKind",
+                  "resourceName"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflows/{namespace}/{name}/retry": {
+      "put": {
+        "operationId": "retry_workflow",
+        "summary": "CHANGES STATE. Retry a failed or errored workflow from its failed nodes.",
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Kubernetes namespace of the workflows."
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Workflow name."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "restartSuccessful": {
+                    "type": "boolean"
+                  },
+                  "nodeFieldSelector": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflows/{namespace}/{name}/resubmit": {
+      "put": {
+        "operationId": "resubmit_workflow",
+        "summary": "CHANGES STATE. Resubmit a workflow as a new run.",
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Kubernetes namespace of the workflows."
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Workflow name."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "memoized": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflows/{namespace}/{name}/stop": {
+      "put": {
+        "operationId": "stop_workflow",
+        "summary": "CHANGES STATE. Stop a running workflow, letting exit handlers run.",
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Kubernetes namespace of the workflows."
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Workflow name."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string"
+                  },
+                  "nodeFieldSelector": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflows/{namespace}/{name}/terminate": {
+      "put": {
+        "operationId": "terminate_workflow",
+        "summary": "CHANGES STATE. Terminate a running workflow immediately, without exit handlers.",
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Kubernetes namespace of the workflows."
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Workflow name."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflow-templates/{namespace}": {
+      "get": {
+        "operationId": "list_workflow_templates",
+        "summary": "List WorkflowTemplates in a namespace (the pipelines that can be submitted).",
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Kubernetes namespace of the workflows."
+          },
+          {
+            "name": "listOptions.labelSelector",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Label selector."
+          },
+          {
+            "name": "listOptions.limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Maximum number of templates."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflow-templates/{namespace}/{name}": {
+      "get": {
+        "operationId": "get_workflow_template",
+        "summary": "Get one WorkflowTemplate, including its parameters and steps.",
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Kubernetes namespace of the workflows."
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "WorkflowTemplate name."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cron-workflows/{namespace}": {
+      "get": {
+        "operationId": "list_cron_workflows",
+        "summary": "List CronWorkflows (scheduled pipelines) in a namespace.",
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Kubernetes namespace of the workflows."
+          },
+          {
+            "name": "listOptions.labelSelector",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Label selector."
+          },
+          {
+            "name": "listOptions.limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Maximum number of cron workflows."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/archived-workflows": {
+      "get": {
+        "operationId": "list_archived_workflows",
+        "summary": "List archived (finished, garbage-collected) workflows.",
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Namespace of the archived workflows."
+          },
+          {
+            "name": "listOptions.labelSelector",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Label selector."
+          },
+          {
+            "name": "listOptions.limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Maximum number of workflows."
+          },
+          {
+            "name": "namePrefix",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only workflows whose name starts with this prefix."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

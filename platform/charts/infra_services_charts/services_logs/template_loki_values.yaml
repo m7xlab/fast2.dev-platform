@@ -1,0 +1,108 @@
+## Fast2.Dev Deployment
+# Helm deployment values for Service.
+# Helm Chart name: {{ chart_name }}
+# Helm Chart repo: {{ chart_repo }}
+# Helm Chart version {{ chart_version }}
+
+deploymentMode: SingleBinary
+
+loki:
+  image:
+    tag: "3.7.11"
+  auth_enabled: false
+  server:
+    grpc_server_max_recv_msg_size: 67108864
+    grpc_server_max_send_msg_size: 67108864
+  commonConfig:
+    replication_factor: 1
+  schemaConfig:
+    configs:
+      - from: "2026-01-01"
+        store: tsdb
+        object_store: s3
+        schema: v13
+        index:
+          prefix: loki_index_
+          period: 24h
+  storage:
+    type: s3
+    bucketNames:
+      chunks: {{ bucket }}
+      ruler: {{ bucket }}
+      admin: {{ bucket }}
+    s3:
+      endpoint: {{ s3_endpoint }}
+      region: us-east-1
+      accessKeyId: ${LOKI_S3_ACCESS_KEY}
+      secretAccessKey: ${LOKI_S3_SECRET_KEY}
+      s3ForcePathStyle: true
+      insecure: true
+  limits_config:
+    retention_period: {{ size.retention }}
+    ingestion_rate_mb: {{ size.ingestion_rate_mb }}
+    ingestion_burst_size_mb: {{ size.ingestion_burst_mb }}
+    max_query_lookback: {{ size.retention }}
+    volume_enabled: true
+  compactor:
+    retention_enabled: true
+    delete_request_store: s3
+  pattern_ingester:
+    enabled: true
+
+singleBinary:
+  replicas: 1
+  extraArgs:
+    - -config.expand-env=true
+  extraEnv:
+    - name: LOKI_S3_ACCESS_KEY
+      valueFrom:
+        secretKeyRef:
+          name: logs-bucket-credentials
+          key: accessKey
+    - name: LOKI_S3_SECRET_KEY
+      valueFrom:
+        secretKeyRef:
+          name: logs-bucket-credentials
+          key: secretKey
+  persistence:
+    enabled: true
+    size: {{ size.storage }}
+  resources:
+    requests:
+      cpu: {{ size.cpu_request }}
+      memory: {{ size.memory_request }}
+    limits:
+      memory: {{ size.memory_limit }}
+
+backend:
+  replicas: 0
+read:
+  replicas: 0
+write:
+  replicas: 0
+
+gateway:
+  enabled: false
+chunksCache:
+  enabled: false
+resultsCache:
+  enabled: false
+lokiCanary:
+  enabled: false
+test:
+  enabled: false
+extraObjects:
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: logs-bucket-credentials
+    spec:
+      refreshInterval: 1h
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: logs-bucket-credentials
+      dataFrom:
+        - extract:
+            key: data-platform-monitoring/buckets-secrets

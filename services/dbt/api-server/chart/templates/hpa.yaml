@@ -1,0 +1,50 @@
+{{- if .Values.hpa.enabled }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "dbtapi.fullname" . }}-worker
+  labels:
+    {{- include "dbtapi.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "dbtapi.fullname" . }}-worker
+  minReplicas: {{ .Values.hpa.minReplicas }}
+  maxReplicas: {{ .Values.hpa.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.hpa.targetCPU }}
+{{- end }}
+{{- if .Values.keda.enabled }}
+---
+# KEDA on broker queue depth. We do NOT use CPU: dbt invocations spend
+# most of their time waiting on the warehouse, so CPU stays low while
+# the queue grows. Scaling on queue depth is the only signal that
+# reflects actual backpressure.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "dbtapi.fullname" . }}-worker
+  labels:
+    {{- include "dbtapi.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    name: {{ include "dbtapi.fullname" . }}-worker
+  minReplicaCount: {{ .Values.keda.minReplicas }}
+  maxReplicaCount: {{ .Values.keda.maxReplicas }}
+  pollingInterval: 15
+  cooldownPeriod:  60
+  triggers:
+    - type: redis
+      metadata:
+        address: {{ .Values.valkey.url | quote }}
+        listName: dbt-api-celery
+        listLength: "{{ .Values.keda.queueDepthThreshold }}"
+        # Required to read from a specific logical DB index.
+        dbIndex: "0"
+{{- end }}

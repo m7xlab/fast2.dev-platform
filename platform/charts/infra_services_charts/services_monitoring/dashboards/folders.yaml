@@ -1,0 +1,17 @@
+00-main:
+  title: "00 Main"
+01-platform:
+  title: "01 Platform"
+02-infrastructure:
+  title: "02 Infrastructure"
+03-data-services:
+  title: "03 Data Services"
+04-data-warehouse:
+  title: "04 Data Warehouse"
+04-data-warehouse-bigquery:
+  title: "04 Data Warehouse"
+  cloud_provider: gcp
+  requires:
+    warehouse: bigquery
+05-logs:
+  title: "05 Logs"

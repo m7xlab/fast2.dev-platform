@@ -1,0 +1,126 @@
+{{- if .Values.airbyteBootloader.enabled }}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  namespace: {{ include "airbyte.namespace" . }}
+  name: {{ .Release.Name }}-bootloader
+  labels:
+    {{- include "airbyte.labels" . | nindent 4 }}
+    {{- if .Values.airbyteBootloader.extraLabels }}
+    {{ toYaml (mergeOverwrite .Values.airbyteBootloader.extraLabels .Values.global.extraLabels) | nindent 4 }}
+    {{- end }}
+    {{- if .Values.airbyteBootloader.podLabels}}
+      {{- include "airbyte.tplvalues.render" (dict "value" .Values.airbyteBootloader.podLabels "context" $) | nindent 4 }}
+    {{- end }}
+  annotations:
+    {{- $annotations := mergeOverwrite (dict) (.Values.airbyteBootloader.annotations | default dict) (.Values.airbyteBootloader.podAnnotations | default dict) }}
+    {{- $_ := set $annotations "helm.sh/hook" "pre-install,pre-upgrade" }}
+    {{- $_ := set $annotations "helm.sh/hook-weight" "0" }}
+    {{- include "airbyte.tplvalues.render" (dict "value" $annotations "context" $) | nindent 4 }}
+spec:
+  serviceAccountName: {{ default .Values.global.serviceAccountName .Values.airbyteBootloader.serviceAccountName }}
+  {{- if .Values.global.imagePullSecrets }}
+  imagePullSecrets:
+    {{- range .Values.global.imagePullSecrets }}
+      {{- printf "- name: %s" .name | nindent 2 }}
+    {{- end }}
+  {{- end }}
+  restartPolicy: Never
+  {{- if .Values.airbyteBootloader.nodeSelector }}
+  nodeSelector: {{- include "airbyte.tplvalues.render" (dict "value" .Values.airbyteBootloader.nodeSelector "context" $) | nindent 4 }}
+  {{- end }}
+  {{- if .Values.airbyteBootloader.tolerations }}
+  tolerations: {{- include "airbyte.tplvalues.render" (dict "value" .Values.airbyteBootloader.tolerations "context" $) | nindent 4 }}
+  {{- end }}
+  {{- if .Values.airbyteBootloader.affinity }}
+  affinity: {{- include "airbyte.tplvalues.render" (dict "value" .Values.airbyteBootloader.affinity "context" $) | nindent 4 }}
+  {{- end }}
+  {{- if .Values.airbyteBootloader.extraInitContainers }}
+  initContainers:
+  {{- toYaml .Values.airbyteBootloader.extraInitContainers | nindent 4 }}
+  {{- end }}
+  containers:
+    - name: airbyte-bootloader-container
+      image: {{ include "imageUrl" (list .Values.airbyteBootloader.image $) }}
+      imagePullPolicy: "{{ .Values.airbyteBootloader.image.pullPolicy }}"
+      ports:
+        - name: management
+          containerPort: {{ .Values.airbyteBootloader.management.port }}
+          protocol: TCP
+        {{- if .Values.airbyteBootloader.debug.enabled }}
+        - name: debug
+          containerPort: 5005
+          protocol: TCP
+        {{- end}}
+      envFrom:
+        - configMapRef:
+            name: {{ .Release.Name }}-airbyte-telemetry-env
+      env:
+        {{- if (eq .Values.global.edition "community") }}
+        {{- include "airbyte.auth.identityProvider.envs" . | nindent 8 }}
+        {{- end }}
+
+        {{- include "airbyte.java_opts.envs" (list .Values.airbyteBootloader $) | nindent 8 }}
+        {{- include "airbyte.auth.bootstrap.envs" . | nindent 8 }}
+        {{- include "airbyte.common.version.env" . | nindent 8 }}
+        {{- include "airbyte.connector.envs" . | nindent 8 }}
+        {{- include "airbyte.database.envs" . | nindent 8 }}
+        {{- include "airbyte.database.migrations.runAtStartup.env" . | nindent 8 }}
+        {{- include "airbyte.dataplaneGroups.envs" . | nindent 8 }}
+        {{- include "airbyte.featureFlags.envs" . | nindent 8 }}
+        {{- include "airbyte.logging.envs" . | nindent 8 }}
+        {{- include "airbyte.micronaut.envs" . | nindent 8 }}
+        {{- include "airbyte.jobs.kube.namespace.env" . | nindent 8 }}
+        {{- include "airbyte.datadog.envs" .Values.airbyteBootloader.datadog | nindent 8 }}
+
+        {{- if (eq .Values.global.edition "cloud") }}
+        {{- include "airbyte.secretsManager.envs" . | nindent 8 }}
+        {{- end }}
+
+        # Values from secret
+        {{- if .Values.airbyteBootloader.secrets }}
+        {{- range $k, $v := .Values.airbyteBootloader.secrets }}
+        - name: {{ $k }}
+          valueFrom:
+            secretKeyRef:
+              name: bootloader-secrets
+              key: {{ $k }}
+        {{- end }}
+        {{- end }}
+
+        # Values from env
+        {{- if or .Values.airbyteBootloader.env_vars .Values.global.env_vars }}
+        {{- range $k, $v := mergeOverwrite .Values.airbyteBootloader.env_vars .Values.global.env_vars }}
+        - name: {{ $k }}
+          value: {{ $v | quote }}
+        {{- end }}
+        {{- end }}
+
+        # Values from extraEnv for more compability(if you want to use external secret source or other stuff)
+        {{- if .Values.airbyteBootloader.extraEnv }}
+        {{- toYaml .Values.airbyteBootloader.extraEnv | nindent 8 }}
+        {{- end }}
+
+      {{- if .Values.airbyteBootloader.resources }}
+      resources: {{- toYaml .Values.airbyteBootloader.resources | nindent 8 }}
+      {{- end }}
+      {{- if .Values.airbyteBootloader.extraVolumeMount }}
+      volumeMounts:
+        {{- toYaml .Values.airbyteBootloader.extraVolumeMounts | nindent 8 }}
+      {{- end }}
+      {{- if .Values.airbyteBootloader.containerSecurityContext }}
+      securityContext: {{- toYaml .Values.airbyteBootloader.containerSecurityContext | nindent 8 }}
+      {{- end }}
+    {{- if .Values.airbyteBootloader.extraContainers }}
+    {{ toYaml .Values.airbyteBootloader.extraContainers | nindent 4 }}
+    {{- end }}
+    {{- if .Values.global.extraContainers }}
+    {{ toYaml .Values.global.extraContainers | nindent 4 }}
+    {{- end }}
+  securityContext: {{- toYaml .Values.airbyteBootloader.podSecurityContext | nindent 4 }}
+  {{- if .Values.airbyteBootloader.extraVolumes }}
+  volumes:
+    {{- toYaml .Values.airbyteBootloader.extraVolumes | nindent 4 }}
+  {{- end }}
+{{- end }}

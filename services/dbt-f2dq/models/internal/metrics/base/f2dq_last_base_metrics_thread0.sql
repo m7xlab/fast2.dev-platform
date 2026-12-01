@@ -1,0 +1,1 @@
+{{ f2dq_last_base_metrics_thread(0)}}

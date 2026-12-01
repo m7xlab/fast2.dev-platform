@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" data-theme="mist-light">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" sizes="256x256" href="/favicon-256.png" />
+    <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#FAFAF9" />
+    <title>Fast2Dev Control Plane</title>
+    <script>
+      // Pre-paint theme bootstrap.
+      //
+      // Runs BEFORE any CSS is loaded so the very first paint already has
+      // the correct data-theme attribute on <html>. Without this the SPA
+      // flashes the default ``mist-light`` palette for a frame before
+      // React hydrates from localStorage / /api/profile.
+      //
+      // Preference order (localStorage only — server-side /api/profile
+      // is fetched later by the SPA and re-applied after login):
+      //   1. f2d.themePreference = "light" | "dark"   → use as-is
+      //   2. f2d.themePreference = "system" (or unset) → resolve to OS
+      //      ``prefers-color-scheme: dark``
+      //   3. tone comes from f2d.tone (defaults to "mist")
+      (function () {
+        try {
+          var pref = window.localStorage.getItem("f2d.themePreference");
+          var tone = window.localStorage.getItem("f2d.tone") || "mist";
+          var dim = "light";
+          if (pref === "light" || pref === "dark") {
+            dim = pref;
+          } else if (pref === "system" || pref === null) {
+            if (
+              window.matchMedia &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches
+            ) {
+              dim = "dark";
+            }
+          }
+          document.documentElement.setAttribute("data-theme", tone + "-" + dim);
+          document.documentElement.setAttribute("data-tone", tone);
+        } catch (_) {
+          // localStorage can throw in private mode — fall back silently
+          // and keep the static ``mist-light`` from the <html> tag.
+        }
+      })();
+    </script>
+  </head>
+  <body class="bg-background text-foreground antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

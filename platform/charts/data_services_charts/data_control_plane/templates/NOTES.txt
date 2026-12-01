@@ -1,0 +1,19 @@
+Fast2Dev Control Plane has been installed.
+
+Release:   {{ .Release.Name }}
+Chart:     {{ .Chart.Name }}-{{ .Chart.Version }}
+Namespace: {{ .Release.Namespace }}
+
+Get the application URL:
+{{- range .Values.ingress.hosts }}
+  {{- $host := .host }}
+  {{- range .paths }}
+  https://{{ $host }}{{ .path }}
+  {{- end }}
+{{- end }}
+
+Check pod readiness:
+  kubectl -n {{ .Release.Namespace }} get pods -l "app.kubernetes.io/name={{ include "control_plane.name" . }}"
+
+Tail logs:
+  kubectl -n {{ .Release.Namespace }} logs -f deploy/{{ include "control_plane.fullname" . }}

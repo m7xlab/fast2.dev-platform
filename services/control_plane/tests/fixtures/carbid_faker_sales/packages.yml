@@ -1,0 +1,9 @@
+packages:
+  - git: "https://github.com/m7xlab/dbt-f2dq.git"
+    revision: v1.0.2
+  - package: yu-iskw/dbt_airflow_macros
+    version: 0.3.0
+  - package: dbt-labs/dbt_utils
+    version: 1.4.1
+  - package: metaplane/dbt_expectations
+    version: 0.10.10

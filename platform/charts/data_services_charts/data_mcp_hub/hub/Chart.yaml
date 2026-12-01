@@ -1,0 +1,6 @@
+apiVersion: v2
+name: data-mcp-hub
+description: Fast2.Dev MCP hub. One Keycloak-protected MCP endpoint (agentgateway) federating the platform MCP servers.
+type: application
+version: 1.0.0
+appVersion: 1.7.0

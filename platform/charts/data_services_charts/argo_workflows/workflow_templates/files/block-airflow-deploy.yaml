@@ -1,0 +1,60 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: f2d-airflow-deploy
+  namespace: __NAMESPACE__
+  labels:
+    app.kubernetes.io/part-of: fast2dev-cicd
+    app.kubernetes.io/component: building-block
+    app.kubernetes.io/version: "__VERSION__"
+  annotations:
+    workflows.argoproj.io/description: >-
+      Airflow variables, compiled manifest and rendered DAGs of one project, published to the
+      git DAG repository (env=e2e for pull requests, env=prod for the main branch).
+spec:
+  templates:
+    - name: main
+      inputs:
+        parameters:
+          - name: project
+          - name: env # e2e | prod
+          - name: dags
+            value: "[]"
+        artifacts:
+          - name: repo
+            path: /work/src
+      metadata:
+        labels:
+          fast2dev.dev/project: "{{inputs.parameters.project}}"
+      retryStrategy:
+        limit: 1
+        retryPolicy: OnError
+      container:
+        image: __RUNNER_IMAGE__
+        imagePullPolicy: __PULL_POLICY__
+        command: [fast2dev-ci]
+        args:
+          - airflow
+          - deploy
+          - --project={{inputs.parameters.project}}
+          - --env={{inputs.parameters.env}}
+          - --dags={{inputs.parameters.dags}}
+          - --branch={{workflow.parameters.branch}}
+          - --revision={{workflow.parameters.revision}}
+          - --repo-url={{workflow.parameters.repo_url}}
+          - --run-id={{workflow.name}}
+        env:
+          - name: GIT_BRANCH
+            value: "{{workflow.parameters.branch}}"
+          - name: F2D_SSH_PRIVATE_KEY
+            valueFrom:
+              secretKeyRef: {name: __SSH_SECRET__, key: __SSH_KEY__}
+        envFrom:
+          - secretRef: {name: __CI_SECRET__}
+          - configMapRef: {name: __SETTINGS_CM__}
+        resources:
+          requests: {cpu: 300m, memory: 512Mi}
+      outputs:
+        parameters:
+          - name: deployment
+            valueFrom: {path: /tmp/outputs/deployment, default: "[]"}

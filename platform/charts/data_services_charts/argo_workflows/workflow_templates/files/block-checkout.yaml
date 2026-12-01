@@ -1,0 +1,49 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: f2d-checkout
+  namespace: __NAMESPACE__
+  labels:
+    app.kubernetes.io/part-of: fast2dev-cicd
+    app.kubernetes.io/component: building-block
+    app.kubernetes.io/version: "__VERSION__"
+  annotations:
+    workflows.argoproj.io/description: Clone the data repo at the revision and detect the changed dbt projects.
+spec:
+  templates:
+    - name: main
+      inputs:
+        parameters:
+          - name: mode # branch | pr | main
+      retryStrategy:
+        limit: 2
+        retryPolicy: Always
+        backoff: {duration: 15s, factor: 2}
+      container:
+        image: __RUNNER_IMAGE__
+        imagePullPolicy: __PULL_POLICY__
+        command: [fast2dev-ci]
+        args:
+          - prepare
+          - --repo-url={{workflow.parameters.repo_url}}
+          - --revision={{workflow.parameters.revision}}
+          - --mode={{inputs.parameters.mode}}
+          - --base-ref={{workflow.parameters.base_ref}}
+          - --before-sha={{workflow.parameters.before_sha}}
+          - --all-projects={{workflow.parameters.all_projects}}
+        envFrom:
+          - secretRef: {name: __CI_SECRET__}
+          - configMapRef: {name: __SETTINGS_CM__}
+        resources:
+          requests: {cpu: 300m, memory: 512Mi}
+      outputs:
+        parameters:
+          - name: projects
+            valueFrom:
+              path: /tmp/outputs/projects
+              default: "[]"
+        artifacts:
+          - name: repo
+            path: /work/src
+            archive:
+              tar: {compressionLevel: 1}

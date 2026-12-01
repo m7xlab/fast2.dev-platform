@@ -1,0 +1,140 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [development, main]
+  push:
+    branches: [development]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-24.04
+    outputs:
+      images: ${{ steps.images.outputs.matrix }}
+      platform: ${{ steps.paths.outputs.platform }}
+      control_plane: ${{ steps.paths.outputs.control_plane }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml==6.0.3
+      - name: Changed images
+        id: images
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="HEAD~1"; fi
+          echo "matrix=$(python scripts/versions.py changed "$BASE" HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: paths
+        with:
+          filters: |
+            platform:
+              - 'platform/**'
+              - 'terraform-modules/**'
+              - 'services.yaml'
+              - 'scripts/**'
+              - 'pyproject.toml'
+              - '.release-please-manifest.json'
+            control_plane:
+              - 'services/control_plane/**'
+
+  versions:
+    name: Image versions in sync
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml==6.0.3
+      - run: python scripts/versions.py check
+
+  installer:
+    name: Installer tests
+    needs: changes
+    if: needs.changes.outputs.platform == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: platform/requirements*.txt
+      - working-directory: platform
+        run: |
+          pip install -r requirements.txt -r requirements-dev.txt hatchling pathspec
+          python -m pytest -q tests
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: f2dev package
+        env:
+          F2DEV_HOME: ${{ runner.temp }}/f2dev-home
+        run: |
+          uv build -o "$RUNNER_TEMP/dist"
+          uv tool install "$RUNNER_TEMP"/dist/*.whl
+          cd "$RUNNER_TEMP"
+          f2dev --version
+          f2dev install --help
+          f2dev workspace
+          test -d "$F2DEV_HOME/terraform-modules/google_cloud/gke-cluster"
+          test ! -e "$F2DEV_HOME/platform/cli/state"
+
+  control-plane:
+    name: Control plane tests
+    needs: changes
+    if: needs.changes.outputs.control_plane == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: services/control_plane
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/control_plane/pyproject.toml
+      - run: |
+          pip install -e ".[dev]"
+          python -m pytest -q tests
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: services/control_plane/frontend/package-lock.json
+      - working-directory: services/control_plane/frontend
+        run: |
+          npm ci
+          npm run build
+
+  images:
+    name: Images
+    needs: [changes, versions]
+    if: needs.changes.outputs.images != '[]'
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+      security-events: write
+    uses: ./.github/workflows/build-images.yml
+    with:
+      matrix: ${{ needs.changes.outputs.images }}
+      mode: ${{ github.event_name == 'push' && 'dev' || 'pr' }}
+    secrets: inherit

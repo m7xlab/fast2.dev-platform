@@ -1,0 +1,81 @@
+# {{ customer }}: fast2.dev deployment files
+
+This repository is the encrypted backup of the fast2.dev deployment for **{{ customer }}** (`{{ domain }}`, {{ cloud_provider | upper }}).
+The installer's phase 6 wrote it on {{ generated_at }}. Write it again by running phase 6 after any change.
+
+Every file except `README.md`, `DR.md`, `encrypt_files.py` and `decrypt_files.py` is encrypted (Fernet). The key is in
+Vault at `secret/infrastructure_value_files_encryption_key` and in the installer's local copy
+`{{ customer }}_deployment_files.key` next to its secrets file. Keep a copy of the key outside the cluster: without it
+this repository cannot be read.
+
+## What is in here
+
+| Folder | Contents |
+|--------|----------|
+| `core-infrastructure-deployment/` | Terraform / Terragrunt inputs for the cloud project, network, DNS and cluster |
+| `k8s-infrastructure-services-deployment/` | Helm values and manifests of the cluster services (Vault, ingress, certificates, PostgreSQL, monitoring, identity) |
+| `k8s-data-platform-services-deployment/` | Helm values and manifests of the data services |
+| `installer/` | The installer's secrets file, its state and the recorded deployment commands |
+
+## Restore or change the platform (recommended)
+
+The installer reads this repository back and puts every file where it expects it:
+
+```bash
+cd fast2.dev/platform
+python cli.py --from-repo <url of this repository> --key-file <path to the key file>
+```
+
+Without `--key-file` the key is read from `FAST2DEV_DEPLOYMENT_KEY` or, when the cluster is reachable, from Vault.
+After the restore, run the phases you need, for example `python cli.py --phase 5`, and phase 6 again to store the
+result here.
+
+## Decrypt or encrypt by hand
+
+```bash
+pip install cryptography rich
+python decrypt_files.py "$(cat <path to the key file>)"        # decrypts in place
+python encrypt_files.py "$(cat <path to the key file>)"        # encrypt again before committing
+```
+
+`--check-only` lists what would change without writing. Never commit decrypted files.
+
+## Commands the installer ran
+
+These are the `helm` and `kubectl` commands of the last deployment{% if recorded_at %} (recorded {{ recorded_at }}){% endif %},
+in the order they ran. Values paths point at the decrypted files of this repository, `kubeconfig.yaml` is the
+cluster's kubeconfig and `<from-vault>` stands for a value that is stored in Vault. Charts whose path starts with
+`charts/` are local charts of the fast2.dev repository (`platform/charts/...`); run those commands from `fast2.dev/platform`.
+{% if not sections %}
+
+No commands were recorded for this deployment yet. Run phases 4 and 5, then phase 6 again, to fill this section.
+{% endif %}
+{% for section in sections %}
+
+### {{ section.title }}
+
+```bash
+{% for command in section.commands %}
+{{ command }}
+
+{% endfor %}
+```
+{% endfor %}
+
+## Terraform
+
+{% if terraform_state == "local" %}
+Terraform state is stored in this repository (`.terraform/` folders). Decrypt, run, encrypt and commit:
+{% else %}
+Terraform state is stored remotely (GCS bucket). Decrypt the inputs, then:
+{% endif %}
+
+```bash
+cd core-infrastructure-deployment/<platform folder>/<step>
+terragrunt plan
+terragrunt apply
+```
+
+## Disaster recovery
+
+See [DR.md](DR.md).

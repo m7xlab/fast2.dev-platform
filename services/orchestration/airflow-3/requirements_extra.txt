@@ -1,0 +1,2 @@
+# M7XLab packages
+pandas==3.1.0

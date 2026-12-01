@@ -1,0 +1,30 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: f2d-supersede
+  namespace: __NAMESPACE__
+  labels:
+    app.kubernetes.io/part-of: fast2dev-cicd
+    app.kubernetes.io/component: building-block
+    app.kubernetes.io/version: "__VERSION__"
+  annotations:
+    workflows.argoproj.io/description: Stop older active runs of the same pipeline and branch, so only the newest commit is checked.
+spec:
+  templates:
+    - name: main
+      inputs:
+        parameters:
+          - name: pipeline
+      container:
+        image: __RUNNER_IMAGE__
+        imagePullPolicy: __PULL_POLICY__
+        command: [fast2dev-ci]
+        args:
+          - supersede
+          - --namespace={{workflow.namespace}}
+          - --self-name={{workflow.name}}
+          - --pipeline={{inputs.parameters.pipeline}}
+          - --project={{workflow.parameters.lock}}
+          - --branch-label={{workflow.parameters.branch_label}}
+        resources:
+          requests: {cpu: 100m, memory: 256Mi}

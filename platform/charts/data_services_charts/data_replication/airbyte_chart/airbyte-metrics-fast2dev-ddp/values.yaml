@@ -1,0 +1,97 @@
+# airbyte-metrics-fast2dev-ddp
+# Prometheus exporter for the Airbyte 2.x metadata database.
+# Per Fast2.Dev rules: passwords never appear in rendered yaml; the secret
+# is created by ExternalSecret from vault, and the pod reads it via
+# valueFrom.secretKeyRef.
+
+image:
+  repository: docker.io/m7xlab/fast2dev-airbyte-metrics-fast2dev-ddp
+  tag: v1.0.0
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+replicaCount: 1
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 1Gi
+
+service:
+  type: ClusterIP
+  port: 8000
+
+exporter:
+  metricsPrefix: airbyte
+  queryTimeoutSeconds: 15
+  connectTimeoutSeconds: 3
+  scrapeCacheTtlSeconds: 30
+  logLevel: INFO
+  metricsTimezone: UTC
+  tableHistoryDays: 31
+
+# Cluster-internal Postgres (NOT a secret, lives in values.yaml).
+# Credentials come from the same vault-backed Secret Airbyte already uses
+# (`airbyte-postgresql`, created by hashicorp-data-replication-database-secrets).
+database:
+  host: fast2dev-global-psql.global-postgresql.svc.cluster.local
+  port: 5432
+  sslMode: disable
+  existingSecret:
+    name: airbyte-postgresql
+    userKey: username
+    passwordKey: password
+    databaseKey: database
+
+# Optional dedicated ExternalSecret. Leave disabled so this chart does not
+# duplicate/own the Airbyte Postgres secret already synced from vault.
+# If enabled, set database.existingSecret.name to secretName below and map
+# the keys to AIRBYTE_DB_USER / AIRBYTE_DB_PASSWORD / AIRBYTE_DB_NAME.
+externalSecret:
+  enabled: false
+  refreshInterval: 1h
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  secretName: airbyte-metrics-fast2dev-ddp
+  data:
+    - secretKey: AIRBYTE_DB_USER
+      remoteRef:
+        key: data-replication/database-secrets
+        property: username
+    - secretKey: AIRBYTE_DB_PASSWORD
+      remoteRef:
+        key: data-replication/database-secrets
+        property: password
+    - secretKey: AIRBYTE_DB_NAME
+      remoteRef:
+        key: data-replication/database-secrets
+        property: database
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1001
+  runAsGroup: 1001
+  fsGroup: 1001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+podAnnotations: {}
+
+serviceAccount:
+  create: false
+  name: ""
+
+pdb:
+  maxUnavailable: 1

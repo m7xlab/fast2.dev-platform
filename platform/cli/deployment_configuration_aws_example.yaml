@@ -1,0 +1,117 @@
+# Fast2.Dev AWS Deployment Configuration Example
+# Required fields are marked with *
+
+# Basic Configuration (Phase 1)
+basic:
+  customer: "*mycompany"  # * Customer tenant name (1-64 chars)
+  user_email: "*admin@mycompany.com"  # * Admin email
+  cloud_provider: "*aws"  # * Options: gcp, aws, azure, onprem
+  project_region: "*us-west-2"  # * Cloud region
+  domain_name: "*mycompany.com"  # * Domain name
+  environment: "production"  # Options: production, development (sizing of every service)
+
+# Infrastructure Configuration (Phase 1)
+infrastructure_deployment:
+  # AWS Configuration (EKS)
+  aws:
+    deployment_type: "basic"  # Options: basic, advanced
+    # Authentication: provide access keys, OR an aws_profile, OR leave all blank
+    # to use the ambient AWS credential chain (aws configure / SSO / instance role).
+    aws_access_key_id: ""  # AWS access key ID (optional)
+    aws_secret_access_key: ""  # AWS secret access key (optional)
+    aws_session_token: ""  # AWS session token (optional, for temporary creds)
+    aws_profile: ""  # Named AWS profile (optional)
+    aws_region: "us-west-2"  # AWS region (defaults to basic.project_region)
+    vpc_cidr: "172.22.0.0/16"  # VPC CIDR block
+    cluster_name: "fast2dev-mycompany-eks"  # EKS cluster name
+    cluster_version: "1.32"  # Kubernetes version
+    capacity_type: "SPOT"  # Node capacity: SPOT or ON_DEMAND
+    desired_capacity: 6  # Desired node count
+    max_capacity: 10  # Maximum node count
+    min_capacity: 6  # Minimum node count
+    # DNS: a Route53 hosted zone is created for {customer}.{domain}; the parent
+    # zone delegates to it. Where is the parent zone?
+    parent_dns_provider: "route53"  # Options: route53, cloudflare, cloud_dns, manual
+    parent_dns_zone_name: "mycompany.com"  # Parent zone that delegates the subdomain
+    terraform_state: "local"  # Options: local, remote (S3 + DynamoDB)
+
+# Secrets Configuration (Phase 2)
+secrets:
+  data_analysis_platform: "*lightdash"  # * Options: lightdash, superset, metabase
+  data_warehouse_platform: "bigquery"  # * Options: bigquery, snowflake, redshift
+  orchestrator_platform: "*Airflow"  # * Options: Airflow, Composer
+  git_provider: "*fast2dev"  # * Options: github, gitlab, bitbucket, fast2dev
+  dag_repo_url: "*https://github.com/mycompany/data-orchestration-dags.git"
+  data_repo_url: "*https://github.com/mycompany/dbt-data-models.git"
+  data_repo_main_branch: "*master"  # * Data repository main branch
+  repo_access_method: "*deploy_keys"  # * Options: access_token, deploy_keys, ssh_keys
+  git_provider_access_token: "ghp_example_token"  # Git provider access token
+  
+  # BigQuery specific parameters (only required if data_warehouse_platform is bigquery)
+  bigquery_project_id: "your-gcp-project-id"  # Required for BigQuery (GCP project ID)
+  bigquery_region: "us-central1"  # Required for BigQuery (GCP region)
+  
+  # Service account credentials (file paths that will be automatically base64 encoded)
+  # Only required if data_warehouse_platform is bigquery
+  data_platform_sa_file: "/path/to/gcp-service-account-data-platform.json"  # Required for BigQuery
+  data_analysis_sa_file: "/path/to/gcp-service-account-data-analysis.json"  # Required for BigQuery
+  # Note: Files will be automatically encoded to base64 when loaded
+  # SMTP Configuration (Optional)
+  smtp_host: "smtp.example.com"
+  smtp_port: "587"
+  smtp_username: "noreply@mycompany.com"
+  smtp_password: "your-smtp-password"
+  platform_admin_username: "platform-admin"
+  platform_admin_email: "admin@example.com"
+  platform_admin_password: ""
+  # Snowflake (when data_warehouse_platform is "snowflake"; empty password = generated key pair)
+  # snowflake_account: "myorg-myaccount"
+  # snowflake_user: "FAST2DEV"
+  # snowflake_warehouse: "COMPUTE_WH"
+  # snowflake_database: "ANALYTICS"
+  # snowflake_password: ""
+  # Redshift (when data_warehouse_platform is "redshift")
+  # redshift_host: "example.abc123.eu-west-1.redshift.amazonaws.com"
+  # redshift_port: "5439"
+  # redshift_database: "analytics"
+  # redshift_user: "fast2dev"
+  # redshift_password: "your-redshift-password"
+
+# Repository Configuration (Phase 3)
+repositories:
+  # Uses values from secrets configuration by default
+  # Can be overridden if needed
+  dag_repo_url: ""  # Leave empty to use from secrets
+  data_repo_url: ""  # Leave empty to use from secrets
+  data_repo_main_branch: ""  # Leave empty to use from secrets
+
+# Infrastructure Services Configuration (Phase 4)
+infrastructure_services:
+  # For AWS, external IP is typically auto-assigned by load balancer
+  whitelisted_environment_ips: "*xx.xx.xx.xx/24"  # * Whitelisted IPs for Traefik
+  external_dns_domain_filters: "*mycompany.com"  # * External DNS domain filters
+
+# Data Services Configuration (Phase 5)
+data_services:
+  git_provider: ""  # Leave empty to use from secrets
+  git_runner_access_token: "*ghr_example_token"  # * Git runner token for CICD
+  data_replication_default_destination_type: ""  # Leave empty to use from secrets
+  bi_system: ""  # Leave empty to use from secrets
+  vault_secrets: ""  # Leave empty for auto-retrieval from K8s
+
+# Finalization Configuration (Phase 6)
+finalization:
+  git_provider: ""  # Leave empty to use from secrets
+  git_access_token: ""  # Leave empty to use from secrets
+  git_repo_url: "*https://github.com/mycompany/data-platform-deployment-files.git"  # * Repository for deployment files
+
+# Deployment Options
+deployment:
+  # Phase execution control
+  phases_to_run: "all"  # Options: all, 1, 2, 3, 4, 5, 6, or comma-separated list
+  # Interactive mode control
+  interactive: false  # Set to true for interactive mode, false for non-interactive
+  # Confirmation settings - IMPORTANT: Keep confirmations even in non-interactive mode
+  skip_confirmations: false  # Keep confirmations for critical steps (Keycloak, etc.)
+  # State file location
+  state_file: "cli/state/deployment_state.json" 

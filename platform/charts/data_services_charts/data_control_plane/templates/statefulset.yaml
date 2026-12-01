@@ -1,0 +1,276 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "control_plane.fullname" . }}
+  labels:
+    {{- include "control_plane.labels" . | nindent 4 }}
+spec:
+  # The control-plane is a StatefulSet, not a Deployment.
+  # Three reasons:
+  #
+  #  1. The pod owns persistent state (dbt project clones + f2dq
+  #     JSON artefacts). A StatefulSet binds the storage to the
+  #     pod identity so a reschedule keeps the same volume; a
+  #     Deployment requires us to wire a separate PVC template +
+  #     recreate-strategy dance.
+  #  2. Stable hostname (``<fullname>-0``) makes logs + Prometheus
+  #     scrape targets predictable.
+  #  3. Rolling updates still work, but the orchestrator waits for
+  #     the old pod to reach ``Terminating`` before scheduling the
+  #     new one — that's the same Recreate behaviour we hand-rolled
+  #     on the Deployment, just declarative.
+  #
+  # The ``serviceName`` field points at the normal ClusterIP service
+  # (defined in ``templates/service.yaml``); StatefulSet just
+  # requires *some* service to exist for the headless DNS name, but
+  # for a single-replica workload the regular ClusterIP service
+  # doubles as the routing target for Ingress / ``kubectl port-forward``.
+  serviceName: {{ include "control_plane.fullname" . }}
+  replicas: {{ .Values.replicaCount }}
+  # podManagementPolicy defaults to OrderedReady which is what we
+  # want (one pod at a time, the new one only after the old is
+  # Terminating). Parallel would defeat the RWO volume semantics.
+  podManagementPolicy: OrderedReady
+  # updateStrategy defaults to RollingUpdate. We keep it but the
+  # partition default of 0 means all pods update together. Operators
+  # who want canary rollouts can set ``updateStrategy.rollingUpdate.partition``
+  # via the values overlay.
+  updateStrategy:
+    {{- toYaml .Values.updateStrategy | nindent 4 }}
+  selector:
+    matchLabels:
+      {{- include "control_plane.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        # Force pod restart when ConfigMap/Secret content changes
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secret:  {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+      {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "control_plane.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- if .Values.serviceAccount.name }}
+      serviceAccountName: {{ .Values.serviceAccount.name }}
+      {{- else }}
+      serviceAccountName: {{ include "control_plane.fullname" . }}
+      {{- end }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: {{ include "control_plane.name" . }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}{{ if .Values.image.digest }}@{{ .Values.image.digest }}{{ end }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.service.targetPort }}
+              protocol: TCP
+            {{- if .Values.platformMetrics.port }}
+            - name: metrics
+              containerPort: {{ .Values.platformMetrics.port }}
+              protocol: TCP
+            {{- end }}
+          # envFrom merges the ConfigMap (non-secret settings) with every
+          # Vault-backed Secret declared in ``values.yaml → secrets.envFrom``.
+          # Order matters — later entries override earlier ones, so place
+          # fine-grained Secrets after coarse-grained ones (e.g.
+          # runtime-secrets last so SESSION_SECRET wins over the
+          # chart-managed fallback).
+          envFrom:
+            - configMapRef:
+                name: {{ include "control_plane.fullname" . }}-env
+            - secretRef:
+                name: {{ include "control_plane.fullname" . }}-secrets
+            {{- range .Values.secrets.envFrom }}
+            - secretRef:
+                name: {{ .secretName }}
+                optional: {{ if hasKey . "optional" }}{{ .optional }}{{ else }}false{{ end }}
+            {{- end }}
+          # Explicit env → Secret-key remappings declared in
+          # ``values.yaml → secrets.envRefs``. Use these when the env-var
+          # name differs from the Vault key, or when two Secret keys map
+          # to one env var.
+          env:
+            - name: PLATFORM_METRICS_PORT
+              value: {{ .Values.platformMetrics.port | default 0 | quote }}
+            - name: GRAFANA_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.grafanaApi.secretName | default "fast2dev-control-plane-grafana" }}
+                  key: GRAFANA_API_TOKEN
+                  optional: true
+            {{- range .Values.secrets.envRefs }}
+            - name: {{ .name }}
+              {{- if hasKey . "value" }}
+              value: {{ .value | quote }}
+              {{- else }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .secretName }}
+                  key: {{ .key }}
+                  optional: {{ if hasKey . "optional" }}{{ .optional }}{{ else }}false{{ end }}
+              {{- end }}
+            {{- end }}
+          livenessProbe:
+            {{- toYaml .Values.livenessProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.readinessProbe | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: home
+              mountPath: /home/app
+            - name: data-warehouse-bigquery-secrets
+              mountPath: /fast2dev/secrets/bigquery
+              readOnly: true
+            - name: data-warehouse-snowflake-secrets
+              mountPath: /fast2dev/secrets/snowflake
+              readOnly: true
+            - name: data-warehouse-redshift-secrets
+              mountPath: /fast2dev/secrets/redshift
+              readOnly: true
+            - name: data-warehouse-fabric-secrets
+              mountPath: /fast2dev/secrets/fabric
+              readOnly: true
+            {{- if .Values.promtail.enabled }}
+            - name: podlogs
+              mountPath: /var/log/pods
+              readOnly: true
+            {{- end }}
+            # Single shared ``/data`` volume (the
+            # StatefulSet's volumeClaimTemplate below) mounted with
+            # two subPaths so the application code can keep writing
+            # to ``/data/projects`` and ``/data/reports``. SubPath works with StatefulSet's named volumes
+            # because each Pod gets its own ``<claim>-<podname>``
+            # binding; subPath resolves against the pod's mount, not
+            # the underlying PVC.
+            - name: data
+              mountPath: /data/projects
+              subPath: projects
+            - name: data
+              mountPath: /data/reports
+              subPath: reports
+      {{- if .Values.promtail.enabled }}
+      # Promtail sidecar. Tails every container's stdout on
+      # this pod + ships it as ``OTLP/HTTP`` to the OTel collector's
+      # ``/v1/logs`` endpoint. The collector's logs pipeline + Loki
+      # exporter are not part of this chart. Until they are configured, this sidecar is
+      # inert — logs flow into the OTel collector and stop there.
+      # ``promtail.enabled`` defaults to ``false`` so a fresh install
+      # doesn't even pull the image.
+        - name: promtail
+          image: "{{ .Values.promtail.image.repository }}:{{ .Values.promtail.image.tag }}"
+          imagePullPolicy: {{ .Values.promtail.image.pullPolicy }}
+          args:
+            - -config.file=/etc/promtail/promtail.yaml
+          env:
+            - name: HOSTNAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          volumeMounts:
+            - name: podlogs
+              mountPath: /var/log/pods
+              readOnly: true
+            - name: promtail-config
+              mountPath: /etc/promtail
+          resources:
+            {{- toYaml .Values.promtail.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+      {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: home
+          emptyDir: {}
+        - name: data-warehouse-bigquery-secrets
+          secret:
+            secretName: data-warehouse-bigquery-secrets
+        - name: data-warehouse-snowflake-secrets
+          secret:
+            secretName: data-warehouse-snowflake-secrets
+        - name: data-warehouse-redshift-secrets
+          secret:
+            secretName: data-warehouse-redshift-secrets
+        - name: data-warehouse-fabric-secrets
+          secret:
+            secretName: data-warehouse-fabric-secrets
+        # Kubelet-managed pod-logs symlink farm. The Promtail
+        # sidecar mounts this read-only when ``promtail.enabled=true``
+        # to tail every container's stdout on this node.
+        {{- if .Values.promtail.enabled }}
+        - name: podlogs
+          hostPath:
+            path: /var/log/pods
+            type: Directory
+        # Bind the Promtail config ConfigMap (rendered by
+        # ``templates/promtail-configmap.yaml``) into the sidecar.
+        - name: promtail-config
+          configMap:
+            name: {{ include "control_plane.fullname" . }}-promtail-config
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  # The StatefulSet's volumeClaimTemplate is the canonical
+  # place to declare the single shared data volume. Kubernetes
+  # auto-creates a PVC named ``data-<sts-name>-<ordinal>`` for each
+  # replica; for replicaCount=1 that's ``data-<fullname>-0``.
+  #
+  # We deliberately do NOT create a separate PVC template — the
+  # StatefulSet's claim IS the source of truth. If you need to
+  # pre-create the PVC (e.g. to seed data on a slow storage class),
+  # set ``persistence.claimName`` to the pre-created name AND
+  # delete the volumeClaimTemplate from the rendered manifest
+  # before applying.
+  {{- if .Values.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        # NOTE — do **not** apply ``control_plane.labels`` here. The
+        # PVC template is immutable on a StatefulSet, so any label
+        # that changes between chart versions (e.g.
+        # ``app.kubernetes.io/version``) would block
+        # ``helm upgrade`` once you bump the chart. The selector
+        # labels + the static ``component`` label below are enough
+        # for ServiceMonitor selectors and ``kubectl get pvc -l``
+        # queries.
+        labels:
+          {{- include "control_plane.selectorLabels" . | nindent 10 }}
+          app.kubernetes.io/component: control-plane-data
+      spec:
+        accessModes:
+          - {{ .Values.persistence.accessMode | default "ReadWriteOnce" }}
+        {{- with .Values.persistence.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.persistence.size | default "1Gi" }}
+  {{- end }}

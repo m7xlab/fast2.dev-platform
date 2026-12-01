@@ -1,0 +1,742 @@
+## Fast2.Dev StackGres extras — installed via the generic
+## ``kube-core/raw`` helm chart. The chart's template iterates over
+## ``Values.manifests`` and applies each K8s resource. Everything is
+## helm, no kubectl calls.
+##
+## Rendered to: charts/infra_services_charts/stackgres_postgres_db/values_extra.yaml
+## Installed via: helm upgrade -i kube-core/raw --values values_extra.yaml
+##
+## Order of manifests matters:
+##  1. ExternalSecrets — Vault → K8s Secret sync (one per service).
+##  2. SGPostgresConfig / SGPoolingConfig / SGInstanceProfile — referenced
+##     by SGCluster below; must exist before the cluster is created.
+##  3. SGObjectStorage — referenced by SGCluster (backup target).
+##  4. SGScript — referenced by SGCluster's managedSql.scripts.
+##  5. database-init Job + SA + Role/RoleBinding — creates the
+##     ``database-init-script`` Secret on first run. References the
+##     ExternalSecret-populated K8s Secrets above via env vars.
+##  6. SGCluster — last; pulls everything together.
+
+manifests:
+  # ----- ExternalSecrets (Vault → K8s Secret sync) --------------------
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: stackgres-oidc
+      namespace: "{{ namespace }}"
+    spec:
+      refreshInterval: "24h"
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: stackgres-oidc
+      dataFrom:
+        - extract:
+            key: "global-postgresql/sso-clients-secrets"
+  - apiVersion: traefik.io/v1alpha1
+    kind: ServersTransport
+    metadata:
+      name: stackgres-restapi
+      namespace: "{{ namespace }}"
+    spec:
+      insecureSkipVerify: true
+  - apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      name: stackgres-frame-ancestors
+      namespace: "{{ namespace }}"
+    spec:
+      headers:
+        customResponseHeaders:
+          X-Frame-Options: ""
+        contentSecurityPolicy: "frame-ancestors 'self' https://{{ customer_root_domain }}"
+  - apiVersion: v1
+    kind: Service
+    metadata:
+      name: stackgres-ui
+      namespace: "{{ namespace }}"
+      annotations:
+        traefik.ingress.kubernetes.io/service.serversscheme: https
+        traefik.ingress.kubernetes.io/service.serverstransport: "{{ namespace }}-stackgres-restapi@kubernetescrd"
+    spec:
+      selector:
+        app: StackGresConfig
+        stackgres.io/restapi: "true"
+      ports:
+        - name: https
+          port: 443
+          targetPort: https
+  - apiVersion: networking.k8s.io/v1
+    kind: Ingress
+    metadata:
+      name: stackgres-ui
+      namespace: "{{ namespace }}"
+      annotations:
+        external-dns.alpha.kubernetes.io/hostname: "stackgres.{{ customer_root_domain }}"
+        traefik.ingress.kubernetes.io/router.middlewares: "traefik-ingress-redirect-https@kubernetescrd,{{ namespace }}-stackgres-frame-ancestors@kubernetescrd"
+    spec:
+      ingressClassName: traefik
+      rules:
+        - host: "stackgres.{{ customer_root_domain }}"
+          http:
+            paths:
+              - path: /
+                pathType: Prefix
+                backend:
+                  service:
+                    name: stackgres-ui
+                    port:
+                      number: 443
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: idp-sso-database-secrets
+      namespace: "{{ namespace }}"
+    spec:
+      refreshInterval: "24h"
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: idp-sso-database-secrets
+      dataFrom:
+        - extract:
+            key: "idp-sso/database-secrets"
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: data-replication-database-secrets
+      namespace: "{{ namespace }}"
+    spec:
+      refreshInterval: "24h"
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: data-replication-database-secrets
+      dataFrom:
+        - extract:
+            key: "data-replication/database-secrets"
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: data-orchestration-database-secrets
+      namespace: "{{ namespace }}"
+    spec:
+      refreshInterval: "24h"
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: data-orchestration-database-secrets
+      dataFrom:
+        - extract:
+            key: "data-orchestration/database-secrets"
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: data-modeling-database-secrets
+      namespace: "{{ namespace }}"
+    spec:
+      refreshInterval: "24h"
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: data-modeling-database-secrets
+      dataFrom:
+        - extract:
+            key: "data-modeling/database-secrets"
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: data-governance-database-secrets
+      namespace: "{{ namespace }}"
+    spec:
+      refreshInterval: "24h"
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: data-governance-database-secrets
+      dataFrom:
+        - extract:
+            key: "data-governance/database-secrets"
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: data-analysis-database-secrets
+      namespace: "{{ namespace }}"
+    spec:
+      refreshInterval: "24h"
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: data-analysis-database-secrets
+      dataFrom:
+        - extract:
+            key: "data-analysis/database-secrets"
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: user-console-database-secrets
+      namespace: "{{ namespace }}"
+    spec:
+      refreshInterval: "24h"
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: user-console-database-secrets
+      dataFrom:
+        - extract:
+            key: "user-console/database-secrets"
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: data-cicd-workflows-database-secrets
+      namespace: "{{ namespace }}"
+    spec:
+      refreshInterval: "24h"
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: data-cicd-workflows-database-secrets
+      dataFrom:
+        - extract:
+            key: "data-cicd-workflows/database-secrets"
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: data-fast2dev-bucket-admin
+      namespace: "{{ namespace }}"
+    spec:
+      refreshInterval: "24h"
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: data-fast2dev-bucket-admin
+      dataFrom:
+        - extract:
+            key: "global-object-storage/root-buckets-secrets/data-fast2dev-bucket-admin/"
+
+  # ----- database-init Job + RBAC -------------------------------------
+  # Creates the ``database-init-script`` Secret with CREATE DATABASE /
+  # CREATE USER statements for every per-service database. Pulls creds
+  # from the ExternalSecret-populated K8s Secrets above via env vars.
+  - apiVersion: batch/v1
+    kind: Job
+    metadata:
+      name: create-database-init-script
+      namespace: "{{ namespace }}"
+    spec:
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          serviceAccountName: database-init-script-sa
+          containers:
+          - name: create-script
+            image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.0
+            command: ["/bin/sh", "-c"]
+            env:
+            - name: IDP_SSO_DB_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: idp-sso-database-secrets
+                  key: database
+            - name: IDP_SSO_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: idp-sso-database-secrets
+                  key: username
+            - name: IDP_SSO_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: idp-sso-database-secrets
+                  key: password
+            - name: DATA_REPLICATION_DB_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: data-replication-database-secrets
+                  key: database
+            - name: DATA_REPLICATION_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: data-replication-database-secrets
+                  key: username
+            - name: DATA_REPLICATION_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: data-replication-database-secrets
+                  key: password
+            - name: DATA_ORCHESTRATION_DB_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: data-orchestration-database-secrets
+                  key: database
+            - name: DATA_ORCHESTRATION_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: data-orchestration-database-secrets
+                  key: username
+            - name: DATA_ORCHESTRATION_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: data-orchestration-database-secrets
+                  key: password
+            - name: DATA_MODELING_DB_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: data-modeling-database-secrets
+                  key: database
+            - name: DATA_MODELING_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: data-modeling-database-secrets
+                  key: username
+            - name: DATA_MODELING_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: data-modeling-database-secrets
+                  key: password
+            - name: DATA_GOVERNANCE_DB_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: data-governance-database-secrets
+                  key: database
+            - name: DATA_GOVERNANCE_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: data-governance-database-secrets
+                  key: username
+            - name: DATA_GOVERNANCE_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: data-governance-database-secrets
+                  key: password
+            - name: DATA_ANALYSIS_DB_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: data-analysis-database-secrets
+                  key: database
+            - name: DATA_ANALYSIS_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: data-analysis-database-secrets
+                  key: username
+            - name: DATA_ANALYSIS_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: data-analysis-database-secrets
+                  key: password
+            - name: USER_CONSOLE_DB_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: user-console-database-secrets
+                  key: database
+            - name: USER_CONSOLE_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: user-console-database-secrets
+                  key: username
+            - name: USER_CONSOLE_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: user-console-database-secrets
+                  key: password
+            - name: DATA_CICD_WORKFLOWS_DB_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: data-cicd-workflows-database-secrets
+                  key: database
+            - name: DATA_CICD_WORKFLOWS_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: data-cicd-workflows-database-secrets
+                  key: username
+            - name: DATA_CICD_WORKFLOWS_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: data-cicd-workflows-database-secrets
+                  key: password
+            args:
+            - |
+              # Create SQL script content
+              cat << EOF > /tmp/init.sql
+              -- Create databases
+              CREATE DATABASE ${IDP_SSO_DB_SECRET};
+              CREATE DATABASE ${DATA_REPLICATION_DB_SECRET};
+              CREATE DATABASE ${DATA_ORCHESTRATION_DB_SECRET};
+              CREATE DATABASE ${DATA_MODELING_DB_SECRET};
+              CREATE DATABASE ${DATA_GOVERNANCE_DB_SECRET};
+              CREATE DATABASE ${DATA_ANALYSIS_DB_SECRET};
+              CREATE DATABASE ${USER_CONSOLE_DB_SECRET};
+              CREATE DATABASE ${DATA_CICD_WORKFLOWS_DB_SECRET};
+
+              -- Create users (idempotent: create if missing, then always reconcile the
+              -- password so a re-run or secret rotation can never leave the role's
+              -- password out of sync with the service connection secret).
+              DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${IDP_SSO_DB_USER}') THEN CREATE ROLE ${IDP_SSO_DB_USER} LOGIN; END IF; END \$\$;
+              DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${DATA_REPLICATION_DB_USER}') THEN CREATE ROLE ${DATA_REPLICATION_DB_USER} LOGIN; END IF; END \$\$;
+              DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${DATA_ORCHESTRATION_DB_USER}') THEN CREATE ROLE ${DATA_ORCHESTRATION_DB_USER} LOGIN; END IF; END \$\$;
+              DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${DATA_MODELING_DB_USER}') THEN CREATE ROLE ${DATA_MODELING_DB_USER} LOGIN; END IF; END \$\$;
+              DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${DATA_GOVERNANCE_DB_USER}') THEN CREATE ROLE ${DATA_GOVERNANCE_DB_USER} LOGIN; END IF; END \$\$;
+              DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${DATA_ANALYSIS_DB_USER}') THEN CREATE ROLE ${DATA_ANALYSIS_DB_USER} LOGIN; END IF; END \$\$;
+              DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${USER_CONSOLE_DB_USER}') THEN CREATE ROLE ${USER_CONSOLE_DB_USER} LOGIN; END IF; END \$\$;
+              DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${DATA_CICD_WORKFLOWS_DB_USER}') THEN CREATE ROLE ${DATA_CICD_WORKFLOWS_DB_USER} LOGIN; END IF; END \$\$;
+
+              ALTER USER ${IDP_SSO_DB_USER} WITH PASSWORD '${IDP_SSO_DB_PASSWORD}';
+              ALTER USER ${DATA_REPLICATION_DB_USER} WITH PASSWORD '${DATA_REPLICATION_DB_PASSWORD}';
+              ALTER USER ${DATA_ORCHESTRATION_DB_USER} WITH PASSWORD '${DATA_ORCHESTRATION_DB_PASSWORD}';
+              ALTER USER ${DATA_MODELING_DB_USER} WITH PASSWORD '${DATA_MODELING_DB_PASSWORD}';
+              ALTER USER ${DATA_GOVERNANCE_DB_USER} WITH PASSWORD '${DATA_GOVERNANCE_DB_PASSWORD}';
+              ALTER USER ${DATA_ANALYSIS_DB_USER} WITH PASSWORD '${DATA_ANALYSIS_DB_PASSWORD}';
+              ALTER USER ${USER_CONSOLE_DB_USER} WITH PASSWORD '${USER_CONSOLE_DB_PASSWORD}';
+              ALTER USER ${DATA_CICD_WORKFLOWS_DB_USER} WITH PASSWORD '${DATA_CICD_WORKFLOWS_DB_PASSWORD}';
+
+              -- Allow users to create databases
+              ALTER USER ${IDP_SSO_DB_USER} WITH CREATEDB;
+              ALTER USER ${DATA_REPLICATION_DB_USER} WITH CREATEDB;
+              ALTER USER ${DATA_ORCHESTRATION_DB_USER} WITH CREATEDB;
+              ALTER USER ${DATA_MODELING_DB_USER} WITH CREATEDB;
+              ALTER USER ${DATA_GOVERNANCE_DB_USER} WITH CREATEDB;
+              ALTER USER ${DATA_ANALYSIS_DB_USER} WITH CREATEDB;
+              ALTER USER ${USER_CONSOLE_DB_USER} WITH CREATEDB;
+              ALTER USER ${DATA_CICD_WORKFLOWS_DB_USER} WITH CREATEDB;
+
+              -- Set database ownership (this automatically grants all privileges)
+              ALTER DATABASE ${IDP_SSO_DB_SECRET} OWNER TO ${IDP_SSO_DB_USER};
+              ALTER DATABASE ${DATA_REPLICATION_DB_SECRET} OWNER TO ${DATA_REPLICATION_DB_USER};
+              ALTER DATABASE ${DATA_ORCHESTRATION_DB_SECRET} OWNER TO ${DATA_ORCHESTRATION_DB_USER};
+              ALTER DATABASE ${DATA_MODELING_DB_SECRET} OWNER TO ${DATA_MODELING_DB_USER};
+              ALTER DATABASE ${DATA_GOVERNANCE_DB_SECRET} OWNER TO ${DATA_GOVERNANCE_DB_USER};
+              ALTER DATABASE ${DATA_ANALYSIS_DB_SECRET} OWNER TO ${DATA_ANALYSIS_DB_USER};
+              ALTER DATABASE ${USER_CONSOLE_DB_SECRET} OWNER TO ${USER_CONSOLE_DB_USER};
+              ALTER DATABASE ${DATA_CICD_WORKFLOWS_DB_SECRET} OWNER TO ${DATA_CICD_WORKFLOWS_DB_USER};
+
+              -- Grant privileges
+              GRANT ALL PRIVILEGES ON DATABASE ${IDP_SSO_DB_SECRET} TO ${IDP_SSO_DB_USER};
+              GRANT ALL PRIVILEGES ON DATABASE ${DATA_REPLICATION_DB_SECRET} TO ${DATA_REPLICATION_DB_USER};
+              GRANT ALL PRIVILEGES ON DATABASE ${DATA_ORCHESTRATION_DB_SECRET} TO ${DATA_ORCHESTRATION_DB_USER};
+              GRANT ALL PRIVILEGES ON DATABASE ${DATA_MODELING_DB_SECRET} TO ${DATA_MODELING_DB_USER};
+              GRANT ALL PRIVILEGES ON DATABASE ${DATA_GOVERNANCE_DB_SECRET} TO ${DATA_GOVERNANCE_DB_USER};
+              GRANT ALL PRIVILEGES ON DATABASE ${DATA_ANALYSIS_DB_SECRET} TO ${DATA_ANALYSIS_DB_USER};
+              GRANT ALL PRIVILEGES ON DATABASE ${USER_CONSOLE_DB_SECRET} TO ${USER_CONSOLE_DB_USER};
+              GRANT ALL PRIVILEGES ON DATABASE ${DATA_CICD_WORKFLOWS_DB_SECRET} TO ${DATA_CICD_WORKFLOWS_DB_USER};
+
+              -- Grant CREATE privileges on specific databases for schema and extension creation
+              GRANT CREATE ON DATABASE ${IDP_SSO_DB_SECRET} TO ${IDP_SSO_DB_USER};
+              GRANT CREATE ON DATABASE ${DATA_REPLICATION_DB_SECRET} TO ${DATA_REPLICATION_DB_USER};
+              GRANT CREATE ON DATABASE ${DATA_ORCHESTRATION_DB_SECRET} TO ${DATA_ORCHESTRATION_DB_USER};
+              GRANT CREATE ON DATABASE ${DATA_MODELING_DB_SECRET} TO ${DATA_MODELING_DB_USER};
+              GRANT CREATE ON DATABASE ${DATA_GOVERNANCE_DB_SECRET} TO ${DATA_GOVERNANCE_DB_USER};
+              GRANT CREATE ON DATABASE ${DATA_ANALYSIS_DB_SECRET} TO ${DATA_ANALYSIS_DB_USER};
+              GRANT CREATE ON DATABASE ${USER_CONSOLE_DB_SECRET} TO ${USER_CONSOLE_DB_USER};
+              GRANT CREATE ON DATABASE ${DATA_CICD_WORKFLOWS_DB_SECRET} TO ${DATA_CICD_WORKFLOWS_DB_USER};
+              EOF
+              # Create secret with SQL script
+              kubectl create secret generic database-init-script \
+                --from-file=init.sql=/tmp/init.sql \
+                --namespace="{{ namespace }}" \
+                --dry-run=client -o yaml | kubectl apply -f -
+          restartPolicy: Never
+  - apiVersion: v1
+    kind: ServiceAccount
+    metadata:
+      name: database-init-script-sa
+      namespace: "{{ namespace }}"
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: Role
+    metadata:
+      name: database-init-script-role
+      namespace: "{{ namespace }}"
+    rules:
+    - apiGroups: [""]
+      resources: ["secrets"]
+      verbs: ["create", "get", "update", "patch", "delete"]
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: RoleBinding
+    metadata:
+      name: database-init-script-rolebinding
+      namespace: "{{ namespace }}"
+    subjects:
+    - kind: ServiceAccount
+      name: database-init-script-sa
+      namespace: "{{ namespace }}"
+    roleRef:
+      kind: Role
+      name: database-init-script-role
+      apiGroup: rbac.authorization.k8s.io
+
+  # ----- SGScript — referenced by SGCluster.managedSql.scripts -------
+  - apiVersion: stackgres.io/v1
+    kind: SGScript
+    metadata:
+      name: database-init-script
+      namespace: "{{ namespace }}"
+    spec:
+      scripts:
+      - name: init-databases
+        scriptFrom:
+          secretKeyRef:
+            name: database-init-script
+            key: init.sql
+
+  # ----- SGPostgresConfig — referenced by SGCluster ------------------
+  - apiVersion: stackgres.io/v1
+    kind: SGPostgresConfig
+    metadata:
+      namespace: "{{ namespace }}"
+      name: pgconfig-17
+    spec:
+      postgresVersion: "17"
+      postgresql.conf:
+        max_connections: '800'
+        superuser_reserved_connections: '10'
+        shared_buffers: '2GB'
+        work_mem: '8MB'
+        maintenance_work_mem: '1GB'
+        autovacuum_max_workers: '4'
+        autovacuum_vacuum_cost_delay: '2ms'
+        autovacuum_work_mem: '256MB'
+        checkpoint_completion_target: '0.9'
+        checkpoint_timeout: '10min'
+        max_wal_size: '4GB'
+        min_wal_size: '2GB'
+        wal_keep_size: '2GB'
+        default_statistics_target: '200'
+        random_page_cost: '1.5'
+        max_parallel_workers: '6'
+        max_parallel_workers_per_gather: '2'
+        max_locks_per_transaction: '256'
+        max_pred_locks_per_transaction: '256'
+        max_prepared_transactions: '64'
+        max_replication_slots: '20'
+        max_wal_senders: '20'
+        default_toast_compression: 'lz4'
+        enable_partitionwise_aggregate: 'on'
+        enable_partitionwise_join: 'on'
+        jit_inline_above_cost: '-1'
+        password_encryption: 'scram-sha-256'
+        shared_preload_libraries: 'pg_stat_statements, auto_explain'
+        pg_stat_statements.track_utility: 'off'
+        track_activity_query_size: '8kB'
+        track_commit_timestamp: 'on'
+        track_functions: 'pl'
+        track_io_timing: 'on'
+        huge_pages: 'try'
+        log_connections: 'off'
+        log_disconnections: 'off'
+
+  # ----- SGPoolingConfig — referenced by SGCluster -------------------
+  - apiVersion: stackgres.io/v1
+    kind: SGPoolingConfig
+    metadata:
+      namespace: "{{ namespace }}"
+      name: pgpoolconfig
+    spec:
+      pgBouncer:
+        pgbouncer.ini:
+          databases:
+            temporal:
+              dbname: temporal
+              min_pool_size: 20
+              pool_mode: session
+              pool_size: 300
+            temporal_visibility:
+              dbname: temporal_visibility
+              min_pool_size: 20
+              pool_mode: session
+              pool_size: 300
+            airflow:
+              dbname: airflow
+              min_pool_size: 10
+              pool_mode: session
+              pool_size: 200
+            keycloak:
+              dbname: keycloak
+              min_pool_size: 5
+              pool_mode: session
+              pool_size: 50
+            datahub:
+              dbname: datahub
+              min_pool_size: 5
+              pool_mode: transaction
+              pool_size: 50
+            airbyte:
+              dbname: airbyte
+              min_pool_size: 5
+              pool_mode: session
+              pool_size: 100
+          pgbouncer:
+            max_client_conn: '1000'
+            max_db_connections: '600'
+            max_user_connections: '1500'
+            default_pool_size: '50'
+            min_pool_size: '3'
+            reserve_pool_size: '50'
+            pool_mode: 'transaction'
+            client_idle_timeout: '7200'
+            idle_transaction_timeout: '600'
+            server_idle_timeout: '1800'
+            server_lifetime: '1800'
+            tcp_keepalive: '1'
+            tcp_keepidle: '60'
+            tcp_keepintvl: '30'
+            server_fast_close: '1'
+            stats_period: '60'
+            ignore_startup_parameters: 'search_path,extra_float_digits'
+            log_connections: '0'
+            log_disconnections: '0'
+            log_pooler_errors: '1'
+
+  # ----- SGInstanceProfile — referenced by SGCluster -----------------
+  - apiVersion: stackgres.io/v1
+    kind: SGInstanceProfile
+    metadata:
+      namespace: "{{ namespace }}"
+      name: size-development
+    spec:
+      cpu: "1"
+      memory: "4Gi"
+      requests:
+        cpu: "1"
+        memory: "4Gi"
+      initContainers:
+        requests:
+          cpu: "1"
+          memory: "4Gi"
+  - apiVersion: stackgres.io/v1
+    kind: SGInstanceProfile
+    metadata:
+      namespace: "{{ namespace }}"
+      name: size-production-small
+    spec:
+      cpu: "2"
+      memory: "6Gi"
+      requests:
+        cpu: "2"
+        memory: "6Gi"
+      initContainers:
+        requests:
+          cpu: "2"
+          memory: "6Gi"
+  - apiVersion: stackgres.io/v1
+    kind: SGInstanceProfile
+    metadata:
+      namespace: "{{ namespace }}"
+      name: size-production-medium
+    spec:
+      cpu: "3"
+      memory: "9Gi"
+      requests:
+        cpu: "3"
+        memory: "9Gi"
+      initContainers:
+        requests:
+          cpu: "3"
+          memory: "9Gi"
+  - apiVersion: stackgres.io/v1
+    kind: SGInstanceProfile
+    metadata:
+      namespace: "{{ namespace }}"
+      name: size-production-large
+    spec:
+      cpu: "4"
+      memory: "16Gi"
+      requests:
+        cpu: "4"
+        memory: "16Gi"
+      initContainers:
+        requests:
+          cpu: "4"
+          memory: "16Gi"
+
+  # ----- SGObjectStorage — referenced by SGCluster (backup target) ---
+  - apiVersion: stackgres.io/v1beta1
+    kind: SGObjectStorage
+    metadata:
+      name: objectstorage
+      namespace: "{{ namespace }}"
+    spec:
+      type: s3Compatible
+      s3Compatible:
+        bucket: data-fast2dev-bucket
+        region: k8s
+        enablePathStyleAddressing: true
+        endpoint: http://object-storage-svc.global-object-storage.svc.cluster.local:9000
+        awsCredentials:
+          secretKeySelectors:
+            accessKeyId:
+              key: CONSOLE_ACCESS_KEY
+              name: data-fast2dev-bucket-admin
+            secretAccessKey:
+              key: CONSOLE_SECRET_KEY
+              name: data-fast2dev-bucket-admin
+
+  # ----- SGCluster — last; pulls everything together -----------------
+  - apiVersion: stackgres.io/v1
+    kind: SGCluster
+    metadata:
+      namespace: "{{ namespace }}"
+      name: fast2dev-global-psql
+    spec:
+      postgres:
+        extensions:
+        - name: "pg_cron"
+        - name: "pg_stat_statements"
+        - name: "db_info"
+        - name: "pg_search"
+        - name: "pg_track_settings"
+        - name: "pg_trgm"
+        - name: "btree_gin"
+        - name: "uuid-ossp"
+        - name: "pgcrypto"
+        - name: "btree_gist"
+        - name: "citext"
+        - name: "ltree"
+        ssl:
+          enabled: true
+        version: '17'
+        flavor: 'vanilla'
+{%- if size.sync_replication %}
+      replication:
+        mode: "sync"
+        role: "ha"
+{%- endif %}
+      instances: {{ size.instances }}
+      sgInstanceProfile: '{{ size.instance_profile }}'
+      pods:
+        disableConnectionPooling: false
+        disableMetricsExporter: false
+        persistentVolume:
+{%- if cloud_provider == "self-managed" %}
+          size: '5Gi'
+{%- else %}
+          size: '10Gi'
+{%- endif %}
+      configurations:
+        credentials:
+          users:
+            superuser:
+              password:
+                key: postgresPassword
+                name: idp-sso-database-secrets
+        observability:
+          disableMetrics: false
+          prometheusAutobind: false
+        sgPostgresConfig: 'pgconfig-17'
+        sgPoolingConfig: 'pgpoolconfig'
+        backups: []
+      managedSql:
+        scripts:
+        - sgScript: database-init-script
+{%- if cloud_provider == "self-managed" %}
+      profile: 'development'
+{%- else %}
+      profile: 'production'
+{%- endif %}

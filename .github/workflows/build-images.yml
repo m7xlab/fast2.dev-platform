@@ -1,0 +1,150 @@
+name: Build images
+
+on:
+  workflow_call:
+    inputs:
+      matrix:
+        description: JSON list from scripts/versions.py (changed or matrix)
+        required: true
+        type: string
+      mode:
+        description: "pr: build and scan, no push · dev: push :dev tags · release: push the version tag and :latest"
+        required: true
+        type: string
+    secrets:
+      DOCKERHUB_USERNAME:
+        required: false
+      DOCKERHUB_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: ${{ matrix.slug }}
+    if: inputs.matrix != '[]'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(inputs.matrix) }}
+    env:
+      DOCKERHUB_IMAGE: docker.io/m7xlab/${{ matrix.image }}
+      GHCR_IMAGE: ghcr.io/m7xlab/${{ matrix.image }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        if: inputs.mode != 'pr'
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Tags
+        id: tags
+        env:
+          MODE: ${{ inputs.mode }}
+          VERSION: ${{ matrix.version }}
+        run: |
+          short="${GITHUB_SHA::7}"
+          case "$MODE" in
+            pr)      tags="scan/${{ matrix.image }}:${short}" ;;
+            dev)     tags="${DOCKERHUB_IMAGE}:dev,${DOCKERHUB_IMAGE}:dev-${short},${GHCR_IMAGE}:dev,${GHCR_IMAGE}:dev-${short}" ;;
+            release) tags="${DOCKERHUB_IMAGE}:${VERSION},${DOCKERHUB_IMAGE}:latest,${GHCR_IMAGE}:${VERSION},${GHCR_IMAGE}:latest" ;;
+          esac
+          echo "tags=${tags}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to Docker Hub
+        if: inputs.mode != 'pr'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Log in to GHCR
+        if: inputs.mode != 'pr'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Refuse to overwrite a released tag
+        if: inputs.mode == 'release'
+        env:
+          VERSION: ${{ matrix.version }}
+        run: |
+          if docker buildx imagetools inspect "${DOCKERHUB_IMAGE}:${VERSION}" >/dev/null 2>&1; then
+            echo "::error::${DOCKERHUB_IMAGE}:${VERSION} already exists. Released tags are immutable; release a new version."
+            exit 1
+          fi
+
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          platforms: ${{ inputs.mode == 'pr' && 'linux/amd64' || matrix.platforms }}
+          push: ${{ inputs.mode != 'pr' }}
+          load: ${{ inputs.mode == 'pr' }}
+          tags: ${{ steps.tags.outputs.tags }}
+          labels: |
+            org.opencontainers.image.title=${{ matrix.image }}
+            org.opencontainers.image.version=${{ matrix.version }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=Apache-2.0
+            org.opencontainers.image.vendor=M7XLab
+          sbom: ${{ inputs.mode != 'pr' }}
+          provenance: ${{ inputs.mode != 'pr' && 'mode=max' || 'false' }}
+          cache-from: type=gha,scope=${{ matrix.slug }}
+          cache-to: type=gha,scope=${{ matrix.slug }},mode=max
+
+      - name: Trivy scan (fail on fixable CRITICAL)
+        if: inputs.mode == 'pr'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.tags.outputs.tags }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: inputs.mode != 'pr'
+
+      - name: Sign with cosign (keyless)
+        if: inputs.mode != 'pr'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          cosign sign --yes "${DOCKERHUB_IMAGE}@${DIGEST}"
+          cosign sign --yes "${GHCR_IMAGE}@${DIGEST}"
+
+      - name: Build provenance attestation
+        if: inputs.mode == 'release'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.GHCR_IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+      - name: Docker Hub description
+        if: inputs.mode == 'release' && hashFiles(format('{0}/README.md', matrix.path)) != ''
+        uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5.0.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: m7xlab/${{ matrix.image }}
+          readme-filepath: ${{ matrix.path }}/README.md
+          short-description: "fast2.dev ${{ matrix.slug }} · github.com/m7xlab/fast2.dev-platform"

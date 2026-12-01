@@ -1,0 +1,37 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: f2d-lint
+  namespace: __NAMESPACE__
+  labels:
+    app.kubernetes.io/part-of: fast2dev-cicd
+    app.kubernetes.io/component: building-block
+    app.kubernetes.io/version: "__VERSION__"
+  annotations:
+    workflows.argoproj.io/description: yamllint (kind=yaml) or dbtf lint (project .sqlfluff rules) on the changed SQL (kind=sql) of one project.
+spec:
+  templates:
+    - name: main
+      inputs:
+        parameters:
+          - name: project
+          - name: kind # yaml | sql
+        artifacts:
+          - name: repo
+            path: /work/src
+      metadata:
+        labels:
+          fast2dev.dev/project: "{{inputs.parameters.project}}"
+      container:
+        image: __RUNNER_IMAGE__
+        imagePullPolicy: __PULL_POLICY__
+        command: [fast2dev-ci]
+        args: [lint, "{{inputs.parameters.kind}}", "--project={{inputs.parameters.project}}"]
+        env:
+          - name: GIT_BRANCH
+            value: "{{workflow.parameters.branch}}"
+        envFrom:
+          - secretRef: {name: __CI_SECRET__}
+          - configMapRef: {name: __SETTINGS_CM__}
+        resources:
+          requests: {cpu: 300m, memory: 512Mi}

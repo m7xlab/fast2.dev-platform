@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: airbyte-cleanup-config
+  namespace: data-replication
+  labels:
+    app.kubernetes.io/name: airbyte-cleanup
+    app.kubernetes.io/component: cleanup
+data:
+  # How many days to retain job history. Jobs older than this are deleted.
+  RETENTION_DAYS: "31"
+
+  # Records deleted per DB transaction. Keep low on heavy-loaded deployments
+  # to avoid long locks. Increase (e.g. 500) on quiet maintenance windows.
+  BATCH_SIZE: "100"
+
+  # Seconds to sleep between batches. Gives the DB breathing room under load.
+  BATCH_SLEEP_SECONDS: "2"
+
+  # Set to "false" once you've verified a dry-run looks correct.
+  DRY_RUN: "false"
+
+  # Log verbosity: DEBUG / INFO / WARNING
+  LOG_LEVEL: "INFO"

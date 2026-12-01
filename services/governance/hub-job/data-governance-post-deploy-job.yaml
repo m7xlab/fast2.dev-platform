@@ -1,0 +1,67 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: data-governance-post-deploy
+  namespace: data-governance
+  labels:
+    app: data-governance
+    component: post-deploy
+spec:
+  ttlSecondsAfterFinished: 100
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app: data-governance
+        component: post-deploy
+    spec:
+      containers:
+      - name: data-governance-post-deploy
+        image: docker.io/m7xlab/fast2dev-data-governance-hub:v1.0.0
+        imagePullPolicy: Always
+        env:
+        # DataHub URL Configuration
+        - name: DATAHUB_URL
+          value: "${DATAHUB_URL:-}"  # If not set, will use in-cluster service URL
+        - name: DATAHUB_GSM_URL
+          value: "${DATAHUB_GSM_URL:-}"  # If not set, will use in-cluster service URL
+        # Required parameters
+        - name: BI_SYSTEM
+          value: "${BI_SYSTEM}"
+        - name: DATA_REPLICATION_DEFAULT_DESTINATION_TYPE
+          value: "${DATA_REPLICATION_DEFAULT_DESTINATION_TYPE}"
+        # Optional parameters for local vault
+        - name: SECRET_FILE
+          value: "${SECRET_FILE:-/tmp/vault.json}"  # Default path for local vault
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "256Mi"
+            cpu: "250m"
+        volumeMounts:
+        # Mount for vault secrets
+        - name: vault-secrets
+          mountPath: /vault/secrets
+          readOnly: true
+        # Mount for DataHub user credentials
+        - name: datahub-user-creds
+          mountPath: /var/run/secrets/kubernetes.io/data-governance/data-governance-user-secret
+          readOnly: true
+      volumes:
+      # Volume for vault secrets
+      - name: vault-secrets
+        secret:
+          secretName: vault-secrets
+      # Volume for DataHub user credentials
+      - name: datahub-user-creds
+        secret:
+          secretName: data-governance-user-secret
+          items:
+          - key: user.props
+            path: user.props
+      restartPolicy: OnFailure
+      serviceAccountName: data-governance-post-deploy-sa
+      # Add reasonable timeout
+      activeDeadlineSeconds: 600  # 10 minutes timeout 

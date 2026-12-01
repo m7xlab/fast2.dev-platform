@@ -1,0 +1,9 @@
+version: 2
+sources:
+  - name: billing_export
+    database: "{{ var('billing_export_source_project') }}"
+    schema: "{{ var('billing_export_source_dataset') }}"
+    tables:
+      - name: gcp_billing_export
+        identifier: "{{ var('billing_export_source_table') }}"
+        description: GCP detailed (resource-level) billing export, all projects of the billing account.

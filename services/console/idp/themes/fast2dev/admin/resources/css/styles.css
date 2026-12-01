@@ -1,0 +1,93 @@
+/* admin/resources/css/styles.css — fast2.dev (warm palette, light/dark logos) */
+
+:root {
+    --f2-orange-highlight: #F8832F;
+    --f2-orange-mid: #D85F18;
+    --f2-red-accent: #C92125;
+    --f2-deep-shadow: #3F1402;
+
+    --pf-global--primary-color--100: #D85F18;
+    --pf-v5-global--primary-color--100: #D85F18;
+    --pf-global--primary-color--200: #C92125;
+    --pf-v5-global--primary-color--200: #C92125;
+    --pf-global--active-color--100: #F8832F;
+    --pf-v5-global--active-color--100: #F8832F;
+    --pf-v5-global--link--Color: #D85F18;
+    --pf-v5-global--link--Color--hover: #F8832F;
+}
+
+.pf-v5-theme-dark {
+    --pf-v5-global--primary-color--100: #F8832F;
+    --pf-v5-global--primary-color--200: #D85F18;
+    --pf-v5-global--active-color--100: #F8832F;
+    --pf-v5-global--link--Color: #F8832F;
+    --pf-v5-global--link--Color--hover: #FFEACC;
+}
+
+/*
+ * Header masthead only. Do NOT paint a background on every .pf-v5-c-brand —
+ * the welcome empty-state Brand is also .pf-v5-c-brand (sometimes the <img>
+ * itself). A background + the img src doubles the lockup.
+ */
+.pf-v5-c-masthead .pf-v5-c-brand,
+.pf-v5-c-page__header .pf-v5-c-brand {
+    background-color: transparent;
+    background-image: url("../logo-horizontal-light-bg.png");
+    background-repeat: no-repeat;
+    background-position: center left;
+    background-size: contain;
+    height: 40px;
+    width: 156px;
+    min-width: 156px;
+}
+
+.pf-v5-theme-dark .pf-v5-c-masthead .pf-v5-c-brand,
+.pf-v5-theme-dark .pf-v5-c-page__header .pf-v5-c-brand {
+    background-image: url("../logo-horizontal-dark-bg.png");
+}
+
+.pf-v5-c-masthead img.keycloak__pageheader_brand,
+.pf-v5-c-masthead .pf-v5-c-brand img,
+.pf-v5-c-page__header .pf-v5-c-brand img {
+    opacity: 0;
+    height: 40px;
+    width: auto;
+    max-width: 156px;
+    object-fit: contain;
+}
+
+/* Welcome / empty-state: one horizontal lockup. Brand IS the <img>, so
+ * never paint a CSS background here — that stacked a second lockup on src. */
+.pf-v5-c-empty-state .pf-v5-c-brand,
+.pf-v5-c-empty-state img.pf-v5-c-brand,
+img.keycloak__dashboard_icon,
+.keycloak__dashboard_icon,
+.pf-v5-c-empty-state img,
+.pf-v5-c-empty-state__icon,
+.pf-v5-c-empty-state__icon img {
+    background-image: none !important;
+    background-color: transparent !important;
+    opacity: 1 !important;
+    height: 72px !important;
+    width: 282px !important;
+    max-width: 282px !important;
+    max-height: 72px !important;
+    object-fit: contain !important;
+}
+
+img.keycloak__dashboard_icon,
+.pf-v5-c-empty-state img.pf-v5-c-brand,
+.pf-v5-c-empty-state img {
+    content: url("../logo-horizontal-light-bg.png");
+}
+
+.pf-v5-theme-dark img.keycloak__dashboard_icon,
+.pf-v5-theme-dark .pf-v5-c-empty-state img.pf-v5-c-brand,
+.pf-v5-theme-dark .pf-v5-c-empty-state img {
+    content: url("../logo-horizontal-dark-bg.png");
+}
+
+.pf-v5-c-empty-state {
+    --pf-v5-c-empty-state__icon--Width: 282px;
+    --pf-v5-c-empty-state__icon--Height: 72px;
+}

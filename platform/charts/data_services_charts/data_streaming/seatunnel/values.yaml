@@ -1,0 +1,101 @@
+image:
+  repository: docker.io/m7xlab/fast2dev-data-streaming
+  tag: ""
+  pullPolicy: IfNotPresent
+  pullSecrets: []
+
+env:
+  - name: TZ
+    value: UTC
+
+envFrom: []
+
+extraVolumes: []
+extraVolumeMounts: []
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 999
+  fsGroup: 999
+
+rest:
+  port: 8080
+  basicAuth:
+    enabled: true
+    existingSecret: ""
+    usernameKey: username
+    passwordKey: password
+
+engine:
+  backupCount: 1
+  historyJobExpireMinutes: 1440
+  checkpoint:
+    interval: 10000
+    timeout: 60000
+    maxRetained: 3
+
+storage:
+  s3:
+    enabled: false
+    endpoint: ""
+    bucket: ""
+    pathStyleAccess: true
+    sslEnabled: false
+    existingSecret: ""
+    accessKeyKey: AWS_ACCESS_KEY_ID
+    secretKeyKey: AWS_SECRET_ACCESS_KEY
+  checkpointNamespace: /seatunnel/checkpoint/
+  imapNamespace: /seatunnel/imap/
+
+master:
+  replicas: 2
+  heap: 1g
+  terminationGracePeriodSeconds: 120
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  annotations:
+    prometheus.io/path: /metrics
+    prometheus.io/port: "8080"
+    prometheus.io/scrape: "true"
+  resources:
+    requests:
+      cpu: 250m
+      memory: 1536Mi
+    limits:
+      memory: 2Gi
+  affinity: {}
+  nodeSelector: {}
+  tolerations: []
+  podDisruptionBudget:
+    enabled: true
+    maxUnavailable: 1
+
+worker:
+  replicas: 2
+  heap: 5g
+  terminationGracePeriodSeconds: 120
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 0
+  annotations:
+    prometheus.io/path: /metrics
+    prometheus.io/port: "8080"
+    prometheus.io/scrape: "true"
+  resources:
+    requests:
+      cpu: 500m
+      memory: 6Gi
+    limits:
+      memory: 8Gi
+  affinity: {}
+  nodeSelector: {}
+  tolerations: []
+  podDisruptionBudget:
+    enabled: true
+    maxUnavailable: 1

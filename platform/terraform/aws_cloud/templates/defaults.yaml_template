@@ -1,0 +1,11 @@
+region: "{{ region }}"
+location: "{{ region }}"
+customer: "{{ customer }}"
+
+
+# Terraform module source: "local" = use fast2.dev/terraform-modules on disk,
+# "repo" = download from git. terraform_modules_local_path empty = repo default.
+terraform_modules: "{{ terraform_modules | default('local') }}"
+terraform_modules_local_path: ""
+terraform_modules_repo: "git::https://github.com/m7xlab/data-platform-terraform-module.git"
+terraform_modules_ref: "v1.1.0.1"

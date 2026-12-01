@@ -1,0 +1,738 @@
+## Fast2.Dev Deployment 
+# Helm deployment values for Service.
+# Helm Chart name: {{ chart_name }}
+# Helm Chart repo: {{ chart_repo }}
+# Helm Chart version {{ chart_version }}
+
+nameOverride: "{{ data_governance_deployment_name }}"
+namespace: "{{ namespace }}"
+image:
+  name: "{{ data_governance_app_name }}"
+  tag: "{{ data_governance_app_version }}"
+
+manifests:
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-governance-database-secrets
+    namespace: "{{ namespace }}"
+  spec: 
+    refreshInterval: 24h
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-governance-postgresql-secrets
+    dataFrom:
+      - extract:
+          key: "data-governance/database-secrets"
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-governance-sso-clients-secrets
+    namespace: "{{ namespace }}"
+  spec: 
+    refreshInterval: 24h
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-governance-sso-clients-secrets
+    dataFrom:
+      - extract:
+          key: "data-governance/sso-clients-secrets"
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-governance-neo4j-secrets
+    namespace: "{{ namespace }}"
+  spec: 
+    refreshInterval: 24h
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-governance-neo4j-secrets
+    dataFrom:
+      - extract:
+          key: "data-governance/neo4j-secrets"
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-governance-datahub-encryption-secrets
+    namespace: "{{ namespace }}"
+  spec: 
+    refreshInterval: 24h
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-governance-datahub-encryption-secrets
+    dataFrom:
+      - extract:
+          key: "data-governance/datahub-encryption-secrets"
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-governance-datahub-auth-secrets
+    namespace: "{{ namespace }}"
+  spec: 
+    refreshInterval: 24h
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-governance-datahub-auth-secrets
+    dataFrom:
+      - extract:
+          key: "data-governance/datahub-auth-secrets"
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-governance-datahub-root-secrets
+    namespace: "{{ namespace }}"
+  spec: 
+    refreshInterval: 24h
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-governance-datahub-root-secrets
+    dataFrom:
+      - extract:
+          key: "data-governance/root-secrets"
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-governance-kafka-secrets
+    namespace: "{{ namespace }}"
+  spec:
+    refreshInterval: 24h
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-governance-kafka-secrets
+    dataFrom:
+      - extract:
+          key: "data-governance/kafka-secrets"
+
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-governance-datahub-sys-es-elastic-user-creds
+    namespace: "{{ namespace }}"
+    labels:
+      app: data-governance
+      component: opensearch-basic-auth
+  spec:
+    refreshInterval: 24h
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-governance-datahub-sys-es-elastic-user-creds
+      creationPolicy: Owner
+    dataFrom:
+      - extract:
+          key: data-governance/datahub-sys-es-elastic-user
+{%- if post_deploy %}
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    name: data-governance-datahub-mcp
+    namespace: "{{ namespace }}"
+    labels:
+      app.kubernetes.io/name: datahub-mcp
+  spec:
+    replicas: 1
+    selector:
+      matchLabels:
+        app.kubernetes.io/name: datahub-mcp
+    template:
+      metadata:
+        labels:
+          app.kubernetes.io/name: datahub-mcp
+        annotations:
+          fast2dev/sign-in-wrapper: "1"
+      spec:
+        containers:
+        - name: mcp
+          image: docker.io/acryldata/mcp-server-datahub:0.8.0
+          imagePullPolicy: IfNotPresent
+          command:
+          - /app/.venv/bin/python
+          - /opt/fast2dev/fast2dev_datahub_mcp.py
+          env:
+          - name: DATAHUB_GMS_URL
+            value: "http://data-governance-datahub-gms.{{ namespace }}.svc.cluster.local:8080"
+          - name: FAST2DEV_KEYCLOAK_ISSUER
+            value: "{{ keycloak_issuer }}"
+          - name: FAST2DEV_MCP_AUDIENCE
+            value: "data-mcp-hub-fast2dev-data-platform"
+          - name: DATAHUB_SYSTEM_CLIENT_ID
+            value: "__datahub_system"
+          - name: DATAHUB_SYSTEM_CLIENT_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: data-governance-datahub-auth-secrets
+                key: system_client_secret
+          - name: FASTMCP_HOST
+            value: "0.0.0.0"
+          - name: FASTMCP_PORT
+            value: "8000"
+          - name: TOOLS_IS_MUTATION_ENABLED
+            value: "true"
+          - name: TOOLS_IS_USER_ENABLED
+            value: "true"
+          ports:
+          - name: http
+            containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 20
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+          - name: fast2dev
+            mountPath: /opt/fast2dev
+            readOnly: true
+        volumes:
+        - name: fast2dev
+          configMap:
+            name: data-governance-datahub-mcp-fast2dev
+- apiVersion: v1
+  kind: ConfigMap
+  metadata:
+    name: data-governance-datahub-mcp-fast2dev
+    namespace: "{{ namespace }}"
+  data:
+{%- raw %}
+    fast2dev_datahub_mcp.py: |
+      """Starts the DataHub MCP server and signs platform users in as themselves.
+
+      data-mcp-hub forwards the caller's Keycloak access token. This wrapper verifies that
+      token and replaces it with a DataHub session token for the same user, so every call runs
+      under the user's own DataHub account, groups and policies. Other bearer tokens (DataHub
+      access tokens) pass through unchanged.
+      """
+      import asyncio
+      import json
+      import logging
+      import os
+      import time
+
+      import httpx
+      import jwt
+      import uvicorn
+
+      from mcp_server_datahub.__main__ import create_http_app
+
+      logger = logging.getLogger("fast2dev.datahub_mcp")
+
+      ISSUER = os.environ["FAST2DEV_KEYCLOAK_ISSUER"].rstrip("/")
+      AUDIENCE = os.environ["FAST2DEV_MCP_AUDIENCE"]
+      USER_CLAIM = os.environ.get("FAST2DEV_USER_CLAIM", "preferred_username")
+      GMS_URL = os.environ["DATAHUB_GMS_URL"].rstrip("/")
+      SYSTEM_CLIENT_ID = os.environ.get("DATAHUB_SYSTEM_CLIENT_ID", "__datahub_system")
+      SYSTEM_CLIENT_SECRET = os.environ["DATAHUB_SYSTEM_CLIENT_SECRET"]
+      SESSION_CACHE_SECONDS = 900
+
+      _jwks = jwt.PyJWKClient(f"{ISSUER}/protocol/openid-connect/certs", cache_keys=True, lifespan=3600)
+      _sessions: dict[str, tuple[str, float]] = {}
+      _locks: dict[str, asyncio.Lock] = {}
+
+
+      def _issued_by_keycloak(token: str) -> bool:
+          try:
+              claims = jwt.decode(token, options={"verify_signature": False})
+          except jwt.PyJWTError:
+              return False
+          return str(claims.get("iss", "")).rstrip("/") == ISSUER
+
+
+      def _verified_user(token: str) -> str:
+          key = _jwks.get_signing_key_from_jwt(token)
+          claims = jwt.decode(
+              token,
+              key.key,
+              algorithms=["RS256"],
+              audience=AUDIENCE,
+              issuer=ISSUER,
+              options={"require": ["exp", "iss", "aud"]},
+          )
+          user = claims.get(USER_CLAIM)
+          if not isinstance(user, str) or not user.strip():
+              raise jwt.InvalidTokenError(f"token has no {USER_CLAIM} claim")
+          return user.strip()
+
+
+      async def _session_token(user: str) -> str:
+          cached = _sessions.get(user)
+          if cached and cached[1] > time.monotonic():
+              return cached[0]
+          async with _locks.setdefault(user, asyncio.Lock()):
+              cached = _sessions.get(user)
+              if cached and cached[1] > time.monotonic():
+                  return cached[0]
+              async with httpx.AsyncClient(timeout=30) as client:
+                  response = await client.post(
+                      f"{GMS_URL}/auth/generateSessionTokenForUser",
+                      json={"userId": user},
+                      headers={"Authorization": f"Basic {SYSTEM_CLIENT_ID}:{SYSTEM_CLIENT_SECRET}"},
+                  )
+              response.raise_for_status()
+              token = response.json()["accessToken"]
+              _sessions[user] = (token, time.monotonic() + SESSION_CACHE_SECONDS)
+              return token
+
+
+      async def _reject(send, detail: str) -> None:
+          body = json.dumps({"error": "unauthorized", "error_description": detail}).encode()
+          await send(
+              {
+                  "type": "http.response.start",
+                  "status": 401,
+                  "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())],
+              }
+          )
+          await send({"type": "http.response.body", "body": body})
+
+
+      class KeycloakSignIn:
+          def __init__(self, app) -> None:
+              self.app = app
+
+          async def __call__(self, scope, receive, send) -> None:
+              if scope["type"] != "http":
+                  await self.app(scope, receive, send)
+                  return
+              headers = scope.get("headers") or []
+              value = next((v for k, v in headers if k == b"authorization"), b"")
+              if value[:7].lower() == b"bearer ":
+                  token = value[7:].decode("latin-1").strip()
+                  if _issued_by_keycloak(token):
+                      try:
+                          user = await asyncio.to_thread(_verified_user, token)
+                          session = await _session_token(user)
+                      except jwt.PyJWTError as error:
+                          logger.warning("platform token rejected: %s", type(error).__name__)
+                          await _reject(send, "platform token is not valid for the DataHub MCP server")
+                          return
+                      except (httpx.HTTPError, KeyError, ValueError) as error:
+                          logger.error("DataHub sign-in failed: %s", type(error).__name__)
+                          await _reject(send, "DataHub sign-in for the platform user failed")
+                          return
+                      scope = dict(scope)
+                      scope["headers"] = [(k, v) for k, v in headers if k != b"authorization"]
+                      scope["headers"].append((b"authorization", f"Bearer {session}".encode("latin-1")))
+              await self.app(scope, receive, send)
+
+
+      def main() -> None:
+          logging.basicConfig(level=logging.INFO)
+          app = create_http_app().http_app(stateless_http=True)
+          uvicorn.run(
+              KeycloakSignIn(app),
+              host=os.environ.get("FASTMCP_HOST", "0.0.0.0"),
+              port=int(os.environ.get("FASTMCP_PORT", "8000")),
+              log_level="info",
+          )
+
+
+      if __name__ == "__main__":
+          main()
+{%- endraw %}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    name: data-governance-datahub-mcp
+    namespace: "{{ namespace }}"
+  spec:
+    selector:
+      app.kubernetes.io/name: datahub-mcp
+    ports:
+    - name: http
+      port: 8000
+      targetPort: http
+- apiVersion: networking.k8s.io/v1
+  kind: Ingress
+  metadata:
+    name: data-governance-datahub-mcp
+    namespace: "{{ namespace }}"
+    annotations:
+      traefik.ingress.kubernetes.io/router.middlewares: traefik-ingress-redirect-https@kubernetescrd
+  spec:
+    ingressClassName: traefik
+    rules:
+    - host: "{{ ingress_host }}"
+      http:
+        paths:
+        - path: /mcp
+          pathType: Prefix
+          backend:
+            service:
+              name: data-governance-datahub-mcp
+              port:
+                name: http
+{%- endif %}
+- apiVersion: v1
+  kind: ConfigMap
+  metadata:
+    name: data-governance-actions-kafka-config
+    namespace: "{{ namespace }}"
+  data:
+{%- raw %}
+    doc_propagation_action.yaml: |
+      name: ${DATAHUB_ACTIONS_DOC_PROPAGATION_CONSUMER_GROUP_ID:-datahub_doc_propagation_action}
+      enabled: ${DATAHUB_ACTIONS_DOC_PROPAGATION_ENABLED:-true}
+      source:
+        type: 'kafka'
+        config:
+          connection:
+            bootstrap: ${KAFKA_BOOTSTRAP_SERVER:-localhost:9092}
+            schema_registry_url: ${SCHEMA_REGISTRY_URL:-http://localhost:8081}
+            consumer_config:
+              max.poll.interval.ms: ${MAX_POLL_INTERVAL_MS:-60000}
+              security.protocol: ${KAFKA_PROPERTIES_SECURITY_PROTOCOL:-SASL_PLAINTEXT}
+              sasl.mechanism: ${KAFKA_PROPERTIES_SASL_MECHANISM:-PLAIN}
+              sasl.mechanisms: ${KAFKA_PROPERTIES_SASL_MECHANISMS:-PLAIN}
+              sasl.username: ${KAFKA_PROPERTIES_SASL_USERNAME}
+              sasl.password: ${KAFKA_PROPERTIES_SASL_PASSWORD}
+              partition.assignment.strategy: cooperative-sticky
+          topic_routes:
+            mcl: ${METADATA_CHANGE_LOG_VERSIONED_TOPIC_NAME:-MetadataChangeLog_Versioned_v1}
+            pe: ${PLATFORM_EVENT_TOPIC_NAME:-PlatformEvent_v1}
+      action:
+        type: doc_propagation
+        config:
+          columns_enabled: ${DATAHUB_ACTIONS_DOC_PROPAGATION_COLUMNS_ENABLED:-true}
+          max_propagation_depth: ${DATAHUB_ACTIONS_DOC_PROPAGATION_MAX_PROPAGATION_DEPTH:-5}
+          max_propagation_fanout: ${DATAHUB_ACTIONS_DOC_PROPAGATION_MAX_PROPAGATION_FANOUT:-1000}
+          max_propagation_time_millis: ${DATAHUB_ACTIONS_DOC_PROPAGATION_MAX_PROPAGATION_TIME_MILLIS:-3600000}
+          rate_limit_propagated_writes: ${DATAHUB_ACTIONS_DOC_PROPAGATION_RATE_LIMIT_PROPAGATED_WRITES:-1500}
+          rate_limit_propagated_writes_period: ${DATAHUB_ACTIONS_DOC_PROPAGATION_RATE_LIMIT_PROPAGATED_WRITES_PERIOD:-15}
+      datahub:
+        server: 'http://${DATAHUB_GMS_HOST:-localhost}:${DATAHUB_GMS_PORT:-8080}'
+        extra_headers:
+          Authorization: 'Basic ${DATAHUB_SYSTEM_CLIENT_ID:-__datahub_system}:${DATAHUB_SYSTEM_CLIENT_SECRET:-JohnSnowKnowsNothing}'
+    executor.yaml: |
+      name: ${DATAHUB_ACTIONS_INGESTION_EXECUTOR_CONSUMER_GROUP_ID:-ingestion_executor}
+      source:
+        type: "kafka"
+        config:
+          connection:
+            bootstrap: ${KAFKA_BOOTSTRAP_SERVER:-localhost:9092}
+            schema_registry_url: ${SCHEMA_REGISTRY_URL:-http://localhost:8081}
+            consumer_config:
+              security.protocol: ${KAFKA_PROPERTIES_SECURITY_PROTOCOL:-SASL_PLAINTEXT}
+              sasl.mechanism: ${KAFKA_PROPERTIES_SASL_MECHANISM:-PLAIN}
+              sasl.mechanisms: ${KAFKA_PROPERTIES_SASL_MECHANISMS:-PLAIN}
+              sasl.username: ${KAFKA_PROPERTIES_SASL_USERNAME}
+              sasl.password: ${KAFKA_PROPERTIES_SASL_PASSWORD}
+              partition.assignment.strategy: cooperative-sticky
+          topic_routes:
+            mcl: ${METADATA_CHANGE_LOG_VERSIONED_TOPIC_NAME:-MetadataChangeLog_Versioned_v1}
+            pe: ${PLATFORM_EVENT_TOPIC_NAME:-PlatformEvent_v1}
+      filter:
+        event_type: "MetadataChangeLogEvent_v1"
+        event:
+          entityType: "dataHubExecutionRequest"
+          changeType: "UPSERT"
+          aspectName:
+            - "dataHubExecutionRequestInput"
+            - "dataHubExecutionRequestSignal"
+          aspect:
+            value:
+              executorId: "${EXECUTOR_ID:-default}"
+      action:
+        type: "executor"
+        config:
+          executor_id: "${EXECUTOR_ID:-default}"
+      datahub:
+        server: "${DATAHUB_GMS_PROTOCOL:-http}://${DATAHUB_GMS_HOST:-localhost}:${DATAHUB_GMS_PORT:-8080}"
+        extra_headers:
+          Authorization: "Basic ${DATAHUB_SYSTEM_CLIENT_ID:-__datahub_system}:${DATAHUB_SYSTEM_CLIENT_SECRET:-JohnSnowKnowsNothing}"
+{%- endraw %}
+{%- if cloud_provider == "self-managed" and dns_provider == "coredns" %}
+# Step 1: Create a job to transform the certificate into a Java truststore
+- apiVersion: batch/v1
+  kind: Job
+  metadata:
+    name: create-java-truststore
+    namespace: "{{ namespace }}"
+  spec:
+    ttlSecondsAfterFinished: 3600
+    template:
+      spec:
+        initContainers:
+        - name: generate-truststore
+          image: adoptopenjdk/openjdk11:alpine
+          command:
+          - /bin/sh
+          - -c
+          - |
+            # Create directory for work
+            mkdir -p /tmp/certs
+            
+            # Generate Java truststore from CA certificate
+            echo "Creating Java truststore from CA certificate..."
+            keytool -import -trustcacerts -file /etc/ssl/certs/ca.crt -alias devriv-ca -keystore /tmp/certs/truststore.jks -storepass $SSL_TRUSTSTORE_SECRET -noprompt
+            
+            # Verify the truststore
+            echo "Verifying Java truststore contents:"
+            keytool -list -keystore /tmp/certs/truststore.jks -storepass $SSL_TRUSTSTORE_SECRET
+            
+            echo "Truststore created at /tmp/certs/truststore.jks"
+          volumeMounts:
+          - name: ca-certs
+            mountPath: /etc/ssl/certs
+          - name: truststore-volume
+            mountPath: /tmp/certs
+          env:
+          - name: SSL_TRUSTSTORE_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: data-governance-datahub-auth-secrets
+                key: token_service_signing_key
+        containers:
+        - name: create-secret
+          image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.0
+          command:
+          - /bin/sh
+          - -c
+          - |
+            echo "Creating Java truststore..."
+            kubectl create secret generic data-governance-datahub-java-truststore \
+              --from-file=/truststore/truststore.jks \
+              --dry-run=client -o yaml | kubectl apply -f -
+            echo "Truststore created and stored in 'java-truststore' secret"
+          volumeMounts:
+          - name: truststore-volume
+            mountPath: /truststore
+        volumes:
+        - name: ca-certs
+          csi:
+            driver: csi.cert-manager.io
+            readOnly: true
+            volumeAttributes:
+              csi.cert-manager.io/issuer-name: {{ customer }}-ca-issuer
+              csi.cert-manager.io/issuer-kind: ClusterIssuer
+              csi.cert-manager.io/mount-as: trusted-ca
+        - name: truststore-volume
+          emptyDir: {}
+        restartPolicy: OnFailure
+        serviceAccountName: truststore-creator  # This SA needs permission to create/update secrets
+# Service account with permissions to create/update secrets
+- apiVersion: v1
+  kind: ServiceAccount
+  metadata:
+    name: truststore-creator
+    namespace: "{{ namespace }}"
+# Role with permissions to manage secrets
+- apiVersion: rbac.authorization.k8s.io/v1
+  kind: Role
+  metadata:
+    name: secret-manager
+    namespace: "{{ namespace }}"
+  rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "create", "update", "patch"]
+# RoleBinding to associate the role with the service account
+- apiVersion: rbac.authorization.k8s.io/v1
+  kind: RoleBinding
+  metadata:
+    name: truststore-creator-can-manage-secrets
+    namespace: "{{ namespace }}"
+  subjects:
+  - kind: ServiceAccount
+    name: truststore-creator
+    namespace: "{{ namespace }}"
+  roleRef:
+    kind: Role
+    name: secret-manager
+    apiGroup: rbac.authorization.k8s.io
+{%- endif %}
+{%- if post_deploy %}
+# Post-deploy job to run after the deployment
+- apiVersion: v1
+  kind: Secret
+  metadata:
+    name: data-governance-post-deploy-vault-secrets
+    namespace: "{{ namespace }}"
+    labels:
+      app: data-governance
+      component: post-deploy
+  type: Opaque
+  stringData:
+    vault.json: "{{ vault_secrets }}"
+
+# Service account with permissions to create/update secrets
+- apiVersion: v1
+  kind: ServiceAccount
+  metadata:
+    name: data-governance-post-deploy-sa
+    namespace: "{{ namespace }}"
+- apiVersion: batch/v1
+  kind: Job
+  metadata:
+    name: data-governance-post-deploy
+    namespace: "{{ namespace }}"
+    labels:
+      app: data-governance
+      component: post-deploy
+  spec:
+    ttlSecondsAfterFinished: 600
+    backoffLimit: 10
+    template:
+      metadata:
+        labels:
+          app: data-governance
+          component: post-deploy
+      spec:
+        initContainers:
+        - name: init-wait
+          image: busybox:1.37
+          command:
+          - sh
+          - -c
+          - |
+            GMS="http://data-governance-datahub-gms.{{ namespace }}.svc.cluster.local:8080/health"
+            FE="http://data-governance-datahub-frontend.{{ namespace }}.svc.cluster.local/admin"
+            MAX_SECONDS=2700; INTERVAL=10; NEEDED=3; ok=0; waited=0
+            echo "Waiting for DataHub: $GMS and $FE"
+            while [ "$waited" -lt "$MAX_SECONDS" ]; do
+              if wget -q -T 5 -O /dev/null "$GMS" && wget -q -T 5 -O /dev/null "$FE"; then
+                ok=$((ok+1)); echo "DataHub healthy ($ok/$NEEDED)"
+                [ "$ok" -ge "$NEEDED" ] && { echo "DataHub ready after ${waited}s"; exit 0; }
+              else
+                [ "$ok" -gt 0 ] && echo "DataHub check failed, resetting"; ok=0
+                echo "DataHub not ready yet (${waited}s)"
+              fi
+              sleep "$INTERVAL"; waited=$((waited+INTERVAL))
+            done
+            echo "DataHub not ready after ${MAX_SECONDS}s"; exit 1
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 32Mi
+        containers:
+        - name: data-governance-post-deploy
+          image: docker.io/m7xlab/fast2dev-data-governance-hub:v1.0.0
+          imagePullPolicy: IfNotPresent
+          env:
+          # DataHub URL Configuration
+          - name: DATAHUB_URL
+            value: "http://data-governance-datahub-frontend.{{ namespace }}.svc.cluster.local"
+          - name: DATAHUB_GSM_URL
+            value: "http://data-governance-datahub-gms.{{ namespace }}.svc.cluster.local:8080"
+          # Required parameters
+          - name: BI_SYSTEM
+            value: "{{ bi_system }}"
+          - name: DATA_REPLICATION_DEFAULT_DESTINATION_TYPE
+            value: "{{ data_replication_default_destination_type }}"
+          - name: PLATFORM_ENVIRONMENT
+            value: "{{ platform_environment }}"
+          - name: DATA_REPLICATION_API_URL
+            value: "http://data-replication-airbyte-server-svc.data-replication.svc.cluster.local:8001"
+          # Optional parameters for local vault
+          - name: SECRET_FILE
+            value: "/vault/secrets/vault.json"
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "256Mi"
+              cpu: "250m"
+          volumeMounts:
+          # Mount for vault secrets
+          - name: vault-secrets
+            mountPath: /vault/secrets
+            readOnly: true
+          # Mount for DataHub user credentials
+          - name: datahub-user-creds
+            mountPath: /var/run/secrets/kubernetes.io/data-governance/data-governance-datahub-auth-secrets
+            readOnly: true
+        volumes:
+        # Volume for vault secrets
+        - name: vault-secrets
+          secret:
+            secretName: data-governance-post-deploy-vault-secrets
+        # Volume for DataHub user credentials
+        - name: datahub-user-creds
+          secret:
+            secretName: data-governance-user-secret
+            items:
+            - key: user.props
+              path: user.props
+        restartPolicy: OnFailure
+        serviceAccountName: data-governance-post-deploy-sa
+- apiVersion: batch/v1
+  kind: Job
+  metadata:
+    name: data-governance-opensearch-replicas
+    namespace: "{{ namespace }}"
+    labels:
+      app: data-governance
+      component: opensearch-replicas
+  spec:
+    ttlSecondsAfterFinished: 600
+    backoffLimit: 20
+    template:
+      spec:
+        restartPolicy: OnFailure
+        containers:
+        - name: set-auto-expand-replicas
+          image: curlimages/curl:8.23.0
+          imagePullPolicy: IfNotPresent
+          env:
+          - name: OS_URL
+            value: "http://data-governance-opensearch-master.{{ namespace }}.svc.cluster.local:9200"
+          - name: OS_USER
+            valueFrom:
+              secretKeyRef:
+                name: data-governance-datahub-sys-es-elastic-user-creds
+                key: user
+          - name: OS_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: data-governance-datahub-sys-es-elastic-user-creds
+                key: password
+          command:
+          - sh
+          - -c
+          - |
+            set -eu
+            until curl -sf -u "$OS_USER:$OS_PASSWORD" "$OS_URL/_cluster/health?wait_for_status=yellow&timeout=30s" >/dev/null; do
+              echo "waiting for OpenSearch"; sleep 10
+            done
+            curl -sf -u "$OS_USER:$OS_PASSWORD" -X PUT "$OS_URL/_index_template/fast2dev-auto-expand-replicas" \
+              -H 'Content-Type: application/json' \
+              -d '{"index_patterns":["*"],"priority":0,"template":{"settings":{"index.auto_expand_replicas":"0-1"}}}'
+            echo
+            for idx in $(curl -sf -u "$OS_USER:$OS_PASSWORD" "$OS_URL/_cat/indices?h=index&health=yellow&expand_wildcards=all"); do
+              curl -s -o /dev/null -w "$idx %{http_code}\n" -u "$OS_USER:$OS_PASSWORD" -X PUT "$OS_URL/$idx/_settings" \
+                -H 'Content-Type: application/json' -d '{"index":{"auto_expand_replicas":"0-1"}}'
+            done
+            echo "auto_expand_replicas 0-1 applied"
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+{%- endif %}

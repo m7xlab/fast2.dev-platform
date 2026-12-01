@@ -1,0 +1,379 @@
+## Fast2.Dev Deployment 
+# Helm deployment values for Service.
+# Helm Chart name: {{ chart_name }}
+# Helm Chart repo: {{ chart_repo }}
+# Helm Chart version {{ chart_version }}
+#
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: data-orchestration
+  labels:
+    name: data-orchestration
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: hashicorp-data-orchestration-system-connection-secrets
+  namespace: "{{ namespace }}"
+spec:
+  refreshInterval: "24h"
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: airflow-system-connections
+  dataFrom:
+    - extract:
+        key: "data-orchestration/system-connection-secrets/"
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: hashicorp-data-orchestration-git-secrets
+  namespace: "{{ namespace }}"
+spec:
+  refreshInterval: "24h"
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: airflow-gke-git-secret
+  dataFrom:
+    - extract:
+        key: "data-orchestration/git-secrets/"
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: hashicorp-data-orchestration-root-secrets
+  namespace: "{{ namespace }}"
+spec:
+  refreshInterval: "24h"
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: airflow-root-secrets
+  dataFrom:
+    - extract:
+        key: "data-orchestration/root-secrets/"
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: hashicorp-data-orchestration-idp-sso-secrets
+  namespace: "{{ namespace }}"
+spec:
+  refreshInterval: "24h"
+  secretStoreRef:
+    name: vault-backend 
+    kind: ClusterSecretStore
+  target:
+    name: airflow-sso-clients-secrets
+  dataFrom:
+    - extract:
+        key: "data-orchestration/sso-clients-secrets/"
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: hashicorp-data-orchestration-database-secrets
+  namespace: "{{ namespace }}"
+spec:
+  refreshInterval: "24h"
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: data-orchestration-database-secrets
+  dataFrom:
+    - extract:
+        key: "data-orchestration/database-secrets/"
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: hashicorp-data-orchestration-cache-secrets
+  namespace: "{{ namespace }}"
+spec:
+  refreshInterval: "24h"
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: data-orchestration-cache-secrets
+  dataFrom:
+    - extract:
+        key: "data-orchestration/cache-secrets/"
+--- 
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: hashicorp-data-warehouse-bigquery-secrets
+  namespace: "{{ namespace }}"
+spec:
+  refreshInterval: 24h
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: data-warehouse-bigquery-secrets
+  dataFrom:
+    - extract:
+        key: "data-platform-runner/gcp-cloud-dwh-service-accounts/"
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: hashicorp-data-warehouse-snowflake-secrets
+  namespace: "{{ namespace }}"
+spec:
+  refreshInterval: 24h
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: data-warehouse-snowflake-secrets
+  dataFrom:
+    - extract:
+        key: "data-platform-runner/snowflake-cloud-dwh-service-accounts/"
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: hashicorp-data-warehouse-redshift-secrets
+  namespace: "{{ namespace }}"
+spec:
+  refreshInterval: 24h
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: data-warehouse-redshift-secrets
+  dataFrom:
+    - extract:
+        key: "data-platform-runner/aws-cloud-dwh-service-accounts/"
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: hashicorp-data-warehouse-fabric-secrets
+  namespace: "{{ namespace }}"
+spec:
+  refreshInterval: 24h
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: data-warehouse-fabric-secrets
+  dataFrom:
+    - extract:
+        key: "data-platform-runner/azure-cloud-dwh-service-accounts/"
+---
+kind: Secret
+apiVersion: v1
+metadata:
+  name: airflow-database-metadata-connection
+type: Opaque
+data:
+  connection: "{{ airflow_database_metadata_connection }}"
+---
+kind: Secret
+apiVersion: v1
+metadata:
+  name: airflow-cache-metadata-connection
+type: Opaque
+data:
+  connection: "{{ airflow_redis_metadata_connection }}"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: airflow-package-manager
+  namespace: "{{ namespace }}"
+rules:
+- apiGroups: ["apps"]
+  resources: ["statefulsets"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+- apiGroups: ["apps"]
+  resources: ["statefulsets/scale"]
+  verbs: ["patch"]
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  verbs: ["get", "list", "watch", "patch"]
+- apiGroups: ["apps"]
+  resources: ["deployments/scale"]
+  verbs: ["patch"]
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["get", "list", "watch", "update", "patch"]
+  resourceNames: ["airflow-config-pypi"]
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["list", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: airflow-package-manager
+  namespace: "{{ namespace }}"
+subjects:
+- kind: ServiceAccount
+  name: data-orchestration-webserver
+  namespace: "{{ namespace }}"
+- kind: ServiceAccount
+  name: data-orchestration-worker
+  namespace: "{{ namespace }}"
+- kind: ServiceAccount
+  name: data-orchestration-scheduler
+  namespace: "{{ namespace }}"
+- kind: ServiceAccount
+  name: data-orchestration-triggerer
+  namespace: "{{ namespace }}"
+- kind: ServiceAccount
+  name: data-orchestration-api-server
+  namespace: "{{ namespace }}"
+roleRef:
+  kind: Role
+  name: airflow-package-manager
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: data-orchestration-webserver
+  namespace: "{{ namespace }}"
+spec:
+  type: ClusterIP
+  selector:
+    component: api-server
+    release: data-orchestration
+    tier: airflow
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8080
+    protocol: TCP
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: airflow-cleanup
+  namespace: "{{ namespace }}"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: airflow-cleanup
+  namespace: "{{ namespace }}"
+rules:
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["get", "list"]
+- apiGroups: [""]
+  resources: ["pods/exec"]
+  verbs: ["get", "create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: airflow-cleanup
+  namespace: "{{ namespace }}"
+subjects:
+- kind: ServiceAccount
+  name: airflow-cleanup
+  namespace: "{{ namespace }}"
+roleRef:
+  kind: Role
+  name: airflow-cleanup
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: airflow-cleanup-config
+  namespace: "{{ namespace }}"
+  labels:
+    app.kubernetes.io/name: airflow-cleanup
+    app.kubernetes.io/component: cleanup
+data:
+  RETENTION_DAYS: "{{ cleanup_retention_days | default(92) }}"
+  ENABLE_DB_CLEAN: "true"
+  ENABLE_MINIO_CLEAN: "true"
+  MINIO_BUCKET: "{{ cleanup_bucket }}"
+  MINIO_PREFIX: "airflow/"
+  BATCH_SIZE: "500"
+  AIRFLOW_NAMESPACE: "{{ namespace }}"
+  AIRFLOW_WORKER_LABEL: "component=worker,tier=airflow"
+  AIRFLOW_WORKER_CONTAINER: "worker"
+  DRY_RUN: "false"
+  LOG_LEVEL: "INFO"
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: airflow-cleanup
+  namespace: "{{ namespace }}"
+  labels:
+    app.kubernetes.io/name: airflow-cleanup
+    app.kubernetes.io/component: cleanup
+spec:
+  schedule: "0 2 * * 0"
+  timeZone: "UTC"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 21600
+      backoffLimit: 0
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: airflow-cleanup
+        spec:
+          restartPolicy: Never
+          serviceAccountName: airflow-cleanup
+          containers:
+          - name: airflow-cleanup
+            image: docker.io/m7xlab/fast2dev-airflow-cleanup:{{ cleanup_image_tag | default("v1.0.0") }}
+            imagePullPolicy: IfNotPresent
+            resources:
+              requests:
+                cpu: 100m
+                memory: 128Mi
+              limits:
+                cpu: 500m
+                memory: 256Mi
+            envFrom:
+            - configMapRef:
+                name: airflow-cleanup-config
+            env:
+            - name: AIRFLOW_CONN_AWS
+              valueFrom:
+                secretKeyRef:
+                  name: airflow-system-connections
+                  key: AIRFLOW_CONN_AWS
+# ---
+# apiVersion: v1
+# kind: Namespace
+# metadata:
+#   name: dbt-server
+# ---
+# apiVersion: v1
+# kind: ServiceAccount
+# metadata:
+#   name: dbt-server-sa
+#   namespace: data-dbt-server
+#   annotations:
+# {%- if cloud_provider == "gcp" %}
+# {%- if data_orchestration_k8s_sa %}
+#     iam.gke.io/gcp-service-account: {{ data_orchestration_dbt_server_k8s_sa }}
+# {%- else %}
+#       {}
+# {%- endif %}
+# {%- else %}
+#       {}
+# {%- endif %}
+# ---

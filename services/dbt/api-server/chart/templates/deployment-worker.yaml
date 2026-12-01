@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "dbtapi.fullname" . }}-worker
+  labels:
+    {{- include "dbtapi.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  replicas: {{ .Values.worker.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "dbtapi.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: worker
+  template:
+    metadata:
+      labels:
+        {{- include "dbtapi.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: worker
+    spec:
+      serviceAccountName: {{ include "dbtapi.fullname" . }}
+      {{- include "dbtapi.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- include "dbtapi.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: worker
+          image: {{ include "dbtapi.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "dbtapi.containerSecurityContext" . | nindent 12 }}
+          command: ["celery"]
+          args:
+            - "-A"
+            - "dbt_api_server.execution.tasks"
+            - "worker"
+            - "--loglevel=INFO"
+            - {{ .Values.worker.concurrency | default 0 | quote }}
+            - "--concurrency=auto"
+          env:
+            {{- include "dbtapi.env" . | nindent 12 }}
+            - name: DBT_API_WORKER_CONCURRENCY
+              value: {{ .Values.worker.concurrency | default 0 | quote }}
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- if .Values.worker.persistence.enabled }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "dbtapi.fullname" . }}-data
+        {{- else }}
+        - name: data
+          emptyDir: {}
+        {{- end }}
+{{- if and .Values.worker.persistence.enabled (not .Values.worker.persistence.existingClaim) }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "dbtapi.fullname" . }}-data
+  labels:
+    {{- include "dbtapi.labels" . | nindent 4 }}
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- if .Values.worker.persistence.storageClass }}
+  storageClassName: {{ .Values.worker.persistence.storageClass | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.worker.persistence.size | quote }}
+{{- end }}

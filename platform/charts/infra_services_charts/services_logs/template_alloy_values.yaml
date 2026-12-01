@@ -1,0 +1,185 @@
+## Fast2.Dev Deployment
+# Helm deployment values for Service.
+# Helm Chart name: {{ chart_name }}
+# Helm Chart repo: {{ chart_repo }}
+# Helm Chart version {{ chart_version }}
+
+controller:
+  type: daemonset
+  tolerations:
+    - operator: Exists
+  volumes:
+    extra:
+      - name: alloy-positions
+        hostPath:
+          path: /var/lib/alloy-fast2dev
+          type: DirectoryOrCreate
+
+alloy:
+  storagePath: /var/lib/alloy-fast2dev/data
+  mounts:
+    varlog: true
+    extra:
+      - name: alloy-positions
+        mountPath: /var/lib/alloy-fast2dev
+  extraEnv:
+    - name: NODE_NAME
+      valueFrom:
+        fieldRef:
+          fieldPath: spec.nodeName
+  resources:
+    requests:
+      cpu: {{ size.alloy_cpu_request }}
+      memory: {{ size.alloy_memory_request }}
+    limits:
+      memory: {{ size.alloy_memory_limit }}
+  configMap:
+    create: true
+    content: |
+      discovery.kubernetes "pods" {
+        role = "pod"
+        selectors {
+          role  = "pod"
+          field = "spec.nodeName=" + sys.env("NODE_NAME")
+        }
+      }
+
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+
+        rule {
+          source_labels = ["__meta_kubernetes_pod_phase"]
+          regex         = "Pending|Succeeded|Failed|Unknown"
+          action        = "drop"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name", "__meta_kubernetes_pod_label_app", "__meta_kubernetes_pod_controller_name"]
+          regex         = "^;*([^;]+)(;.*)?$"
+          target_label  = "app"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_node_name"]
+          target_label  = "node"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_uid", "__meta_kubernetes_pod_container_name"]
+          separator     = "/"
+          target_label  = "__path__"
+          replacement   = "/var/log/pods/*$1/*.log"
+        }
+      }
+
+      local.file_match "pods" {
+        path_targets = discovery.relabel.pods.output
+      }
+
+      loki.source.file "pods" {
+        targets       = local.file_match.pods.targets
+        tail_from_end = true
+        forward_to    = [loki.process.pods.receiver]
+      }
+
+      loki.process "pods" {
+        stage.cri {}
+
+        stage.replace {
+          expression = "(\\x1b\\[[0-9;]*m)"
+          replace    = ""
+        }
+
+        stage.regex {
+          expression = "\\b(?P<level_raw>DEBUG|TRACE|INFO|NOTICE|WARN|WARNING|ERROR|FATAL|CRITICAL|PANIC)\\b"
+        }
+        stage.regex {
+          expression = "(?i)(?:^|[^a-z_.])[\"']?(?:level|lvl|severity|loglevel|levelname)[\"']?\\s*[=:]\\s*[\"']?(?P<level_raw>[a-z]+)"
+        }
+        stage.regex {
+          expression = "\\b(?P<level_raw>LOG|DETAIL|HINT|STATEMENT|CONTEXT|NOTICE|WARNING|ERROR|FATAL|PANIC):\\s"
+        }
+        stage.regex {
+          expression = "^\\S+\\s+\\[(?P<level_raw>debug|info|warning|warn|error|critical|exception)\\s*\\]"
+        }
+        stage.regex {
+          expression = "^(?P<level_raw>[IWEF])\\d{4} \\d{2}:\\d{2}:\\d{2}\\.\\d+"
+        }
+        stage.regex {
+          expression = "\\b(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\\b.*?HTTP/[0-9.]+\"?\\s+(?:\"[^\"]*\"\\s+)?(?P<http_class>[1-5])\\d\\d\\b"
+        }
+        stage.labels {
+          values = { level_raw = "", http_class = "" }
+        }
+        stage.match {
+          selector = `{level_raw=~"(?i)debug|trace|dbug|trce"}`
+          stage.static_labels {
+            values = { level = "debug" }
+          }
+        }
+        stage.match {
+          selector = `{level_raw=~"(?i)info|information|notice|log|detail|hint|statement|context|I"}`
+          stage.static_labels {
+            values = { level = "info" }
+          }
+        }
+        stage.match {
+          selector = `{level_raw=~"(?i)warn|warning|W"}`
+          stage.static_labels {
+            values = { level = "warn" }
+          }
+        }
+        stage.match {
+          selector = `{level_raw=~"(?i)error|err|eror|exception|E"}`
+          stage.static_labels {
+            values = { level = "error" }
+          }
+        }
+        stage.match {
+          selector = `{level_raw=~"(?i)fatal|critical|crit|panic|emerg|alert|F"}`
+          stage.static_labels {
+            values = { level = "fatal" }
+          }
+        }
+        stage.match {
+          selector = `{http_class=~"[1-4]"}`
+          stage.static_labels {
+            values = { level = "info" }
+          }
+        }
+        stage.match {
+          selector = `{http_class="5"}`
+          stage.static_labels {
+            values = { level = "error" }
+          }
+        }
+        stage.match {
+          selector = `{namespace=~".+", level=""}`
+          stage.static_labels {
+            values = { level = "unknown" }
+          }
+        }
+        stage.label_drop {
+          values = ["level_raw", "http_class"]
+        }
+
+        forward_to = [loki.write.default.receiver]
+      }
+
+      loki.write "default" {
+        endpoint {
+          url = "{{ loki_push_url }}"
+        }
+        external_labels = {
+          cluster = "{{ cluster_label }}",
+        }
+      }

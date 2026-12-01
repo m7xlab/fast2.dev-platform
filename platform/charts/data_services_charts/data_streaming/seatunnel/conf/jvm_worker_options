@@ -1,0 +1,6 @@
+-XX:+HeapDumpOnOutOfMemoryError
+-XX:HeapDumpPath=/tmp/seatunnel/dump/zeta-server
+-XX:MaxMetaspaceSize=1g
+-XX:+UseG1GC
+-Xms{{ .Values.worker.heap }}
+-Xmx{{ .Values.worker.heap }}

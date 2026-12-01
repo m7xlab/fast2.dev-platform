@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fast2dev-ci"
+version = "1.0.0"
+description = "fast2.dev dbt CI/CD steps executed by the Argo WorkflowTemplates"
+requires-python = ">=3.10"
+dependencies = [
+  "click>=8.1",
+  "pyyaml>=6.0",
+  "requests>=2.31",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+fast2dev-ci = "fast2dev_ci.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+fast2dev_ci = [
+  "defaults/*.yml",
+  "macros/*.sql",
+  "airflow/templates/*.py",
+  "airflow/scripts/*.sh",
+  "governance/recipes/*/*.yml",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

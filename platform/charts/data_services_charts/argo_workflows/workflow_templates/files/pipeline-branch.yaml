@@ -1,0 +1,138 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: f2d-dbt-branch
+  namespace: __NAMESPACE__
+  labels:
+    app.kubernetes.io/part-of: fast2dev-cicd
+    app.kubernetes.io/component: pipeline
+    app.kubernetes.io/version: "__VERSION__"
+  annotations:
+    workflows.argoproj.io/description: >-
+      Feature-branch push: lint (yaml, sql) and dbt-bouncer quality for every changed dbt
+      project. Sibling checks still run after a failure; the workflow itself fails if any
+      check failed. The console (f2dc/f2dq) is refreshed only from main; BI validate
+      belongs on f2d-dbt-pr.
+spec:
+  entrypoint: main
+  onExit: exit-handler
+  serviceAccountName: __SERVICE_ACCOUNT__
+  activeDeadlineSeconds: __DEADLINE_BRANCH__
+  archiveLogs: true
+  ttlStrategy:
+    secondsAfterSuccess: __TTL_SUCCESS__
+    secondsAfterFailure: __TTL_FAILURE__
+  podGC:
+    strategy: OnPodSuccess
+  securityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+  arguments:
+    parameters:
+      - name: repo_url
+      - name: revision
+      - name: branch
+      - name: before_sha
+        value: ""
+      - name: base_ref
+        value: ""
+      - name: run_id
+        value: ""
+      - name: lock
+        value: default
+      - name: all_projects
+        value: "false"
+      # Identity for workflowMetadata (labels must be DNS-ish; GH sanitizes *_label).
+      - name: author
+        value: ""
+      - name: commit_short
+        value: ""
+      - name: branch_label
+        value: ""
+      - name: base_ref_label
+        value: ""
+      - name: commit_message
+        value: ""
+      - name: github_run_url
+        value: ""
+  workflowMetadata:
+    labels:
+      pipeline: branch
+      place: branch
+      git-branch: "{{workflow.parameters.branch_label}}"
+      project: "{{workflow.parameters.lock}}"
+      commit: "{{workflow.parameters.commit_short}}"
+      author: "{{workflow.parameters.author}}"
+      ci_job_id: "{{workflow.parameters.run_id}}"
+    annotations:
+      workflows.argoproj.io/title: "{{workflow.parameters.branch}} · {{workflow.parameters.commit_short}}"
+      workflows.argoproj.io/description: "{{workflow.parameters.commit_message}}"
+      fast2.dev/git-branch: "{{workflow.parameters.branch}}"
+      fast2.dev/git-repo: "{{workflow.parameters.repo_url}}"
+      fast2.dev/git-sha: "{{workflow.parameters.revision}}"
+      fast2.dev/github-run: "{{workflow.parameters.github_run_url}}"
+      fast2.dev/base-ref: "{{workflow.parameters.base_ref}}"
+      fast2.dev/before-sha: "{{workflow.parameters.before_sha}}"
+      fast2.dev/commit-message: "{{workflow.parameters.commit_message}}"
+      fast2.dev/pipeline: branch
+  templates:
+    - name: main
+      steps:
+        - - name: supersede
+            continueOn: {failed: true}
+            templateRef: {name: f2d-supersede, template: main}
+            arguments:
+              parameters: [{name: pipeline, value: branch}]
+        - - name: run
+            template: pipeline
+
+    - name: pipeline
+      synchronization:
+        mutexes:
+          - name: "f2d-dbt-branch-{{workflow.parameters.lock}}"
+      dag:
+        tasks:
+          - name: checkout
+            templateRef: {name: f2d-checkout, template: main}
+            arguments:
+              parameters: [{name: mode, value: branch}]
+          - name: project
+            depends: checkout
+            template: project
+            withParam: "{{tasks.checkout.outputs.parameters.projects}}"
+            arguments:
+              parameters: [{name: project, value: "{{item}}"}]
+              artifacts: [{name: repo, from: "{{tasks.checkout.outputs.artifacts.repo}}"}]
+
+    - name: project
+      inputs:
+        parameters: [{name: project}]
+        artifacts: [{name: repo}]
+      dag:
+        failFast: false
+        tasks:
+          - name: lint-yaml
+            templateRef: {name: f2d-lint, template: main}
+            arguments:
+              parameters: [{name: project, value: "{{inputs.parameters.project}}"}, {name: kind, value: yaml}]
+              artifacts: [{name: repo, from: "{{inputs.artifacts.repo}}"}]
+          - name: lint-sql
+            templateRef: {name: f2d-lint, template: main}
+            arguments:
+              parameters: [{name: project, value: "{{inputs.parameters.project}}"}, {name: kind, value: sql}]
+              artifacts: [{name: repo, from: "{{inputs.artifacts.repo}}"}]
+          - name: quality
+            templateRef: {name: f2d-quality, template: main}
+            arguments:
+              parameters: [{name: project, value: "{{inputs.parameters.project}}"}]
+              artifacts: [{name: repo, from: "{{inputs.artifacts.repo}}"}]
+
+    - name: exit-handler
+      steps:
+        - - name: notify
+            templateRef: {name: f2d-notify, template: main}
+            arguments:
+              parameters:
+                - {name: status, value: "{{workflow.status}}"}
+                - {name: failures, value: "{{workflow.failures}}"}

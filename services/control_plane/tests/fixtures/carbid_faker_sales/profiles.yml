@@ -1,0 +1,29 @@
+carbid_faker_sales:
+  target: prod
+  outputs:
+    prod:
+      type: bigquery
+      method: oauth
+      project: m7xlab-data-local
+      dataset: prod
+      priority: batch
+      threads: 35
+      location: europe-central2
+      job_execution_timeout_seconds: 3600
+    test:
+      type: bigquery
+      method: oauth
+      project: m7xlab-data-local
+      dataset: "e2e_test_{{ modules.re.sub('[^a-zA-Z0-9]', '_', env_var('GIT_BRANCH').lower()) }}"
+      priority: batch
+      threads: 35
+      location: europe-central2
+      job_execution_timeout_seconds: 3600
+    dev:
+      type: bigquery
+      method: oauth
+      project: m7xlab-data-local
+      dataset: "dev_{{ modules.re.sub('[^a-zA-Z0-9]', '_', env_var('GIT_BRANCH').lower()) }}"
+      location: europe-central2
+      threads: 35
+      job_execution_timeout_seconds: 300

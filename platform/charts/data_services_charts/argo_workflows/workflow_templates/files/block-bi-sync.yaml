@@ -1,0 +1,46 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: f2d-bi-sync
+  namespace: __NAMESPACE__
+  labels:
+    app.kubernetes.io/part-of: fast2dev-cicd
+    app.kubernetes.io/component: building-block
+    app.kubernetes.io/version: "__VERSION__"
+  annotations:
+    workflows.argoproj.io/description: Validate (PR) or deploy (main) one project's dbt metadata to the BI tool (DATA_ANALYSIS_PLATFORM).
+spec:
+  templates:
+    - name: main
+      inputs:
+        parameters:
+          - name: project
+          - name: mode # validate | deploy
+        artifacts:
+          - name: repo
+            path: /work/src
+      metadata:
+        labels:
+          fast2dev.dev/project: "{{inputs.parameters.project}}"
+      retryStrategy:
+        limit: 1
+        retryPolicy: OnError
+      container:
+        image: __BI_IMAGE__
+        imagePullPolicy: __PULL_POLICY__
+        command: [fast2dev-bi]
+        args: ["--mode", "{{inputs.parameters.mode}}", "--project-dir", "/work/src/{{inputs.parameters.project}}"]
+        env:
+          - name: GIT_BRANCH
+            value: "{{workflow.parameters.branch}}"
+          - name: HOME
+            value: /tmp
+        envFrom:
+          - secretRef: {name: __CI_SECRET__}
+          - configMapRef: {name: __SETTINGS_CM__}
+        # the analysis image installs its tools for root and the seeded profiles use /snowsql/secrets
+        securityContext:
+          runAsUser: 0
+          runAsNonRoot: false
+        resources:
+          requests: {cpu: 300m, memory: 512Mi}

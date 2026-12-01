@@ -1,0 +1,242 @@
+# fast2.dev — Monorepo Root .gitignore
+# GitHub: m7xlab/fast2.dev-platform
+# Owner: M7XLab
+# License: Apache-2.0 (Copyright (c) 2026 M7XLab)
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+.pytest_cache/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+.hypothesis/
+.tox/
+.nox/
+
+# Virtual environments
+venv/
+env/
+ENV/
+fast2dev_env/
+.venv/
+venv_*/
+
+# Jupyter
+.ipynb_checkpoints
+profile_default/
+
+# --- Secrets / credentials (NEVER commit) ---
+# Per project rules: NEVER commit secrets, credentials, .env files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.crt
+secrets/
+secrets.yaml
+*.secret
+*.keystore
+service-account*.json
+gcp-credentials*.json
+aws-credentials*
+gke_gcloud_auth_plugin_cache
+
+# --- Terraform ---
+.terraform/
+.terraform.lock.hcl
+.terraform.tfstate.lock.info
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+.terragrunt-cache/
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# --- Node / frontend ---
+node_modules/
+.npm
+.yarn/
+.pnp.*
+.next/
+out/
+.parcel-cache/
+.cache-loader/
+
+# --- IDE / OS ---
+.vscode/
+!.vscode/settings.json.example
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# --- Build / runtime artifacts ---
+*.log
+*.tmp
+*.bak
+*.swp
+*.pid
+*.seed
+*.pid.lock
+.tmp_git/
+.tmp_*/
+
+# --- Developer-machine tooling (NOT source code) ---
+# These dirs/files are local to each developer's machine; ignore globally.
+# Claude Code, Ruflo swarm, agents skills — all per-machine state.
+#
+# .claude/ is partly shared (settings.json, skills/, CLAUDE.md are committed).
+# Machine-specific files (sessions, debug logs, cache) must be ignored.
+.claude/settings.local.json
+.claude/sessions/
+.claude/debug/
+.claude/hooks.local/
+.claude-flow/
+.agents/skills/.cache/
+.agents/sessions/
+.swarm/
+.ruflo/
+.ruvector/
+.graphify/cache/
+graphify-out/.cache/
+.claude/
+.agents/
+.cursor/
+.gemini/
+.kiro/
+.qoder/
+CLAUDE.md
+GEMINI.md
+AGENTS.md
+!platform/utils/templates/git_repo_templates/**/AGENTS.md
+.cursorrules
+.opencode.json
+.mcp.json
+.windsurfrules
+skills-lock.json
+
+# --- Local environment / deployment state ---
+.development*/
+.deprecated*/
+.development_README.MD
+.local/
+.local_environment/
+launch_*/
+deployment_state.json
+state/
+.cache/
+
+# --- Backup and patch files ---
+*.bak/
+**/*.bak/
+*.orig
+*.rej
+
+# --- Helm / Kubernetes rendered output ---
+charts/*/charts/
+charts/*/Chart.lock
+*.tgz
+
+# --- Generated / vendored docs (committed selectively) ---
+docs/api/
+docs/_build/
+site/
+
+# --- Test / coverage ---
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+*.cover
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Misc ---
+*.orig
+*.rej
+*.dll
+*.exe
+*.o
+*.a
+*.lib
+*.so
+*.dylib
+# Added by code-review-graph
+.code-review-graph/
+
+# --- Local AI-assistant and internal working notes (not part of the product) ---
+.agents/
+QODER.md
+graphify-out/
+
+# --- Beta-only content (parked features, internal docs, design work files) ---
+
+# --- Extra caches and build output ---
+*.py[cod]
+.dmypy.json
+*.tsbuildinfo
+
+# Frontend source (the generic Python "lib/" rule above must not hide it)
+!services/control_plane/frontend/src/lib/
+
+# --- Parked features (developed in a separate repository) ---
+platform/charts/data_services_charts/data_lakehouse/
+platform/charts/data_services_charts/data_studio/
+platform/deployers/services/data_services/11.0_data_lakehouse.py
+
+# --- More caches and build output ---
+coverage/
+.turbo/
+
+# Brand work files (only the master logo is published)
+brand-catalog/prof_logo/*
+!brand-catalog/prof_logo/fast2.dev.logo.ai
+
+# --- Local-only notes and tool caches ---
+_local_docs/
+.cloudflare/

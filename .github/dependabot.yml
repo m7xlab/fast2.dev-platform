@@ -1,0 +1,52 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: development
+    schedule: { interval: weekly, day: monday }
+    commit-message: { prefix: "ci(deps)" }
+    labels: [dependencies]
+    groups:
+      actions: { patterns: ["*"] }
+
+  - package-ecosystem: pip
+    directories: [/platform, /services/control_plane]
+    target-branch: development
+    schedule: { interval: monthly }
+    commit-message: { prefix: "chore(deps)" }
+    labels: [dependencies]
+    groups:
+      python: { patterns: ["*"], update-types: [minor, patch] }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /services/control_plane/frontend
+    target-branch: development
+    schedule: { interval: monthly }
+    commit-message: { prefix: "chore(deps)" }
+    labels: [dependencies]
+    groups:
+      frontend: { patterns: ["*"], update-types: [minor, patch] }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker
+    directories: ["/platform", "/services/**"]
+    target-branch: development
+    schedule: { interval: monthly }
+    commit-message: { prefix: "build(deps)" }
+    labels: [dependencies]
+    groups:
+      base-images: { patterns: ["*"], update-types: [minor, patch] }
+
+  - package-ecosystem: terraform
+    directories: ["/terraform-modules/**"]
+    target-branch: development
+    schedule: { interval: monthly }
+    commit-message: { prefix: "chore(deps)" }
+    labels: [dependencies]
+    groups:
+      terraform: { patterns: ["*"] }

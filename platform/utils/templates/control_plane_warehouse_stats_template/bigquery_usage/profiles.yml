@@ -1,0 +1,15 @@
+fast2dev_bigquery_usage:
+  target: prod
+  outputs:
+    prod:
+      type: bigquery
+      method: service-account
+      keyfile: "{{ env_var('FAST2DEV_GCP_KEYFILE') }}"
+      impersonate_service_account: "{{ env_var('FAST2DEV_DBT_SA_EMAIL') }}"
+      project: "{{ env_var('FAST2DEV_BQ_PROJECT') }}"
+      dataset: "{{ env_var('FAST2DEV_BQ_DATASET', 'fast2dev_monitoring') }}"
+      location: "{{ env_var('FAST2DEV_BQ_REGION') }}"
+      priority: batch
+      threads: "{{ env_var('FAST2DEV_DBT_THREADS', '8') | as_number }}"
+      job_execution_timeout_seconds: 3600
+      job_retries: 1

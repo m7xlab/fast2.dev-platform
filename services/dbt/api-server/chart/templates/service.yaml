@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "dbtapi.fullname" . }}-api
+  labels:
+    {{- include "dbtapi.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  type: {{ .Values.api.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.api.service.port }}
+      targetPort: 8585
+      protocol: TCP
+  selector:
+    {{- include "dbtapi.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: api

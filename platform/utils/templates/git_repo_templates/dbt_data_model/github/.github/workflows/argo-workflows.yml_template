@@ -1,0 +1,143 @@
+name: Argo Workflow CI - Fast2.Dev
+
+on:
+  push:
+    branches:
+      - '*'
+  pull_request:
+    branches:
+      - '*'
+  workflow_dispatch:
+
+env:
+  ARGO_SERVER: "{{ ARGO_SERVER_URL }}"
+  ARGO_HTTP1: "true"
+{% if argo_server_url_type == "internal" %}
+  ARGO_SECURE: "false"
+{% else %}
+  ARGO_SECURE: "true"
+{% endif %}
+  ARGO_NAMESPACE: data-cicd-workflows
+  ARGO_CLI_VERSION: "{{ ARGO_CLI_VERSION }}"
+  ARGO_UI_BASE: "{{ ARGO_UI_URL }}"
+
+{% raw %}
+concurrency:
+  group: dbt-cicd-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# Do not run this job in the official argocli image. GitHub Actions starts
+# containers with `tail -f /dev/null` and that image has no `tail`.
+jobs:
+  submit:
+    runs-on: fast2dev-data-models
+    env:
+      ARGO_TOKEN: Bearer ${{ secrets.ARGO_WORKFLOW_SA_TOKEN }}
+      BEFORE_SHA: ${{ github.event.before }}
+      PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+      PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+      HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+      PR_TITLE: ${{ github.event.pull_request.title }}
+    steps:
+      - name: Install argo CLI
+        run: |
+          set -eu
+          curl -fsSL -o /tmp/argo.gz "https://github.com/argoproj/argo-workflows/releases/download/${ARGO_CLI_VERSION}/argo-linux-amd64.gz"
+          gunzip -c /tmp/argo.gz > /tmp/argo
+          chmod +x /tmp/argo
+          /tmp/argo version
+
+      - name: Submit pipeline
+        run: |
+          set -eu
+          SHORT_SHA=$(printf '%s' "${GITHUB_SHA}" | cut -c1-7)
+          REPO_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          LOCK="${GITHUB_REPOSITORY##*/}"
+          RUN_ID="${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
+          GITHUB_RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+          sanitize_label() {
+            printf '%s' "${1:-}" \
+              | tr '/:@+ ' '-----' \
+              | tr -cd 'A-Za-z0-9._-' \
+              | cut -c1-63 \
+              | sed -e 's/^[._-]*//' -e 's/[._-]*$//'
+          }
+          first_line() {
+            printf '%s' "${1:-}" | tr -d '\r"\\' | head -n1 | cut -c1-200
+          }
+
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            PIPELINE=pr
+            PLACE=pull_request
+            BRANCH="${PR_HEAD_REF}"
+            BASE_REF="${PR_BASE_REF}"
+            REVISION="${PR_HEAD_SHA:-${GITHUB_SHA}}"
+            BEFORE=""
+            COMMIT_SUBJECT=$(first_line "${PR_TITLE}")
+            SHORT_SHA=$(printf '%s' "${REVISION}" | cut -c1-7)
+          elif [ "${GITHUB_REF}" = "refs/heads/main" ] || [ "${GITHUB_REF}" = "refs/heads/master" ]; then
+            PIPELINE=main
+            PLACE=main
+            BRANCH="${GITHUB_REF_NAME}"
+            BASE_REF=""
+            REVISION="${GITHUB_SHA}"
+            BEFORE="${BEFORE_SHA:-}"
+            COMMIT_SUBJECT=$(first_line "${HEAD_COMMIT_MESSAGE}")
+          else
+            PIPELINE=branch
+            PLACE=branch
+            BRANCH="${GITHUB_REF_NAME}"
+            BASE_REF=""
+            REVISION="${GITHUB_SHA}"
+            BEFORE=""
+            COMMIT_SUBJECT=$(first_line "${HEAD_COMMIT_MESSAGE}")
+          fi
+
+          BRANCH_LABEL=$(sanitize_label "${BRANCH}")
+          BASE_LABEL=$(sanitize_label "${BASE_REF}")
+          AUTHOR_LABEL=$(sanitize_label "${GITHUB_ACTOR}")
+
+          echo "Submitting f2d-dbt-${PIPELINE} revision=${REVISION} branch=${BRANCH}"
+          LABELS="project=${LOCK},commit=${SHORT_SHA},author=${AUTHOR_LABEL},ci_job_id=${RUN_ID},place=${PLACE},pipeline=${PIPELINE},git-branch=${BRANCH_LABEL}"
+          if [ -n "${BASE_LABEL}" ]; then
+            LABELS="${LABELS},base-branch=${BASE_LABEL}"
+          fi
+          WF=$(/tmp/argo submit --from "workflowtemplate/f2d-dbt-${PIPELINE}" \
+            -p "repo_url=${REPO_URL}" \
+            -p "revision=${REVISION}" \
+            -p "branch=${BRANCH}" \
+            -p "base_ref=${BASE_REF}" \
+            -p "before_sha=${BEFORE}" \
+            -p "run_id=${RUN_ID}" \
+            -p "lock=${LOCK}" \
+            -p "author=${AUTHOR_LABEL}" \
+            -p "commit_short=${SHORT_SHA}" \
+            -p "branch_label=${BRANCH_LABEL}" \
+            -p "base_ref_label=${BASE_LABEL}" \
+            -p "commit_message=${COMMIT_SUBJECT}" \
+            -p "github_run_url=${GITHUB_RUN_URL}" \
+            --labels "${LABELS}" \
+            --generate-name "${PIPELINE}-${LOCK}-cicd-${SHORT_SHA}-" \
+            -o name)
+          WF_NAME=${WF##*/}
+          WORKFLOW_URL="${ARGO_UI_BASE}/workflows/${ARGO_NAMESPACE}/${WF_NAME}"
+          echo "Workflow ${WF_NAME}  ${WORKFLOW_URL}"
+
+          /tmp/argo wait "${WF_NAME}"
+          /tmp/argo logs "${WF_NAME}" || true
+          PHASE=$(/tmp/argo get "${WF_NAME}" -o json | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",{}).get("phase",""))')
+          echo "phase=${PHASE}"
+          echo "## dbt CI (${PIPELINE})" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          echo "" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          echo "- workflow: \`${WF_NAME}\`" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          echo "- phase: **${PHASE}**" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          echo "- [Argo UI](${WORKFLOW_URL})" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+          if [ "${PHASE}" != "Succeeded" ]; then
+            echo "::error::Workflow ${PHASE}. ${WORKFLOW_URL}"
+            exit 1
+          fi
+          echo "::notice::Workflow succeeded. ${WORKFLOW_URL}"
+{% endraw %}

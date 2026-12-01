@@ -1,0 +1,62 @@
+# Dynamic DAG Configuration
+# This file defines multiple DAGs for the same dbt project with different configurations
+
+project_name: 'carbid_faker_sales'  # Root project name
+project_vars: "BASH_SECRETS_DBT_PRJ_CARBID_FAKER_SALES"  # Airflow variables secret name
+operator: 'bash'  # Default operator type (k8s, api, bash, gke)
+
+# DAG configurations
+dags:
+  # Sales DAG configuration
+  sale:
+    DAG_ID: "bash_operator_carbid_faker_sales_sales"
+    DAG_DESCRIPTION: "Daily DAG for dbt project sales mart"
+    DAG_SCHEDULE_INTERVAL: '@daily'
+    DAG_TAG:
+      - 'bash_operator_dbt'
+      - 'Demo'
+      - 'sales'
+    DBT_TAGS: ["sale"]
+    DBT_SEED: 'False'
+    DBT_SEED_SHARDING: 'False'
+    DBT_SOURCE: 'True'
+    DBT_SOURCE_SHARDING: 'True'
+    DBT_SNAPSHOT: 'False'
+    DBT_SNAPSHOT_SHARDING: 'False'
+    AIRBYTE_REPLICATION_FLAG: 'True'
+
+  # Customer Analytics DAG configuration
+  customer_analytics:
+    DAG_ID: "bash_operator_carbid_faker_sales_customer_analytics"
+    DAG_DESCRIPTION: "Daily DAG for dbt project customer analytics mart"
+    DAG_SCHEDULE_INTERVAL: '@weekly'
+    DAG_TAG:
+      - 'bash_operator_dbt'
+      - 'Demo'
+      - 'customer_analytics'
+    DBT_TAGS: ["customer_analytics"]
+    DBT_SEED: 'False'
+    DBT_SEED_SHARDING: 'False'
+    DBT_SOURCE: 'True'
+    DBT_SOURCE_SHARDING: 'True'
+    DBT_SNAPSHOT: 'False'
+    DBT_SNAPSHOT_SHARDING: 'False'
+    AIRBYTE_REPLICATION_FLAG: 'True'
+
+  # Product Performance DAG configuration
+  product_performance:
+    DAG_ID: "bash_operator_carbid_faker_sales_product_performance"
+    DAG_DESCRIPTION: "Daily DAG for dbt project product performance mart"
+    DAG_SCHEDULE_INTERVAL: '@weekly'
+    DAG_TAG:
+      - 'bash_operator_dbt'
+      - 'Demo'
+      - 'product_performance'
+    DBT_TAGS: ["product_performance"]
+    DBT_SEED: 'False'
+    DBT_SEED_SHARDING: 'False'
+    DBT_SOURCE: 'True'
+    DBT_SOURCE_SHARDING: 'True'
+    DBT_SNAPSHOT: 'False'
+    DBT_SNAPSHOT_SHARDING: 'False'
+    AIRBYTE_REPLICATION_FLAG: 'True'

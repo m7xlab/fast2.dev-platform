@@ -1,0 +1,41 @@
+# Namespace of the Argo Workflows release (data-cicd-workflows).
+namespace: ""
+
+images:
+  runner:
+    repository: docker.io/m7xlab/fast2dev-cicd-runner
+    tag: "v1.0.0"
+  bi:
+    repository: docker.io/m7xlab/fast2dev-analysis-import
+    tag: "v1.0.0"
+  pullPolicy: IfNotPresent
+
+# Identity of the workflow pods (bound to fast2dev-cicd-workflows-cluster-role).
+serviceAccountName: fast2dev-cicd-workflows-controller
+
+secrets:
+  # Platform CI variables (warehouse, Airflow, git, BI, DataHub, console client), used via envFrom.
+  ci: fast2dev-argo-workflows-secrets
+  # SSH deploy key of the Airflow DAG repository (DAG_REPO_PUSH).
+  dagRepoSsh:
+    name: argo-workflows-git-secret
+    key: private
+
+# Non-secret settings, rendered into the fast2dev-cicd-settings ConfigMap.
+# Empty values are left out so the CI secret's value (if any) applies.
+settings:
+  ARGO_UI_URL: ""
+  CONSOLE_API_URL: ""
+  CONSOLE_OIDC_TOKEN_URL: ""
+  DBT_E2E_TARGET: test
+  F2D_E2E_TIMEOUT_SECONDS: "5400"
+  PYTHONWARNINGS: ignore
+
+# Pipeline limits (seconds).
+activeDeadlineSeconds:
+  branch: 3600
+  pr: 14400
+  main: 10800
+ttl:
+  secondsAfterSuccess: 86400
+  secondsAfterFailure: 259200

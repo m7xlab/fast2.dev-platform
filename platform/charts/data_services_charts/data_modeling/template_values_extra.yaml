@@ -1,0 +1,99 @@
+## Fast2.Dev Deployment 
+# Helm deployment values for Service.
+# Helm Chart name: {{ chart_name }}
+# Helm Chart repo: {{ chart_repo }}
+# Helm Chart version {{ chart_version }}
+#
+
+apiVersion: v1
+kind: Namespace
+metadata:
+    name: data-modeling
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: hashicorp-data-modeling-database-secrets
+  namespace: "{{ namespace }}"
+spec: 
+  refreshInterval: 24h
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: data-modeling-ide-hub-db-secrets
+  dataFrom:
+    - extract:
+        key: "data-modeling/database-secrets"
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: hashicorp-data-modeling-group-repo-access-secrets
+  namespace: "{{ namespace }}"
+spec: 
+  refreshInterval: 24h
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: data-modeling-group-repo-access-secrets
+  dataFrom:
+    - extract:
+        key: "data-platform-runner/ci-access-tokens"
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: hashicorp-data-modeling-repo-urls
+  namespace: "{{ namespace }}"
+spec: 
+  refreshInterval: 24h
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: data-modeling-repo-urls
+  dataFrom:
+    - extract:
+        key: "data-platform-runner/git_provider_repo_urls"
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: hashicorp-data-modeling-group-repo-deploy-keys
+  namespace: "{{ namespace }}"
+spec: 
+  refreshInterval: 24h
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: data-modeling-group-repo-deploy-keys
+  dataFrom:
+    - extract:
+        key: "data-platform-runner/ssh-keys-data-model-repo"
+{%- if superset_mcp_enabled %}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: hashicorp-data-modeling-bi-sso-secrets
+  namespace: "{{ namespace }}"
+spec:
+  refreshInterval: 24h
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: data-modeling-bi-sso-secrets
+  data:
+    - secretKey: CLIENT_ID
+      remoteRef:
+        key: "data-analysis/sso-clients-secrets"
+        property: CLIENT_ID
+    - secretKey: CLIENT_SECRET
+      remoteRef:
+        key: "data-analysis/sso-clients-secrets"
+        property: CLIENT_SECRET
+{%- endif %}

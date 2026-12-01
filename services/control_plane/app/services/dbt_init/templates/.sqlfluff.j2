@@ -1,0 +1,7 @@
+[sqlfluff]
+templater = dbt
+dialect = {{ warehouse_dialect | default('bigquery') }}
+
+[sqlfluff:indentation]
+indented_joins = false
+template_blocks_indent = false

@@ -1,0 +1,142 @@
+fullnameOverride: {{ deployment_name }}
+
+gateway:
+  image:
+    repository: ghcr.io/agentgateway/agentgateway
+    tag: "{{ gateway_version }}"
+  replicas: {{ size.gateway_replicas | default(1) }}
+  resources:
+    requests:
+      cpu: {{ size.gateway_cpu_request | default("100m") }}
+      memory: {{ size.gateway_memory_request | default("128Mi") }}
+    limits:
+      memory: {{ size.gateway_memory_limit | default("512Mi") }}
+  config:
+    binds:
+      - port: 3000
+        listeners:
+          - routes:
+              - matches:
+                  - path:
+                      exact: /mcp
+                  - path:
+                      exact: /.well-known/oauth-protected-resource/mcp
+                  - path:
+                      pathPrefix: /.well-known/oauth-authorization-server/mcp
+                backends:
+                  - mcp:
+                      failureMode: failOpen
+                      prefixMode: always
+                      targets:
+{%- for target in targets %}
+                        - name: {{ target.name }}
+{%- if target.kind == "openapi" %}
+                          openapi:
+                            host: "{{ target.host }}"
+                            schema:
+                              file: "{{ target.schema_file }}"
+{%- else %}
+                          mcp:
+                            host: "{{ target.url }}"
+{%- endif %}
+                          policies:
+                            http:
+                              requestTimeout: "{{ backend_request_timeout }}"
+{%- if target.auth == "passthrough" %}
+                            backendAuth:
+                              passthrough: {}
+{%- elif target.auth == "serviceaccount" %}
+                            backendAuth:
+                              key:
+                                value:
+                                  file: /var/run/secrets/kubernetes.io/serviceaccount/token
+{%- endif %}
+{%- endfor %}
+                policies:
+                  cors:
+                    allowOrigins:
+                      - "*"
+                    allowHeaders:
+                      - mcp-protocol-version
+                      - mcp-session-id
+                      - content-type
+                      - authorization
+                    exposeHeaders:
+                      - Mcp-Session-Id
+                  mcpAuthentication:
+                    mode: strict
+                    issuer: "{{ keycloak_issuer }}"
+                    audiences:
+                      - "{{ hub_client_id }}"
+                    jwks:
+                      url: "{{ keycloak_issuer }}/protocol/openid-connect/certs"
+                    provider:
+                      keycloak: {}
+                    clientId: "{{ hub_client_id }}"
+                    resourceMetadata:
+                      resource: "https://{{ ingress_host }}/mcp"
+                      scopesSupported:
+                        - openid
+                        - profile
+                        - email
+                        - offline_access
+                      bearerMethodsSupported:
+                        - header
+                  mcpAuthorization:
+                    rules:
+                      - require: 'has(jwt.realm_access) && jwt.realm_access.roles.exists(r, r in {{ roles_any | tojson }})'
+{%- if restricted_admin_targets %}
+                      - require: '!has(mcp.tool) || !(mcp.tool.target in {{ restricted_admin_targets | tojson }}) || jwt.realm_access.roles.exists(r, r in {{ roles_admin | tojson }})'
+{%- endif %}
+{%- if restricted_user_targets %}
+                      - require: '!has(mcp.tool) || !(mcp.tool.target in {{ restricted_user_targets | tojson }}) || jwt.realm_access.roles.exists(r, r in {{ roles_user | tojson }})'
+{%- endif %}
+{%- if admin_only_tools %}
+                      - require: '!has(mcp.tool) || !((mcp.tool.target + "/" + mcp.tool.name) in {{ admin_only_tools | tojson }}) || jwt.realm_access.roles.exists(r, r in {{ roles_admin | tojson }})'
+{%- endif %}
+              - matches:
+                  - path:
+                      exact: /.well-known/oauth-authorization-server/mcp
+                policies:
+                  directResponse:
+                    status: 200
+                    body: {{ authorization_server_metadata | tojson }}
+                    headers:
+                      content-type: "'application/json'"
+                      access-control-allow-origin: "'*'"
+                      access-control-allow-methods: "'GET, OPTIONS'"
+                      access-control-allow-headers: "'content-type, mcp-protocol-version'"
+
+ingress:
+  enabled: true
+  className: traefik
+  host: "{{ ingress_host }}"
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-ingress-redirect-https@kubernetescrd
+
+argo:
+  enabled: {{ argo_enabled | lower }}
+  namespace: "{{ argo_namespace }}"
+
+grafana:
+  enabled: {{ grafana_enabled | lower }}
+  image:
+    tag: "{{ grafana_mcp_version }}"
+  url: "{{ grafana_url }}"
+
+kubernetes:
+  enabled: {{ kubernetes_enabled | lower }}
+  image:
+    tag: "{{ kubernetes_mcp_version }}"
+
+airbyte:
+  enabled: {{ airbyte_enabled | lower }}
+  image:
+    tag: "{{ airbyte_mcp_version }}"
+  apiUrl: "{{ airbyte_api_url }}"
+  workspaceId: "{{ airbyte_workspace_id }}"
+  safeMode: "{{ airbyte_safe_mode }}"
+  auth:
+    jwksUri: "{{ keycloak_issuer }}/protocol/openid-connect/certs"
+    issuer: "{{ keycloak_issuer }}"
+    audience: "{{ hub_client_id }}"

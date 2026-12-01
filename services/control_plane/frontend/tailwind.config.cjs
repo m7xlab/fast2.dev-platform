@@ -1,0 +1,88 @@
+/** @type {import('tailwindcss').Config} */
+module.exports = {
+  darkMode: ["class", '[data-theme^="dark"]'],
+  content: ["./index.html", "./src/**/*.{ts,tsx}"],
+  theme: {
+    extend: {
+      colors: {
+        border: "var(--border)",
+        input: "var(--input)",
+        ring: "var(--ring)",
+        background: "var(--background)",
+        foreground: "var(--foreground)",
+        muted: "var(--muted)",
+        "muted-foreground": "var(--muted-foreground)",
+        card: "var(--card)",
+        "card-foreground": "var(--card-foreground)",
+        popover: "var(--popover)",
+        "popover-foreground": "var(--popover-foreground)",
+        primary: "var(--primary)",
+        "primary-foreground": "var(--primary-foreground)",
+        secondary: "var(--secondary)",
+        "secondary-foreground": "var(--secondary-foreground)",
+        accent: "var(--accent)",
+        "accent-foreground": "var(--accent-foreground)",
+        destructive: "var(--destructive)",
+        success: "var(--success)",
+        warning: "var(--warning)",
+        info: "var(--info)",
+        // F4 — f2dq graph + chart tokens (theme-aware via globals.css)
+        "graph-source": "var(--graph-source)",
+        "graph-seed": "var(--graph-seed)",
+        "graph-model": "var(--graph-model)",
+        "graph-failed-test": "var(--graph-failed-test)",
+        "graph-anomaly": "var(--graph-anomaly)",
+        "graph-schema-change": "var(--graph-schema-change)",
+        "chart-line": "var(--chart-line)",
+        "chart-markarea": "var(--chart-markarea)",
+        // F5 — f2dq left navigation sidebar (f2dq rail,
+        // themed via the 20-token system so it reads as part of
+        // the control plane rather than the upstream gray
+        // ``bg-gray-800``).
+        sidebar: "var(--sidebar)",
+        "sidebar-foreground": "var(--sidebar-foreground)",
+        "sidebar-border": "var(--sidebar-border)",
+        "sidebar-primary": "var(--sidebar-primary)",
+        "sidebar-primary-foreground": "var(--sidebar-primary-foreground)",
+        "sidebar-accent": "var(--sidebar-accent)",
+        "sidebar-accent-foreground": "var(--sidebar-accent-foreground)",
+      },
+      borderRadius: {
+        lg: "var(--radius)",
+        md: "calc(var(--radius) - 2px)",
+        sm: "calc(var(--radius) - 4px)",
+      },
+      fontFamily: {
+        sans: [
+          "Inter",
+          "ui-sans-serif",
+          "system-ui",
+          "-apple-system",
+          "Segoe UI",
+          "Roboto",
+          "sans-serif",
+        ],
+        serif: [
+          '"Source Serif 4"',
+          "Iowan Old Style",
+          "Palatino Linotype",
+          "Palatino",
+          "Georgia",
+          "serif",
+        ],
+        mono: [
+          "ui-monospace",
+          "SFMono-Regular",
+          "Menlo",
+          "Monaco",
+          "Consolas",
+          "monospace",
+        ],
+      },
+      fontVariantNumeric: {
+        tabular: "tabular-nums",
+      },
+    },
+  },
+  plugins: [require("tailwindcss-animate")],
+};

@@ -1,0 +1,9 @@
+apiVersion: v2
+name: fast2dev-dbt-cicd-templates
+description: Argo WorkflowTemplates for the fast2.dev dbt CI/CD pipelines (f2d-dbt-branch, f2d-dbt-pr, f2d-dbt-main)
+type: application
+# 1.0.2 — console-sync (f2dc/f2dq refresh) added to the branch pipeline:
+#        a push to any branch now regenerates the project's artifacts after
+#        the quality check succeeds, matching the main pipeline's behaviour.
+version: 1.0.0
+appVersion: "1.0.7"

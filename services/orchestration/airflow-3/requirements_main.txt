@@ -1,0 +1,40 @@
+# Main packages — Airflow 3.4.0 base.
+# connexion[swagger-ui] removed: Airflow 3 API server is FastAPI, connexion is no longer
+# a hard dependency. airflow.www.auth / airflow.www.app removed; FAB provider owns it.
+apache-airflow-providers-google==22.8.0
+apache-airflow-providers-airbyte==6.2.0
+apache-airflow-providers-dbt-cloud==4.11.1
+apache-airflow-providers-cncf-kubernetes==10.25.0
+apache-airflow-providers-snowflake==6.20.0
+apache-airflow-providers-fab==3.10.2
+cryptography>=44.0.3
+pyarrow==25.0.1
+opentelemetry-exporter-otlp==1.45.2
+opentelemetry-exporter-otlp-proto-common==1.45.2
+opentelemetry-exporter-otlp-proto-http==1.45.2
+opentelemetry-exporter-otlp-proto-grpc==1.45.2
+opentelemetry-proto==1.45.2
+opentelemetry-exporter-prometheus==0.66b2
+opentelemetry-semantic-conventions==0.66b2
+# Airflow 3.4.0 base image ships protobuf in the 5.x/6.x range; dbt-core 1.12.x is
+# protobuf-tolerant, but pinning explicitly avoids pip backtracking through google-* versions.
+protobuf==6.33.6
+# cncf-kubernetes 10.22.x requires kubernetes!=36.0.0,>=35.0.0,<37.0.0. Latest is 36.0.3.
+kubernetes>=35.0.0,<37.0.0,!=36.0.0
+
+# dbt installed at runtime via install-runtime-packages.sh, but pinning the latest here
+# so the image ships a usable base for downstream dags that pull dbt deps at runtime.
+dbt-core==1.12.7
+dbt-bigquery==1.12.4
+
+# Security overrides: force patched transitive dependencies (Trivy CRITICAL remediation).
+# litellm CVE caps and the ray / redshift-connector overrides are Airflow-version-agnostic
+# and remain in force. Upper bound matches google-cloud-aiplatform[evaluation]'s litellm<1.86.0
+# cap so `pip check` stays green; 1.84.x/1.85.x already fix all three CVEs below.
+litellm>=1.84.0,<1.86.0     # CVE-2026-35030, CVE-2026-42208, CVE-2026-49468
+ray>=2.52.0                 # CVE-2025-62593
+redshift-connector>=2.1.14  # CVE-2026-8838
+
+# Package-manager plugin imports FastAPI directly (router + StaticFiles mount).
+# Pinned range matches the version Airflow 3.4.0 itself ships.
+fastapi>=0.110,<1.0

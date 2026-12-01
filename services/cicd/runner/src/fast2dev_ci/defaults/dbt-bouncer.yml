@@ -1,0 +1,39 @@
+# Platform default used when a project has no dbt-bouncer.yml of its own.
+# Copy this file to <project>/dbt-bouncer.yml (or the repo root) to customise.
+#
+# Practical branch-CI set (dbt-bouncer 4.x, manifest.json only):
+# documentation, unique + not_null tests, documented/used sources, unused
+# staging/intermediate models, and snake_case names. Directory layout
+# (staging/intermediate/marts) is project-specific — add check_model_directories
+# in the project file if you want that convention enforced.
+dbt_artifacts_dir: target
+
+manifest_checks:
+  # Documentation
+  - name: check_model_documentation_coverage
+    min_model_documentation_coverage_pct: 90
+  - name: check_source_description_populated
+    exclude: ^dbt_packages
+
+  # Tests on models
+  - name: check_model_has_unique_test
+    exclude: ^dbt_packages
+  - name: check_model_has_tests_by_name
+    test_names:
+      - not_null
+    exclude: ^dbt_packages
+
+  # Unused / orphan resources
+  - name: check_source_not_orphaned
+    exclude: ^dbt_packages
+  - name: check_duplicate_sources
+    exclude: ^dbt_packages
+  - name: check_model_min_downstream_models
+    include: ^models/(staging|intermediate)
+    exclude: ^dbt_packages
+
+  # Names (snake_case). Skip check_model_directories here — permitted folders
+  # differ per repo; add it in the project dbt-bouncer.yml when you want it.
+  - name: check_model_names
+    model_name_pattern: ^[a-z][a-z0-9_]*$
+    exclude: ^dbt_packages

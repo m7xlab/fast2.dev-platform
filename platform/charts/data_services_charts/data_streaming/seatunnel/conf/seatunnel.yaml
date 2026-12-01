@@ -1,0 +1,36 @@
+seatunnel:
+  engine:
+    history-job-expire-minutes: {{ .Values.engine.historyJobExpireMinutes }}
+    backup-count: {{ .Values.engine.backupCount }}
+    queue-type: blockingqueue
+    print-execution-info-interval: 60
+    print-job-metrics-info-interval: 60
+    classloader-cache-mode: true
+    slot-service:
+      dynamic-slot: true
+    http:
+      enable-http: true
+      port: {{ .Values.rest.port }}
+      enable-dynamic-port: false
+      {{- if .Values.rest.basicAuth.enabled }}
+      enable-basic-auth: true
+      basic-auth-username: "${SEATUNNEL_REST_USER}"
+      basic-auth-password: "${SEATUNNEL_REST_PASSWORD}"
+      {{- end }}
+    checkpoint:
+      interval: {{ .Values.engine.checkpoint.interval }}
+      timeout: {{ .Values.engine.checkpoint.timeout }}
+      storage:
+        type: hdfs
+        max-retained: {{ .Values.engine.checkpoint.maxRetained }}
+        plugin-config:
+          namespace: {{ .Values.storage.checkpointNamespace }}
+          {{- if .Values.storage.s3.enabled }}
+          {{- include "seatunnel.s3.properties" . | nindent 10 }}
+          {{- else }}
+          storage.type: hdfs
+          fs.defaultFS: file:///tmp/
+          {{- end }}
+    telemetry:
+      metric:
+        enabled: true

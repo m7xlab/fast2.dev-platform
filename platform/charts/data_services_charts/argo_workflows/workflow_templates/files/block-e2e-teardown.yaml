@@ -1,0 +1,47 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: f2d-e2e-teardown
+  namespace: __NAMESPACE__
+  labels:
+    app.kubernetes.io/part-of: fast2dev-cicd
+    app.kubernetes.io/component: building-block
+    app.kubernetes.io/version: "__VERSION__"
+  annotations:
+    workflows.argoproj.io/description: >-
+      Remove every e2e artefact of the PR branch (DAGs, variables, manifests, dbt API services,
+      warehouse datasets). Invoked from the PR exit handler only when the workflow Succeeded;
+      failures skip this step so troubleshooting material remains. Clones the repo itself so
+      it works from an exit handler.
+spec:
+  templates:
+    - name: main
+      retryStrategy:
+        limit: 1
+        retryPolicy: OnError
+      container:
+        image: __RUNNER_IMAGE__
+        imagePullPolicy: __PULL_POLICY__
+        command: [fast2dev-ci]
+        args:
+          - e2e
+          - teardown
+          - --repo-url={{workflow.parameters.repo_url}}
+          - --branch={{workflow.parameters.branch}}
+          - --revision={{workflow.parameters.revision}}
+          - --base-ref={{workflow.parameters.base_ref}}
+          - --run-id={{workflow.name}}
+        env:
+          - name: GIT_BRANCH
+            value: "{{workflow.parameters.branch}}"
+          # Belt-and-suspenders: CLI refuses destructive deletes unless Succeeded.
+          - name: F2D_WORKFLOW_STATUS
+            value: "{{workflow.status}}"
+          - name: F2D_SSH_PRIVATE_KEY
+            valueFrom:
+              secretKeyRef: {name: __SSH_SECRET__, key: __SSH_KEY__}
+        envFrom:
+          - secretRef: {name: __CI_SECRET__}
+          - configMapRef: {name: __SETTINGS_CM__}
+        resources:
+          requests: {cpu: 300m, memory: 512Mi}

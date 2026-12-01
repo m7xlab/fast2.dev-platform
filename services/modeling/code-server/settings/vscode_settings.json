@@ -1,0 +1,9 @@
+{
+    "terminal.integrated.gpuAcceleration": "off",
+    "dbt.profilesDirOverride": ".dbt",
+    "dbtPowerUser.enableNewLineagePanel": true,
+    "dbtPowerUser.enableNotebooks": true,
+    "terminal.integrated.env.linux": {
+        "GIT_BRANCH": "dev_main"
+    }
+}

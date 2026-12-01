@@ -1,0 +1,107 @@
+{{- if and .Values.warehouseStats.enabled .Values.warehouseStats.projectArchive }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-warehouse-stats" (.Release.Name | trunc 36 | trimSuffix "-") }}
+  labels:
+    {{- include "control_plane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: warehouse-stats
+binaryData:
+  project.tgz: {{ .Values.warehouseStats.projectArchive | quote }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ printf "%s-warehouse-stats" (.Release.Name | trunc 36 | trimSuffix "-") }}
+  labels:
+    {{- include "control_plane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: warehouse-stats
+spec:
+  schedule: {{ .Values.warehouseStats.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: {{ .Values.warehouseStats.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.warehouseStats.failedJobsHistoryLimit }}
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: {{ .Values.warehouseStats.activeDeadlineSeconds }}
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/part-of: {{ include "control_plane.name" . }}
+            app.kubernetes.io/component: warehouse-stats
+            app.kubernetes.io/managed-by: {{ .Release.Service }}
+          annotations:
+            checksum/project: {{ .Values.warehouseStats.projectArchive | sha256sum | trunc 16 }}
+        spec:
+          restartPolicy: Never
+          {{- if .Values.serviceAccount.create }}
+          serviceAccountName: {{ include "control_plane.fullname" . }}
+          {{- else if .Values.serviceAccount.name }}
+          serviceAccountName: {{ .Values.serviceAccount.name }}
+          {{- end }}
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          securityContext:
+            {{- toYaml .Values.podSecurityContext | nindent 12 }}
+          containers:
+            - name: dbt
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}{{ if .Values.image.digest }}@{{ .Values.image.digest }}{{ end }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              securityContext:
+                {{- toYaml .Values.securityContext | nindent 16 }}
+              command: ["/usr/bin/tini", "--"]
+              args:
+                - python
+                - -c
+                - |
+                  import os, subprocess, sys, tarfile
+                  os.makedirs("/work/project", exist_ok=True)
+                  with tarfile.open("/archive/project.tgz") as tar:
+                      tar.extractall("/work/project", filter="data")
+                  sys.exit(subprocess.call([sys.executable, "/work/project/scripts/run_monitoring.py", "build"]))
+              env:
+                - name: HOME
+                  value: /work
+                - name: DBT_PROFILES_DIR
+                  value: /work/project
+                - name: FAST2DEV_GCP_SA_SECRET_FILE
+                  value: /fast2dev/secrets/bigquery/DBT_DEPLOY_GCP_SA_SECRET
+                - name: FAST2DEV_WARM_URL
+                  value: "http://{{ include "control_plane.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.port }}/api/stats/finops/warm"
+                - name: FAST2DEV_WARM_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "control_plane.fullname" . }}-secrets
+                      key: BQ_AUDIT_WARM_TOKEN
+                {{- range $k, $v := .Values.warehouseStats.env }}
+                - name: {{ $k }}
+                  value: {{ $v | quote }}
+                {{- end }}
+              resources:
+                {{- toYaml .Values.warehouseStats.resources | nindent 16 }}
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                - name: tmp
+                  mountPath: /tmp
+                - name: archive
+                  mountPath: /archive
+                  readOnly: true
+                - name: data-warehouse-bigquery-secrets
+                  mountPath: /fast2dev/secrets/bigquery
+                  readOnly: true
+          volumes:
+            - name: work
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}
+            - name: archive
+              configMap:
+                name: {{ printf "%s-warehouse-stats" (.Release.Name | trunc 36 | trimSuffix "-") }}
+            - name: data-warehouse-bigquery-secrets
+              secret:
+                secretName: data-warehouse-bigquery-secrets
+{{- end }}

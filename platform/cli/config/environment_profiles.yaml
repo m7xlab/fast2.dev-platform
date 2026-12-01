@@ -1,0 +1,183 @@
+stackgres_postgresql:
+  production:
+    instances: 3
+    sync_replication: true
+    instance_profile: size-production-small
+  development:
+    instances: 1
+    sync_replication: false
+    instance_profile: size-development
+
+cert_manager:
+  production:
+    replicas: 3
+  development:
+    replicas: 1
+
+traefik_lb:
+  production:
+    replicas: 3
+    autoscaling_min: 2
+    autoscaling_max: 3
+  development:
+    replicas: 1
+    autoscaling_min: 1
+    autoscaling_max: 2
+
+pvc_autoscaler:
+  production:
+    replicas: 2
+    pod_disruption_budget: true
+  development:
+    replicas: 1
+    pod_disruption_budget: false
+
+object_storage:
+  production:
+    mode: distributed
+    replicas: 4
+    drives_per_node: 4
+  development:
+    mode: standalone
+    replicas: 1
+    drives_per_node: 1
+
+data_orchestration:
+  production:
+    scheduler_replicas: 2
+    triggerer_replicas: 2
+    worker_min_replicas: 1
+    worker_max_replicas: 6
+    worker_concurrency: 16
+    worker_cpu_request: 600m
+    worker_memory_request: 1Gi
+    worker_cpu_limit: 3000m
+    worker_memory_limit: 7Gi
+    parallelism: 120
+    max_active_tasks_per_dag: 58
+    dag_concurrency: 28
+    non_pooled_task_slot_count: 74
+    dag_processor_cpu_request: 1000m
+    dag_processor_memory_request: 2Gi
+    dag_processor_cpu_limit: 2000m
+    dag_processor_memory_limit: 4Gi
+  development:
+    scheduler_replicas: 1
+    triggerer_replicas: 1
+    worker_min_replicas: 1
+    worker_max_replicas: 1
+    worker_concurrency: 8
+    worker_cpu_request: 2000m
+    worker_memory_request: 4Gi
+    worker_cpu_limit: 3000m
+    worker_memory_limit: 7Gi
+    parallelism: 8
+    max_active_tasks_per_dag: 8
+    dag_concurrency: 8
+    non_pooled_task_slot_count: 8
+    dag_processor_cpu_request: 500m
+    dag_processor_memory_request: 1Gi
+    dag_processor_cpu_limit: 1500m
+    dag_processor_memory_limit: 3Gi
+
+data_governance:
+  production:
+    opensearch_single_node: false
+    opensearch_replicas: 3
+    opensearch_heap: 4g
+    opensearch_cpu_request: 1000m
+    opensearch_memory_request: 4Gi
+    opensearch_cpu_limit: 2000m
+    opensearch_memory_limit: 8Gi
+  development:
+    opensearch_single_node: true
+    opensearch_replicas: 1
+    opensearch_heap: 1g
+    opensearch_cpu_request: 500m
+    opensearch_memory_request: 2Gi
+    opensearch_cpu_limit: 1000m
+    opensearch_memory_limit: 3Gi
+
+data_replication:
+  production:
+    job_resources:
+      use_connector_defaults: true
+  development:
+    job_resources:
+      use_connector_defaults: false
+      main:
+        cpu: {request: 100m, limit: "1"}
+        memory: {request: 256Mi, limit: 2Gi}
+      replication:
+        cpu: {request: 100m, limit: 500m}
+        memory: {request: 512Mi, limit: 2Gi}
+
+data_streaming:
+  production:
+    master_replicas: 2
+    master_heap: 1g
+    master_memory_request: 1536Mi
+    master_memory_limit: 2Gi
+    worker_replicas: 2
+    worker_heap: 8g
+    worker_memory_request: 10Gi
+    worker_memory_limit: 12Gi
+  development:
+    master_replicas: 1
+    master_heap: 1g
+    master_memory_request: 1536Mi
+    master_memory_limit: 2Gi
+    worker_replicas: 1
+    worker_heap: 5g
+    worker_memory_request: 6Gi
+    worker_memory_limit: 8Gi
+
+services_metrics:
+  production:
+    retention: 90d
+    retention_size: 90GB
+  development:
+    retention: 15d
+    retention_size: 20GB
+
+services_logs:
+  production:
+    retention: 720h
+    storage: 20Gi
+    ingestion_rate_mb: 16
+    ingestion_burst_mb: 32
+    cpu_request: 500m
+    memory_request: 1Gi
+    memory_limit: 4Gi
+    alloy_cpu_request: 50m
+    alloy_memory_request: 128Mi
+    alloy_memory_limit: 512Mi
+  development:
+    retention: 168h
+    storage: 10Gi
+    ingestion_rate_mb: 8
+    ingestion_burst_mb: 16
+    cpu_request: 100m
+    memory_request: 256Mi
+    memory_limit: 1Gi
+    alloy_cpu_request: 20m
+    alloy_memory_request: 64Mi
+    alloy_memory_limit: 256Mi
+
+data_analysis:
+  production:
+    lightdash_max_replicas: 3
+  development:
+    lightdash_max_replicas: 1
+
+data_mcp_hub:
+  production:
+    gateway_replicas: 2
+    gateway_cpu_request: 200m
+    gateway_memory_request: 256Mi
+    gateway_memory_limit: 1Gi
+  development:
+    gateway_replicas: 1
+    gateway_cpu_request: 50m
+    gateway_memory_request: 128Mi
+    gateway_memory_limit: 512Mi

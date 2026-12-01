@@ -1,0 +1,91 @@
+"""Wizard: warehouse connection settings, config file keys and the backup notice."""
+from types import SimpleNamespace
+
+import pytest
+
+import cli.main as cli_main
+from cli.config import FINOPS_CONFIG_KEYS, WAREHOUSE_CONFIG_KEYS
+from utils.customer_secret_manager_operations import CustomerSecretManager
+
+
+def _manager(config=None):
+    manager = cli_main.DeploymentManager.__new__(cli_main.DeploymentManager)
+    manager.state = SimpleNamespace(config=dict(config or {}))
+    return manager
+
+
+def _answers(monkeypatch, values):
+    asked = []
+
+    def text(prompt, default="", validate=None):
+        asked.append(prompt)
+        return values.get(prompt, default)
+
+    def hidden(prompt, default=""):
+        asked.append(prompt)
+        return values.get(prompt, default)
+
+    monkeypatch.setattr(cli_main, "safe_input", text)
+    monkeypatch.setattr(cli_main, "safe_input_long_credential", hidden)
+    return asked
+
+
+def test_bigquery_asks_no_warehouse_connection(monkeypatch):
+    asked = _answers(monkeypatch, {})
+    secrets = {"data_warehouse_platform": "bigquery"}
+    _manager()._collect_warehouse_connection(secrets)
+    assert asked == [] and secrets == {"data_warehouse_platform": "bigquery"}
+
+
+def test_redshift_settings_are_collected_and_remembered(monkeypatch):
+    _answers(monkeypatch, {
+        "Enter Redshift host:": "rs.example.com",
+        "Enter Redshift database:": "analytics",
+        "Enter Redshift user:": "loader",
+        "Enter Redshift password (input hidden):": "s3cret",
+    })
+    manager = _manager()
+    secrets = {"data_warehouse_platform": "redshift"}
+    manager._collect_warehouse_connection(secrets)
+    assert secrets["redshift_host"] == "rs.example.com" and secrets["redshift_port"] == "5439"
+    assert manager.state.config["secrets_redshift_database"] == "analytics"
+
+    asked_again = _answers(monkeypatch, {})
+    again = {"data_warehouse_platform": "redshift"}
+    manager._collect_warehouse_connection(again)
+    assert asked_again == [] and again["redshift_password"] == "s3cret"
+
+
+def test_snowflake_password_is_optional(monkeypatch):
+    _answers(monkeypatch, {
+        "Enter Snowflake account identifier:": "acme-xy12345",
+        "Enter Snowflake user:": "loader",
+        "Enter Snowflake warehouse:": "COMPUTE_WH",
+        "Enter Snowflake database:": "ANALYTICS",
+    })
+    manager = _manager()
+    secrets = {"data_warehouse_platform": "snowflake"}
+    manager._collect_warehouse_connection(secrets)
+    assert secrets["snowflake_password"] == ""
+    assert "secrets_snowflake_password" not in manager.state.config
+
+
+@pytest.mark.parametrize("platform", ["snowflake", "redshift"])
+def test_collected_fields_are_known_to_the_generator_and_the_config_file(platform):
+    known = CustomerSecretManager.__new__(CustomerSecretManager)
+    known.data_warehouse_platform = platform
+    known._initialize_optional_parameters({})
+    for key, *_ in cli_main.DeploymentManager.WAREHOUSE_CONNECTION_FIELDS[platform]:
+        assert hasattr(known, key), key
+        assert key in WAREHOUSE_CONFIG_KEYS, key
+
+
+def test_finops_config_keys_match_the_wizard_state_keys():
+    assert {f"finops_{key}" for key in FINOPS_CONFIG_KEYS} == set(cli_main.DeploymentManager.FINOPS_KEYS)
+
+
+def test_backup_notice_names_what_is_not_backed_up(capsys):
+    _manager()._display_backup_notice()
+    out = capsys.readouterr().out
+    for word in ("Backups are not configured", "fast2dev-global-psql", "vault-init", "RustFS"):
+        assert word in out

@@ -1,0 +1,8 @@
+f2d-data-streaming:
+  streaming: true
+f2d-data-streaming-trends:
+  streaming: true
+f2d-data-analysis:
+  bi: superset
+f2d-bigquery:
+  warehouse: bigquery

@@ -1,0 +1,253 @@
+# +docs:section=Global
+## Fast2.Dev Deployment
+# Helm deployment values for Service.
+# Helm Chart name: {{ raw_chart_name }}
+# Helm Chart repo: {{ raw_chart_repo }}
+# Helm Chart version {{ raw_chart_version }}
+
+{% if cert_provider == "letsencrypt-cloudflare" %}
+manifests:
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: hashicorp-cloudflare-api-token
+      namespace: cert-manager
+    spec:
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: cloudflare-api-token
+        creationPolicy: Owner
+      data:
+        - secretKey: cloudflare-api-token
+          remoteRef:
+            key: data-infrastructure-service/cert-manager
+            property: api_token
+  - apiVersion: cert-manager.io/v1
+    kind: ClusterIssuer
+    metadata:
+      name: lets-encrypt-issuer
+    spec:
+      acme:
+        server: {% if secrets_cert_staging == "true" %}https://acme-staging-v02.api.letsencrypt.org/directory{% else %}https://acme-v02.api.letsencrypt.org/directory{% endif %}
+        email: {{ secrets_cert_email | default(user_email) }}
+        privateKeySecretRef:
+          name: lets-encrypt-issuer-account-key
+        solvers:
+        - dns01:
+            cloudflare:
+              apiTokenSecretRef:
+                name: cloudflare-api-token
+                key: cloudflare-api-token
+          selector:
+            dnsZones:
+            - "{{ domain_name }}"
+{% elif cert_provider == "letsencrypt-pdns" %}
+manifests:
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: hashicorp-pdns-api-key
+      namespace: cert-manager
+    spec:
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: pdns-api-key
+        creationPolicy: Owner
+      data:
+        - secretKey: pdns-api-url
+          remoteRef:
+            key: data-infrastructure-service/cert-manager
+            property: api_url
+        - secretKey: pdns-api-key
+          remoteRef:
+            key: data-infrastructure-service/cert-manager
+            property: api_key
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRole
+    metadata:
+      name: cert-manager-webhook-pdns-flowcontrol
+    rules:
+      - apiGroups:
+          - flowcontrol.apiserver.k8s.io
+        resources:
+          - flowschemas
+          - prioritylevelconfigurations
+        verbs:
+          - watch
+          - list
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRoleBinding
+    metadata:
+      name: cert-manager-webhook-pdns-flowcontrol
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: cert-manager-webhook-pdns-flowcontrol
+    subjects:
+      - apiGroup: ""
+        kind: ServiceAccount
+        name: cert-manager-webhook-pdns
+        namespace: cert-manager
+  - apiVersion: cert-manager.io/v1
+    kind: ClusterIssuer
+    metadata:
+      name: lets-encrypt-issuer
+    spec:
+      acme:
+        server: {% if secrets_cert_staging == "true" %}https://acme-staging-v02.api.letsencrypt.org/directory{% else %}https://acme-v02.api.letsencrypt.org/directory{% endif %}
+        email: {{ secrets_cert_email | default(user_email) }}
+        privateKeySecretRef:
+          name: lets-encrypt-issuer-account-key
+        solvers:
+        - dns01:
+            webhook:
+              groupName: {{ pdns_webhook_group_name or 'pdns.acme.' ~ customer_main_domain }}
+              solverName: pdns
+              config:
+                host: "{{ secrets_cert_api_url }}"
+                apiKeySecretRef:
+                  name: pdns-api-key
+                  key: pdns-api-key
+                serverID: localhost
+          selector:
+            dnsZones:
+            - "{{ domain_name }}"
+{% elif cert_provider == "letsencrypt-google" %}
+manifests:
+  - apiVersion: cert-manager.io/v1
+    kind: ClusterIssuer
+    metadata:
+      name: lets-encrypt-issuer
+    spec:
+      acme:
+        server: {% if secrets_cert_staging == "true" %}https://acme-staging-v02.api.letsencrypt.org/directory{% else %}https://acme-v02.api.letsencrypt.org/directory{% endif %}
+        email: {{ secrets_cert_email | default(user_email) }}
+        privateKeySecretRef:
+          name: lets-encrypt-issuer-account-key
+        solvers:
+        - dns01:
+            cloudDNS:
+              project: "{{ project_id }}"
+          selector:
+            dnsZones:
+            - "{{ domain_name }}"
+{% elif cert_provider == "letsencrypt-route53" %}
+manifests:
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: hashicorp-aws-route53-credentials
+      namespace: cert-manager
+    spec:
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: aws-route53-credentials
+        creationPolicy: Owner
+      data:
+        - secretKey: aws-access-key-id
+          remoteRef:
+            key: data-infrastructure-service/cert-manager
+            property: access_key_id
+        - secretKey: aws-secret-access-key
+          remoteRef:
+            key: data-infrastructure-service/cert-manager
+            property: secret_access_key
+  - apiVersion: cert-manager.io/v1
+    kind: ClusterIssuer
+    metadata:
+      name: lets-encrypt-issuer
+    spec:
+      acme:
+        server: {% if secrets_cert_staging == "true" %}https://acme-staging-v02.api.letsencrypt.org/directory{% else %}https://acme-v02.api.letsencrypt.org/directory{% endif %}
+        email: {{ secrets_cert_email | default(user_email) }}
+        privateKeySecretRef:
+          name: lets-encrypt-issuer-account-key
+        solvers:
+        - dns01:
+            route53:
+              region: {{ secrets_cert_region | default("us-east-1") }}
+              accessKeyIDSecretRef:
+                name: aws-route53-credentials
+                key: aws-access-key-id
+              secretAccessKeySecretRef:
+                name: aws-route53-credentials
+                key: aws-secret-access-key
+          selector:
+            dnsZones:
+            - "{{ domain_name }}"
+{% elif cert_provider == "letsencrypt-azure" %}
+manifests:
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: hashicorp-azure-dns-credentials
+      namespace: cert-manager
+    spec:
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: azure-dns-credentials
+        creationPolicy: Owner
+      data:
+        - secretKey: azure-client-id
+          remoteRef:
+            key: data-infrastructure-service/cert-manager
+            property: client_id
+        - secretKey: azure-client-secret
+          remoteRef:
+            key: data-infrastructure-service/cert-manager
+            property: client_secret
+        - secretKey: azure-subscription-id
+          remoteRef:
+            key: data-infrastructure-service/cert-manager
+            property: subscription_id
+        - secretKey: azure-tenant-id
+          remoteRef:
+            key: data-infrastructure-service/cert-manager
+            property: tenant_id
+  - apiVersion: cert-manager.io/v1
+    kind: ClusterIssuer
+    metadata:
+      name: lets-encrypt-issuer
+    spec:
+      acme:
+        server: {% if secrets_cert_staging == "true" %}https://acme-staging-v02.api.letsencrypt.org/directory{% else %}https://acme-v02.api.letsencrypt.org/directory{% endif %}
+        email: {{ secrets_cert_email | default(user_email) }}
+        privateKeySecretRef:
+          name: lets-encrypt-issuer-account-key
+        solvers:
+        - dns01:
+            azureDNS:
+              clientIDSecretRef:
+                name: azure-dns-credentials
+                key: azure-client-id
+              clientSecretSecretRef:
+                name: azure-dns-credentials
+                key: azure-client-secret
+              subscriptionIDSecretRef:
+                name: azure-dns-credentials
+                key: azure-subscription-id
+              tenantIDSecretRef:
+                name: azure-dns-credentials
+                key: azure-tenant-id
+          selector:
+            dnsZones:
+            - "{{ domain_name }}"
+{% elif cert_provider == "selfsigned" %}
+manifests:
+  - apiVersion: cert-manager.io/v1
+    kind: ClusterIssuer
+    metadata:
+      name: "{{ customer }}-selfsigned-issuer"
+    spec:
+      selfSigned: {}
+{% else %}
+manifests: []
+{% endif %}

@@ -1,0 +1,82 @@
+postgresql_values.yaml
+oauth2proxy_values.yaml
+dh_prerequisites_values.yaml
+eck_es_values.yaml
+eck_operator_values.yaml
+dh_values.yaml
+operator_values.yaml
+values.yaml
+values_extra.yaml
+alerts_cm.yaml
+dashboard_cm.yaml
+terraform/google_cloud/terragrunt/bi-platform/terragrunt.hcl
+terraform/google_cloud/terragrunt/bi-platform/root.hcl
+terraform/google_cloud/terragrunt/bi-platform/env.yaml
+terraform/google_cloud/terragrunt/bi-platform/backend.tf
+*.log
+.*.txt
+.*.py
+__pycache__/
+.terragrunt-cache/*
+*/.terragrunt-cache/*
+.deprecated*/
+.development*/
+*_realm.json
+launch_*/
+package-lock.json
+rsa_key.p8
+rsa_key.pub
+utils/development/*.py
+cli/deployment_configuration.yaml
+local_environment/*
+terraform/aws_cloud/helm/external-dns/*
+terraform/aws_cloud/terragrunt/backend.tf
+terraform/aws_cloud/terragrunt/defaults.yaml
+terraform/aws_cloud/terragrunt/env.yaml
+terraform/aws_cloud/terragrunt/terragrunt.hcl
+terraform/google_cloud/terragrunt/backend.tf
+terraform/google_cloud/terragrunt/defaults.yaml
+terraform/google_cloud/terragrunt/env.yaml
+terraform/google_cloud/terragrunt/terragrunt.hcl
+.development_README.MD
+cli/state/deployment_state.json
+.vscode/
+.DS_Store
+.tmp_git/
+# Google Cloud authentication cache files
+**/gke_gcloud_auth_plugin_cache
+# Local files
+.local/
+# Ignore new_values.yaml files in any nested directory
+**/new_values.yaml
+!charts/data_services_charts/data_replication/airbyte_chart/
+!charts/data_services_charts/data_replication/airbyte_chart/**
+!charts/data_services_charts/data_replication/airbyte_chart/**/values.yaml
+# The CI/CD WorkflowTemplates chart's values.yaml is source, not a rendered
+# artifact: it carries the runner/BI image refs the installer validates and
+# deploys. An untracked copy silently diverges and can reintroduce a wrong
+# registry (see the docker.io runner incident).
+!charts/data_services_charts/argo_workflows/workflow_templates/values.yaml
+!charts/data_services_charts/data_mcp_hub/hub/values.yaml
+!charts/data_services_charts/data_control_plane/values.yaml
+!charts/data_services_charts/data_streaming/seatunnel/values.yaml
+metrics_values.yaml
+pdns_webhook_values.yaml
+kafka_values.yaml
+opensearch_values.yaml
+loki_values.yaml
+alloy_values.yaml
+alloy_events_values.yaml
+deploy_values.yaml
+sa_key.txt
+sa_name.txt
+kubeconfig
+external_ip_traefik.txt
+dns_zone_*.txt
+terraform/*/terragrunt/bi-platform/backend.tf
+terraform/*/terragrunt/bi-platform/root.hcl
+terraform/*/terragrunt/bi-platform/env.yaml
+terraform/*/terragrunt/defaults.yaml
+charts/data_services_charts/data_lakehouse/
+charts/data_services_charts/data_studio/
+deployers/services/data_services/11.0_data_lakehouse.py

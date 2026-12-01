@@ -1,0 +1,21 @@
+version: 2
+models:
+  - name: fast2dev_bq_storage_by_dataset
+    description: Current storage size and monthly cost forecast per dataset under logical and physical billing.
+    columns:
+      - name: project_id
+        description: Project
+      - name: dataset_id
+        description: Dataset
+      - name: logical_gib
+        description: Logical size in GiB
+      - name: physical_gib
+        description: Physical (compressed) size in GiB
+      - name: logical_cost_monthly_forecast
+        description: Monthly cost on logical billing
+      - name: physical_cost_monthly_forecast
+        description: Monthly cost on physical billing
+      - name: prefer_physical_pricing_model
+        description: True when physical billing would be cheaper
+      - name: pricing_model_cost_difference
+        description: Difference between the two monthly forecasts

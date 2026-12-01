@@ -1,0 +1,5 @@
+requests>=2.31.0
+python-json-logger>=2.0.7
+pyyaml>=6.0.1
+argparse>=1.4.0
+hvac>=2.3.0  # For HashiCorp Vault interactions 

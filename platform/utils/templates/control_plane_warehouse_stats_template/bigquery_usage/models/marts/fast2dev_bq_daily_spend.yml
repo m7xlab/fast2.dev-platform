@@ -1,0 +1,25 @@
+version: 2
+models:
+  - name: fast2dev_bq_daily_spend
+    description: BigQuery spend per day and category from the billing export, once per report time zone. Includes streaming inserts.
+    columns:
+      - name: time_zone
+        description: "Time zone the dates are in: America/Los_Angeles (Google billing time, as the Cloud billing console) or the report time zone. Each row exists once per time zone, so always filter on one."
+        data_tests: [not_null]
+      - name: time_zone_label
+        description: "Readable time zone name, e.g. Billing (Pacific)"
+      - name: day
+        description: Usage day in the row's time zone
+        data_tests: [not_null]
+      - name: cost_category
+        description: compute, storage, streaming or other
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['compute', 'storage', 'streaming', 'other']
+      - name: currency
+        description: Billing currency from the export
+      - name: cost
+        description: Cost before credits
+      - name: net_cost
+        description: Cost after credits

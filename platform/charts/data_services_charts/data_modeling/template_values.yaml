@@ -1,0 +1,1167 @@
+## Fast2.Dev Deployment 
+# Helm deployment values for Service.
+# Helm Chart name: {{ chart_name }}
+# Helm Chart repo: {{ chart_repo }}
+# Helm Chart version {{ chart_version }}
+{%- raw %}
+# fullnameOverride and nameOverride distinguishes blank strings, null values,
+# and non-blank strings. For more details, see the configuration reference.
+fullnameOverride: "data-modeling-ide-hub"
+# enabled is ignored by the jupyterhub chart itself, but a chart depending on
+# the jupyterhub chart conditionally can make use this config option as the
+# condition.
+enabled:
+# custom can contain anything you want to pass to the hub pod, as all passed
+# Helm template values will be made available there.
+custom: {}
+# imagePullSecret is configuration to create a k8s Secret that Helm chart's pods
+# can get credentials from to pull their images.
+imagePullSecret:
+  create: false
+  automaticReferenceInjection: true
+  registry:
+  username:
+  password:
+  email:
+# imagePullSecrets is configuration to reference the k8s Secret resources the
+# Helm chart's pods can get credentials from to pull their images.
+imagePullSecrets: []
+# hub relates to the hub pod, responsible for running JupyterHub, its configured
+# Authenticator class KubeSpawner, and its configured Proxy class
+# ConfigurableHTTPProxy. KubeSpawner creates the user pods, and
+# ConfigurableHTTPProxy speaks with the actual ConfigurableHTTPProxy server in
+# the proxy pod.
+{%- endraw %}
+hub:
+  revisionHistoryLimit: 31
+  config:
+    Authenticator:
+      enable_auth_state: true
+{%- if airflow_mcp_enabled or mcp_hub_enabled %}
+      auth_refresh_age: 60
+{%- endif %}
+      auto_login: true
+      auto_login_oauth2_authorize: true
+    GenericOAuthenticator:
+      client_id: {{ oauth_client_id }}
+      client_secret: {{ oauth_client_secret }}
+      oauth_callback_url: {{ oauth_callback_url }}
+      authorize_url: {{ oauth_auth_url }}
+      token_url: {{ oauth_token_url }}
+      userdata_url: {{ oauth_userinfo_url }}
+      login_service: keycloak
+      username_claim: email
+      scope: ["openid", "email", "profile", "offline_access"]
+      claim_groups_key: groups
+      allowed_groups:
+        - User
+      admin_groups:
+        - Admin
+      manage_groups: True
+    JupyterHub:
+      authenticator_class: generic-oauth
+{%- raw %}
+  service:
+    type: ClusterIP
+    annotations: {}
+    ports:
+      nodePort:
+    extraPorts: []
+    loadBalancerIP:
+  baseUrl: /
+{%- endraw %}
+  cookieSecret: {{ oauth_client_secret_token }}
+{%- raw %}
+  initContainers: []
+  nodeSelector: {}
+  tolerations: []
+  concurrentSpawnLimit: 64
+  consecutiveFailureLimit: 5
+  activeServerLimit:
+  deploymentStrategy:
+    type: RollingUpdate
+{%- endraw %}
+  db:
+    type: postgres
+    url: postgresql+psycopg2://{{ data_modeling_psql_username }}:{{ data_modeling_psql_password }}@{{ data_modeling_psql_host }}:{{ data_modeling_psql_port }}/{{ data_modeling_psql_database }}?sslmode=prefer
+{%- raw %}
+  labels:
+    fast2dev: data-modeling
+  annotations: {}
+  command: []
+  args: []
+  extraConfig:
+    code_spawner.py: |
+      from kubespawner.spawner import KubeSpawner
+      from jupyterhub.spawner import _quote_safe
+
+      CODE_SERVER_PORT = 8080
+      # Must match initialization.sh: extensions + User/settings live here, not
+      # in notebook_dir (that is the workspace / git clone).
+      CODE_SERVER_USER_DATA_DIR = "/home/coder/.local/share/code-server"
+
+      class VSCodeKubeSpawner(KubeSpawner):
+          def get_args(self):
+              # `code` is the default:true profile, so an options-less spawn lands here too.
+              if self.user_options.get("profile", "code") != "code":
+                  return super().get_args()
+              args = ["--auth", "none", "--disable-telemetry"]
+              args += ["--bind-addr", f"127.0.0.1:{CODE_SERVER_PORT}"]
+              args += ["--user-data-dir", CODE_SERVER_USER_DATA_DIR]
+              args += ["--extensions-dir", f"{CODE_SERVER_USER_DATA_DIR}/extensions"]
+              if self.debug:
+                  args += ["-vvv"]
+              args.extend(self.args)
+              return args
+
+      c.JupyterHub.spawner_class = VSCodeKubeSpawner
+{%- endraw %}
+    code_settings.py: |
+      c.JupyterHub.authenticate_prometheus = False
+      c.JupyterHub.tornado_settings = {
+          'headers': {
+              'Content-Security-Policy': "frame-ancestors 'self' {{ customer_root_domain }} login.{{ customer_root_domain }}"
+        }
+      }
+      c.KubeSpawner.delete_pvc = False
+{%- if airflow_mcp_enabled or mcp_hub_enabled %}
+    keycloak_token_refresh.py: |
+      import base64
+      import json
+      import time
+
+      KEYCLOAK_REFRESH_MARGIN_SECONDS = 120
+
+      def _access_token_exp(access_token):
+          try:
+              payload = access_token.split(".")[1]
+              payload += "=" * (-len(payload) % 4)
+              return int(json.loads(base64.urlsafe_b64decode(payload)).get("exp", 0))
+          except (AttributeError, IndexError, ValueError, TypeError):
+              return 0
+
+      async def keycloak_refresh_user_hook(authenticator, user, auth_state):
+          if not auth_state or not auth_state.get("refresh_token"):
+              return None
+          if _access_token_exp(auth_state.get("access_token")) - time.time() > KEYCLOAK_REFRESH_MARGIN_SECONDS:
+              return None
+          refresh_token = auth_state["refresh_token"]
+          try:
+              token_info = await authenticator.get_token_info(
+                  None, authenticator.build_refresh_token_request_params(refresh_token)
+              )
+          except Exception as e:
+              authenticator.log.info(f"Keycloak refresh failed for {user.name}: {e}")
+              return None
+          if not token_info.get("refresh_token"):
+              token_info["refresh_token"] = refresh_token
+          return await authenticator._token_to_auth_model(token_info)
+
+      c.GenericOAuthenticator.refresh_user_hook = keycloak_refresh_user_hook
+{%- endif %}
+  extraFiles: {}
+  extraEnv: {}
+  extraContainers: []
+{%- if cloud_provider == "self-managed" and dns_provider == "coredns" %}
+  extraVolumes:
+    - name: ca-certs
+      csi:
+        driver: csi.cert-manager.io
+        readOnly: true
+        volumeAttributes:
+          # This enables the trust functionality
+          csi.cert-manager.io/issuer-name: {{ customer }}-ca-issuer
+          csi.cert-manager.io/issuer-kind: ClusterIssuer
+          # Important: This enables trust mode specifically
+          csi.cert-manager.io/mount-as: trusted-ca
+          csi.cert-manager.io/fs-group: "1000"
+{%- else %}
+  extraVolumes: []
+{%- endif %}
+{%- if cloud_provider == "self-managed" and dns_provider == "coredns" %}
+  extraVolumeMounts:
+    - name: ca-certs
+      mountPath: /etc/ssl/certs
+      readOnly: false
+{%- else %}
+  extraVolumeMounts: []
+{%- endif %}
+{%- raw %}
+  image:
+    name: quay.io/jupyterhub/k8s-hub
+    tag: "4.4.5"
+    pullPolicy:
+    pullSecrets: []
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+  podSecurityContext:
+    runAsNonRoot: true
+    fsGroup: 1000
+    seccompProfile:
+      type: "RuntimeDefault"
+  containerSecurityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
+  lifecycle: {}
+{%- endraw %}
+{%- if airflow_mcp_enabled or mcp_hub_enabled %}
+  loadRoles:
+    server:
+      description: "Post activity, access own server, read own auth_state for MCP tokens"
+      scopes:
+        - users:activity!user
+        - access:servers!server
+        - admin:auth_state!user
+{%- else %}
+  loadRoles: {}
+{%- endif %}
+{%- raw %}
+  services: {}
+  pdb:
+    enabled: false
+    maxUnavailable:
+    minAvailable: 1
+  networkPolicy:
+    enabled: false
+    ingress: []
+    egress: []
+    egressAllowRules:
+      cloudMetadataServer: true
+      dnsPortsCloudMetadataServer: true
+      dnsPortsKubeSystemNamespace: true
+      dnsPortsPrivateIPs: true
+      nonPrivateIPs: true
+      privateIPs: true
+    interNamespaceAccessLabels: ignore
+    allowedIngressPorts: []
+  allowNamedServers: true
+  # Users can keep one server per flavour running concurrently (code + jlab + headroom).
+  namedServerLimitPerUser: 5
+  authenticatePrometheus:
+  redirectToServer:
+  shutdownOnLogout:
+  templatePaths: []
+  templateVars: {}
+  livenessProbe:
+    # The livenessProbe's aim to give JupyterHub sufficient time to startup but
+    # be able to restart if it becomes unresponsive for ~5 min.
+    enabled: true
+    initialDelaySeconds: 300
+    periodSeconds: 10
+    failureThreshold: 30
+    timeoutSeconds: 3
+  readinessProbe:
+    # The readinessProbe's aim is to provide a successful startup indication,
+    # but following that never become unready before its livenessProbe fail and
+    # restarts it if needed. To become unready following startup serves no
+    # purpose as there are no other pod to fallback to in our non-HA deployment.
+    enabled: true
+    initialDelaySeconds: 0
+    periodSeconds: 2
+    failureThreshold: 1000
+    timeoutSeconds: 1
+  existingSecret: ""
+  serviceAccount:
+    create: true
+    name:
+    annotations: {}
+  extraPodSpec: {}
+
+rbac:
+  create: true
+
+# proxy relates to the proxy pod, the proxy-public service, and the autohttps
+# pod and proxy-http service.
+{%- endraw %}
+proxy:
+  secretToken: {{ oauth_client_secret_token }}
+{%- raw %}
+  annotations: {}
+  deploymentStrategy:
+    ## type: Recreate
+    ## - JupyterHub's interaction with the CHP proxy becomes a lot more robust
+    ##   with this configuration. To understand this, consider that JupyterHub
+    ##   during startup will interact a lot with the k8s service to reach a
+    ##   ready proxy pod. If the hub pod during a helm upgrade is restarting
+    ##   directly while the proxy pod is making a rolling upgrade, the hub pod
+    ##   could end up running a sequence of interactions with the old proxy pod
+    ##   and finishing up the sequence of interactions with the new proxy pod.
+    ##   As CHP proxy pods carry individual state this is very error prone. One
+    ##   outcome when not using Recreate as a strategy has been that user pods
+    ##   have been deleted by the hub pod because it considered them unreachable
+    ##   as it only configured the old proxy pod but not the new before trying
+    ##   to reach them.
+    type: Recreate
+    ## rollingUpdate:
+    ## - WARNING:
+    ##   This is required to be set explicitly blank! Without it being
+    ##   explicitly blank, k8s will let eventual old values under rollingUpdate
+    ##   remain and then the Deployment becomes invalid and a helm upgrade would
+    ##   fail with an error like this:
+    ##
+    ##     UPGRADE FAILED
+    ##     Error: Deployment.apps "proxy" is invalid: spec.strategy.rollingUpdate: Forbidden: may not be specified when strategy `type` is 'Recreate'
+    ##     Error: UPGRADE FAILED: Deployment.apps "proxy" is invalid: spec.strategy.rollingUpdate: Forbidden: may not be specified when strategy `type` is 'Recreate'
+    rollingUpdate:
+  # service relates to the proxy-public service
+  service:
+    type: ClusterIP
+    labels: {}
+    annotations: {}
+    nodePorts:
+      http:
+      https:
+    disableHttpPort: false
+    extraPorts: []
+    loadBalancerIP:
+    loadBalancerSourceRanges: []
+  # chp relates to the proxy pod, which is responsible for routing traffic based
+  # on dynamic configuration sent from JupyterHub to CHP's REST API.
+  chp:
+    revisionHistoryLimit:
+    containerSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 65534 # nobody user
+      runAsGroup: 65534 # nobody group
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
+      seccompProfile:
+        type: "RuntimeDefault"
+    image:
+      name: quay.io/jupyterhub/configurable-http-proxy
+      # tag is automatically bumped to new patch versions by the
+      # watch-dependencies.yaml workflow.
+      #
+      tag: "5.4.0" # https://github.com/jupyterhub/configurable-http-proxy/tags
+      pullPolicy:
+      pullSecrets: []
+    extraCommandLineFlags: []
+    livenessProbe:
+      enabled: true
+      initialDelaySeconds: 60
+      periodSeconds: 10
+      failureThreshold: 30
+      timeoutSeconds: 3
+    readinessProbe:
+      enabled: true
+      initialDelaySeconds: 0
+      periodSeconds: 2
+      failureThreshold: 1000
+      timeoutSeconds: 1
+    resources: {}
+    defaultTarget:
+    errorTarget:
+    extraEnv: {}
+    nodeSelector: {}
+    tolerations: []
+    networkPolicy:
+      enabled: false
+      ingress: []
+      egress: []
+      egressAllowRules:
+        cloudMetadataServer: true
+        dnsPortsCloudMetadataServer: true
+        dnsPortsKubeSystemNamespace: true
+        dnsPortsPrivateIPs: true
+        nonPrivateIPs: true
+        privateIPs: true
+      interNamespaceAccessLabels: ignore
+      allowedIngressPorts: [http, https]
+    pdb:
+      enabled: false
+      maxUnavailable:
+      minAvailable: 1
+    extraPodSpec: {}
+  # traefik relates to the autohttps pod, which is responsible for TLS
+  # termination when proxy.https.type=letsencrypt.
+  traefik:
+    revisionHistoryLimit:
+    containerSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 65534 # nobody user
+      runAsGroup: 65534 # nobody group
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
+      seccompProfile:
+        type: "RuntimeDefault"
+    image:
+      name: traefik
+      # tag is automatically bumped to new patch versions by the
+      # watch-dependencies.yaml workflow.
+      #
+      tag: "v3.6.12" # ref: https://hub.docker.com/_/traefik?tab=tags
+      pullPolicy:
+      pullSecrets: []
+    hsts:
+      includeSubdomains: false
+      preload: false
+      maxAge: 15724800 # About 6 months
+    resources: {}
+    labels: {}
+    extraInitContainers: []
+    extraEnv: {}
+    extraVolumes: []
+    extraVolumeMounts: []
+    extraStaticConfig: {}
+    extraDynamicConfig: {}
+    nodeSelector: {}
+    tolerations: []
+    extraPorts: []
+    networkPolicy:
+      enabled: false
+      ingress: []
+      egress: []
+      egressAllowRules:
+        cloudMetadataServer: true
+        dnsPortsCloudMetadataServer: true
+        dnsPortsKubeSystemNamespace: true
+        dnsPortsPrivateIPs: true
+        nonPrivateIPs: true
+        privateIPs: true
+      interNamespaceAccessLabels: ignore
+      allowedIngressPorts: [http, https]
+    pdb:
+      enabled: false
+      maxUnavailable:
+      minAvailable: 1
+    serviceAccount:
+      create: true
+      name:
+      annotations: {}
+    extraPodSpec: {}
+  secretSync:
+    containerSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 65534 # nobody user
+      runAsGroup: 65534 # nobody group
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
+      seccompProfile:
+        type: "RuntimeDefault"
+    image:
+      name: quay.io/jupyterhub/k8s-secret-sync
+      tag: "4.4.5"
+      pullPolicy:
+      pullSecrets: []
+    resources: {}
+  labels: {}
+  https:
+    enabled: false
+    type: letsencrypt
+    #type: letsencrypt, manual, offload, secret
+    letsencrypt:
+      contactEmail:
+      # Specify custom server here (https://acme-staging-v02.api.letsencrypt.org/directory) to hit staging LE
+      acmeServer: https://acme-v02.api.letsencrypt.org/directory
+    manual:
+      key:
+      cert:
+    secret:
+      name:
+      key: tls.key
+      crt: tls.crt
+    hosts: []
+
+# singleuser relates to the configuration of KubeSpawner which runs in the hub
+# pod, and its spawning of user pods such as jupyter-myusername.
+singleuser:
+  podNameTemplate:
+  extraTolerations: []
+  nodeSelector: {}
+  extraNodeAffinity:
+    required: []
+    preferred: []
+  extraPodAffinity:
+    required: []
+    preferred: []
+  extraPodAntiAffinity:
+    required: []
+    preferred: []
+  networkTools:
+    image:
+      name: quay.io/jupyterhub/k8s-network-tools
+      tag: "4.4.5"
+      pullPolicy:
+      pullSecrets: []
+    resources: {}
+  cloudMetadata:
+    # block set to true will append a privileged initContainer using the
+    # iptables to block the sensitive metadata server at the provided ip.
+    blockWithIptables: false
+    ip: 169.254.169.254
+  networkPolicy:
+    enabled: false
+    ingress: []
+    egress: []
+    egressAllowRules:
+      cloudMetadataServer: false
+      dnsPortsCloudMetadataServer: true
+      dnsPortsKubeSystemNamespace: true
+      dnsPortsPrivateIPs: true
+      nonPrivateIPs: true
+      privateIPs: false
+    interNamespaceAccessLabels: ignore
+    allowedIngressPorts: []
+  events: true
+  extraAnnotations: {}
+  extraLabels:
+    hub.jupyter.org/network-access-hub: "true"
+  extraFiles:
+    code-server-shim.conf:
+      mountPath: /etc/shim/code-server-shim.conf
+      stringData: |
+        worker_processes 1;
+        pid /tmp/nginx/nginx.pid;
+        error_log /dev/stderr warn;
+        events { worker_connections 2048; }
+        http {
+          access_log off;
+          client_body_temp_path /tmp/nginx/body;
+          proxy_temp_path /tmp/nginx/proxy;
+          fastcgi_temp_path /tmp/nginx/fastcgi;
+          uwsgi_temp_path /tmp/nginx/uwsgi;
+          scgi_temp_path /tmp/nginx/scgi;
+          client_max_body_size 0;
+          large_client_header_buffers 8 64k;
+          client_header_buffer_size 16k;
+          proxy_buffer_size 64k;
+          proxy_buffers 8 64k;
+          proxy_busy_buffers_size 128k;
+          map $http_upgrade $connection_upgrade { default upgrade; '' close; }
+          server {
+            listen 8888;
+            location = __PREFIX__ { return 302 __PREFIX__/; }
+            location __PREFIX__/ {
+              proxy_pass http://127.0.0.1:8080/;
+              proxy_http_version 1.1;
+              proxy_set_header Upgrade $http_upgrade;
+              proxy_set_header Connection $connection_upgrade;
+              proxy_set_header Host $host;
+              proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+              proxy_set_header X-Forwarded-Proto $scheme;
+              proxy_read_timeout 86400s;
+              proxy_send_timeout 86400s;
+              proxy_buffering off;
+            }
+          }
+        }
+  extraEnv:
+    GIT_REPO_URL:
+      valueFrom:
+        secretKeyRef:
+          name: data-modeling-repo-urls
+          key: data_repo_url
+{%- endraw %}
+{%- if superset_mcp_enabled %}
+    SUPERSET_MCP_URL: "{{ superset_mcp_url }}"
+    SUPERSET_MCP_TOKEN_URL: "https://login.{{ customer_root_domain }}/realms/{{ customer }}/protocol/openid-connect/token"
+    SUPERSET_MCP_CLIENT_ID:
+      valueFrom:
+        secretKeyRef:
+          name: data-modeling-bi-sso-secrets
+          key: CLIENT_ID
+          optional: true
+    SUPERSET_MCP_CLIENT_SECRET:
+      valueFrom:
+        secretKeyRef:
+          name: data-modeling-bi-sso-secrets
+          key: CLIENT_SECRET
+          optional: true
+{%- endif %}
+{%- if airflow_mcp_enabled %}
+    AIRFLOW_MCP_URL: "{{ airflow_mcp_url }}"
+    AIRFLOW_MCP_TOKEN_URL: "{{ airflow_mcp_token_url }}"
+{%- endif %}
+{%- if mcp_hub_enabled %}
+    MCP_HUB_URL: "{{ mcp_hub_url }}"
+{%- endif %}
+    MCP_GIT_PROVIDER: "{{ mcp_git_provider }}"
+{%- raw %}
+  lifecycleHooks: {}
+  initContainers: []
+  extraContainers: []
+  allowPrivilegeEscalation: false
+  uid: 1000
+  fsGid: 100
+  serviceAccountName:
+  storage:
+    type: dynamic
+    extraLabels: {}
+    extraVolumes: []
+    extraVolumeMounts: []
+    static:
+      pvcName:
+      subPath: "{username}"
+    capacity: 10Gi
+    homeMountPath: /home/jovyan
+    dynamic:
+      pvcNameTemplate: ide-storage-{username}{servername}
+      volumeNameTemplate: volume-{username}{servername}
+      storageAccessModes: [ReadWriteOnce]
+{%- endraw %}
+  image:
+    name: "{{ data_modeling_app_name }}"
+    tag: "{{ data_modeling_app_version }}"
+    pullPolicy: IfNotPresent
+    pullSecrets: []
+  startTimeout: 300
+{%- if cloud_provider == "self-managed" %}
+  cpu: {}
+  memory: {}
+{%- else %}
+  cpu:
+    limit:
+    guarantee: 2
+  memory:
+    limit:
+    guarantee: 4G
+{%- endif %}
+{%- raw %}
+  extraResource:
+    limits: {}
+    guarantees: {}
+  cmd: jupyterhub-singleuser
+  defaultUrl:
+  extraPodConfig: {}
+{%- endraw %}
+  profileList:
+    - display_name: "VS Code"
+      profile_name: code
+      slug: code
+      default: true
+      kubespawner_override:
+        default_url: /
+        image_pull_policy: IfNotPresent
+        cmd: ""
+        notebook_dir: /home/coder/fast2dev_notebook
+        working_dir: /home/coder/fast2dev_notebook/
+        volume_mounts:
+          - name: volume-{username}{servername}
+            mountPath: /home/coder
+        extra_containers:
+          - name: path-shim
+            image: nginxinc/nginx-unprivileged:1.27-alpine
+            imagePullPolicy: IfNotPresent
+            env:
+              - name: JH_USER
+                value: "{unescaped_username}"
+              - name: JH_SERVER
+                value: "{unescaped_servername}"
+            securityContext:
+              allowPrivilegeEscalation: false
+            volumeMounts:
+              - name: files
+                mountPath: /etc/shim
+            command:
+              - /bin/sh
+              - -c
+              - 'PREFIX=/user/$JH_USER; if [ -n "$JH_SERVER" ]; then PREFIX=$PREFIX/$JH_SERVER; fi; mkdir -p /tmp/nginx; sed "s|__PREFIX__|$PREFIX|g" /etc/shim/code-server-shim.conf > /tmp/nginx.conf; exec nginx -c /tmp/nginx.conf -g "daemon off;"'
+        init_containers:
+          - name: chown-working-dir
+            image: busybox
+            imagePullPolicy: IfNotPresent
+            command: ['sh', '-c', '
+              mkdir -p /home/coder/fast2dev_notebook/ &&
+              chown -R 1000:100 /home/coder/fast2dev_notebook/ &&
+              mkdir -p /home/coder/.ssh &&
+              chown -R 1000:100 /home/coder/.ssh
+              ']
+            volumeMounts:
+              - mountPath: /home/coder/
+                name: volume-{username}{servername}
+          - name: customization
+            image: "{{ data_modeling_app_name }}:{{ data_modeling_app_version }}"
+            imagePullPolicy: IfNotPresent
+            env:
+              - name: SERVICE_URL
+                value: https://open-vsx.org/vscode/gallery
+              - name: ITEM_URL
+                value: https://open-vsx.org/vscode/item
+              - name: GIT_REPO_URL
+                valueFrom:
+                  secretKeyRef:
+                    name: data-modeling-repo-urls
+                    key: data_repo_url
+              - name: GIT_PROVIDER
+                value: "gitlab"
+              - name: GIT_USER_NAME
+                value: "{{ customer }}"
+              - name: GIT_USER_EMAIL
+                value: "{{ git_user_mail }}"
+              - name: CUSTOMER
+                value: "{{ customer }}"
+              - name: JUPYTERHUB_USER
+                value: "{username}"
+              - name: SUPERSET_MCP_URL
+                value: "{{ superset_mcp_url }}"
+              - name: AIRFLOW_MCP_URL
+                value: "{{ airflow_mcp_url }}"
+              - name: MCP_HUB_URL
+                value: "{{ mcp_hub_url }}"
+              - name: MCP_GIT_PROVIDER
+                value: "{{ mcp_git_provider }}"
+              - name: GROUP_ACCESS_TOKEN
+                valueFrom:
+                  secretKeyRef:
+                    name: data-modeling-group-repo-access-secrets
+                    key: PRIVATE-TOKEN
+                    optional: true
+              - name: GROUP_ACCESS_TOKEN_NAME
+                valueFrom:
+                  secretKeyRef:
+                    name: data-modeling-group-repo-access-secrets
+                    key: PRIVATE-TOKEN-NAME
+                    optional: true
+              - name: SSH_PRIVATE_KEY
+                valueFrom:
+                  secretKeyRef:
+                    name: data-modeling-group-repo-deploy-keys
+                    key: private
+                    optional: true
+              - name: SSH_PUBLIC_KEY
+                valueFrom:
+                  secretKeyRef:
+                    name: data-modeling-group-repo-deploy-keys
+                    key: public
+                    optional: true
+            command:
+              - /usr/init/initialization.sh
+            volumeMounts:
+              - name: volume-{username}{servername}
+                mountPath: /home/coder
+          - name: chown-working-dir-finalise
+            image: busybox
+            imagePullPolicy: IfNotPresent
+            command: ['sh', '-c', 'if [ -f "/home/coder/.ssh/id_ed25519" ]; then chown 1000:100 /home/coder/.ssh/id_ed25519 /home/coder/.ssh/id_ed25519.pub /home/coder/.ssh/known_hosts; fi']
+            volumeMounts:
+              - mountPath: /home/coder/
+                name: volume-{username}{servername}
+    - display_name: "JupyterLab"
+      profile_name: jlab
+      slug: jlab
+      default: false
+      kubespawner_override:
+        default_url: /lab
+        image: "{{ data_modeling_jlab_app_name }}:{{ data_modeling_jlab_app_version }}"
+        image_pull_policy: IfNotPresent
+        port: 8888
+        cmd: jupyterhub-singleuser
+        notebook_dir: /home/jovyan
+        working_dir: /home/jovyan
+        environment:
+          SERVICE_URL: https://open-vsx.org/vscode/gallery
+          ITEM_URL: https://open-vsx.org/vscode/item
+          GIT_PROVIDER: "gitlab"
+          GIT_USER_NAME: "{{ customer }}"
+          GIT_USER_EMAIL: "{{ git_user_mail }}"
+          CUSTOMER: "{{ customer }}"
+{%- if superset_mcp_enabled %}
+          SUPERSET_MCP_URL: "{{ superset_mcp_url }}"
+          SUPERSET_MCP_TOKEN_URL: "https://login.{{ customer_root_domain }}/realms/{{ customer }}/protocol/openid-connect/token"
+          SUPERSET_MCP_CLIENT_ID:
+            valueFrom:
+              secretKeyRef:
+                name: data-modeling-bi-sso-secrets
+                key: CLIENT_ID
+                optional: true
+          SUPERSET_MCP_CLIENT_SECRET:
+            valueFrom:
+              secretKeyRef:
+                name: data-modeling-bi-sso-secrets
+                key: CLIENT_SECRET
+                optional: true
+{%- endif %}
+{%- if airflow_mcp_enabled %}
+          AIRFLOW_MCP_URL: "{{ airflow_mcp_url }}"
+          AIRFLOW_MCP_TOKEN_URL: "{{ airflow_mcp_token_url }}"
+{%- endif %}
+{%- if mcp_hub_enabled %}
+          MCP_HUB_URL: "{{ mcp_hub_url }}"
+{%- endif %}
+          MCP_GIT_PROVIDER: "{{ mcp_git_provider }}"
+        init_containers:
+          - name: chown-working-dir
+            image: busybox
+            imagePullPolicy: IfNotPresent
+            command: ['sh', '-c', '
+              mkdir -p /home/jovyan/fast2dev_notebook &&
+              chown -R 1000:100 /home/jovyan/fast2dev_notebook &&
+              mkdir -p /home/jovyan/.ssh &&
+              chown -R 1000:100 /home/jovyan/.ssh
+              ']
+            volumeMounts:
+              - mountPath: /home/jovyan/
+                name: volume-{username}{servername}
+          - name: customization
+            image: "{{ data_modeling_jlab_app_name }}:{{ data_modeling_jlab_app_version }}"
+            imagePullPolicy: IfNotPresent
+            env:
+              - name: GIT_REPO_URL
+                valueFrom:
+                  secretKeyRef:
+                    name: data-modeling-repo-urls
+                    key: data_repo_url
+              - name: GIT_PROVIDER
+                value: "gitlab"
+              - name: GIT_USER_NAME
+                value: "{{ customer }}"
+              - name: GIT_USER_EMAIL
+                value: "{{ git_user_mail }}"
+              - name: CUSTOMER
+                value: "{{ customer }}"
+              - name: JUPYTERHUB_USER
+                value: "{username}"
+              - name: SUPERSET_MCP_URL
+                value: "{{ superset_mcp_url }}"
+              - name: AIRFLOW_MCP_URL
+                value: "{{ airflow_mcp_url }}"
+              - name: MCP_HUB_URL
+                value: "{{ mcp_hub_url }}"
+              - name: MCP_GIT_PROVIDER
+                value: "{{ mcp_git_provider }}"
+              - name: GROUP_ACCESS_TOKEN
+                valueFrom:
+                  secretKeyRef:
+                    name: data-modeling-group-repo-access-secrets
+                    key: PRIVATE-TOKEN
+                    optional: true
+              - name: GROUP_ACCESS_TOKEN_NAME
+                valueFrom:
+                  secretKeyRef:
+                    name: data-modeling-group-repo-access-secrets
+                    key: PRIVATE-TOKEN-NAME
+                    optional: true
+              - name: SSH_PRIVATE_KEY
+                valueFrom:
+                  secretKeyRef:
+                    name: data-modeling-group-repo-deploy-keys
+                    key: private
+                    optional: true
+              - name: SSH_PUBLIC_KEY
+                valueFrom:
+                  secretKeyRef:
+                    name: data-modeling-group-repo-deploy-keys
+                    key: public
+                    optional: true
+            command:
+              - /usr/init/initialization.sh
+            volumeMounts:
+              - name: volume-{username}{servername}
+                mountPath: /home/jovyan
+          - name: chown-working-dir-finalise
+            image: busybox
+            imagePullPolicy: IfNotPresent
+            command: ['sh', '-c', 'if [ -f "/home/jovyan/.ssh/id_ed25519" ]; then chown 1000:100 /home/jovyan/.ssh/id_ed25519 /home/jovyan/.ssh/id_ed25519.pub /home/jovyan/.ssh/known_hosts; fi']
+            volumeMounts:
+              - mountPath: /home/jovyan/
+                name: volume-{username}{servername}
+{%- raw %}
+
+# scheduling relates to the user-scheduler pods and user-placeholder pods.
+scheduling:
+  userScheduler:
+    enabled: true
+    revisionHistoryLimit:
+    replicas: 1
+    logLevel: 4
+    # plugins are configured on the user-scheduler to make us score how we
+    # schedule user pods in a way to help us schedule on the most busy node. By
+    # doing this, we help scale down more effectively. It isn't obvious how to
+    # enable/disable scoring plugins, and configure them, to accomplish this.
+    #
+    # plugins ref: https://kubernetes.io/docs/reference/scheduling/config/#scheduling-plugins-1
+    # migration ref: https://kubernetes.io/docs/reference/scheduling/config/#scheduler-configuration-migrations
+    #
+    plugins:
+      score:
+        # We make use of the default scoring plugins, but we re-enable some with
+        # a new priority, leave some enabled with their lower default priority,
+        # and disable some.
+        #
+        # Below are the default scoring plugins as of 2024-09-23 according to
+        # https://kubernetes.io/docs/reference/scheduling/config/#scheduling-plugins.
+        #
+        # Re-enabled with high priority:
+        # - NodeAffinity
+        # - InterPodAffinity
+        # - NodeResourcesFit
+        # - ImageLocality
+        #
+        # Remains enabled with low default priority:
+        # - TaintToleration
+        # - PodTopologySpread
+        # - VolumeBinding
+        #
+        # Disabled for scoring:
+        # - NodeResourcesBalancedAllocation
+        #
+        disabled:
+          # We disable these plugins (with regards to scoring) to not interfere
+          # or complicate our use of NodeResourcesFit.
+          - name: NodeResourcesBalancedAllocation
+          # Disable plugins to be allowed to enable them again with a different
+          # weight and avoid an error.
+          - name: NodeAffinity
+          - name: InterPodAffinity
+          - name: NodeResourcesFit
+          - name: ImageLocality
+        enabled:
+          - name: NodeAffinity
+            weight: 14631
+          - name: InterPodAffinity
+            weight: 1331
+          - name: NodeResourcesFit
+            weight: 121
+          - name: ImageLocality
+            weight: 11
+    pluginConfig:
+      # Here we declare that we should optimize pods to fit based on a
+      # MostAllocated strategy instead of the default LeastAllocated.
+      - name: NodeResourcesFit
+        args:
+          scoringStrategy:
+            type: MostAllocated
+            resources:
+              - name: cpu
+                weight: 1
+              - name: memory
+                weight: 1
+    containerSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 65534 # nobody user
+      runAsGroup: 65534 # nobody group
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
+      seccompProfile:
+        type: "RuntimeDefault"
+    image:
+      # IMPORTANT: Bumping the minor version of this binary should go hand in
+      #            hand with an inspection of the user-scheduelr's RBAC
+      #            resources that we have forked in
+      #            templates/scheduling/user-scheduler/rbac.yaml.
+      #
+      #            Debugging advice:
+      #
+      #            - Is configuration of kube-scheduler broken in
+      #              templates/scheduling/user-scheduler/configmap.yaml?
+      #
+      #            - Is the kube-scheduler binary's compatibility to work
+      #              against a k8s api-server that is too new or too old?
+      #
+      #            - You can update the GitHub workflow that runs tests to
+      #              include "deploy/user-scheduler" in the k8s namespace report
+      #              and reduce the user-scheduler deployments replicas to 1 in
+      #              dev-config.yaml to get relevant logs from the user-scheduler
+      #              pods. Inspect the "Kubernetes namespace report" action!
+      #
+      #            - Typical failures are that kube-scheduler fails to search for
+      #              resources via its "informers", and won't start trying to
+      #              schedule pods before they succeed which may require
+      #              additional RBAC permissions or that the k8s api-server is
+      #              aware of the resources.
+      #
+      #            - If "successfully acquired lease" can be seen in the logs, it
+      #              is a good sign kube-scheduler is ready to schedule pods.
+      #
+      name: registry.k8s.io/kube-scheduler
+      # tag is automatically bumped to new patch versions by the
+      # watch-dependencies.yaml workflow. The minor version is pinned in the
+      # workflow, and should be updated there if a minor version bump is done
+      # here. We aim to stay around 1 minor version behind the latest k8s
+      # version.
+      #
+      tag: "v1.30.14" # ref: https://github.com/kubernetes/kubernetes/tree/master/CHANGELOG
+      pullPolicy:
+      pullSecrets: []
+    nodeSelector: {}
+    tolerations: []
+    labels: {}
+    annotations: {}
+    pdb:
+      enabled: true
+      maxUnavailable: 1
+      minAvailable:
+    resources: {}
+    serviceAccount:
+      create: true
+      name:
+      annotations: {}
+    extraPodSpec: {}
+  podPriority:
+    enabled: false
+    globalDefault: false
+    defaultPriority: 0
+    imagePullerPriority: -5
+    userPlaceholderPriority: -10
+  userPlaceholder:
+    enabled: true
+    image:
+      name: registry.k8s.io/pause
+      # tag is automatically bumped to new patch versions by the
+      # watch-dependencies.yaml workflow.
+      #
+      # If you update this, also update prePuller.pause.image.tag
+      #
+      tag: "3.10.1"
+      pullPolicy:
+      pullSecrets: []
+    revisionHistoryLimit:
+    replicas: 0
+    labels: {}
+    annotations: {}
+    containerSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 65534 # nobody user
+      runAsGroup: 65534 # nobody group
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
+      seccompProfile:
+        type: "RuntimeDefault"
+    resources: {}
+    extraPodSpec: {}
+  corePods:
+    tolerations:
+      - key: hub.jupyter.org/dedicated
+        operator: Equal
+        value: core
+        effect: NoSchedule
+      - key: hub.jupyter.org_dedicated
+        operator: Equal
+        value: core
+        effect: NoSchedule
+    nodeAffinity:
+      matchNodePurpose: prefer
+  userPods:
+    tolerations:
+      - key: hub.jupyter.org/dedicated
+        operator: Equal
+        value: user
+        effect: NoSchedule
+      - key: hub.jupyter.org_dedicated
+        operator: Equal
+        value: user
+        effect: NoSchedule
+    nodeAffinity:
+      matchNodePurpose: prefer
+
+# prePuller relates to the hook|continuous-image-puller DaemonsSets
+prePuller:
+  revisionHistoryLimit:
+  labels: {}
+  annotations: {}
+  resources: {}
+  containerSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65534 # nobody user
+    runAsGroup: 65534 # nobody group
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
+    seccompProfile:
+      type: "RuntimeDefault"
+  extraTolerations: []
+  # hook relates to the hook-image-awaiter Job and hook-image-puller DaemonSet
+  hook:
+    enabled: false
+    pullOnlyOnChanges: true
+    # image and the configuration below relates to the hook-image-awaiter Job
+    image:
+      name: quay.io/jupyterhub/k8s-image-awaiter
+      tag: "4.4.5"
+      pullPolicy:
+      pullSecrets: []
+    containerSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 65534 # nobody user
+      runAsGroup: 65534 # nobody group
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
+      seccompProfile:
+        type: "RuntimeDefault"
+    podSchedulingWaitDuration: 10
+    nodeSelector: {}
+    tolerations: []
+    resources: {}
+    # Service Account for the hook-image-awaiter Job
+    serviceAccount:
+      create: true
+      name:
+      annotations: {}
+    # Service Account for the hook-image-puller DaemonSet
+    serviceAccountImagePuller:
+      create: true
+      name:
+      annotations: {}
+  continuous:
+    enabled: false
+    serviceAccount:
+      create: true
+      name:
+      annotations: {}
+  pullProfileListImages: true
+  extraImages: {}
+  pause:
+    containerSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 65534 # nobody user
+      runAsGroup: 65534 # nobody group
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
+      seccompProfile:
+        type: "RuntimeDefault"
+    image:
+      name: registry.k8s.io/pause
+      # tag is automatically bumped to new patch versions by the
+      # watch-dependencies.yaml workflow.
+      #
+      # If you update this, also update scheduling.userPlaceholder.image.tag
+      #
+      tag: "3.10.1"
+      pullPolicy:
+      pullSecrets: []
+{%- endraw %}
+ingress:
+  enabled: true
+  ingressClassName: traefik
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: {{ ingress_host }}
+    # cert-manager.io/cluster-issuer: lets-encrypt-issuer
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-ingress-redirect-https@kubernetescrd
+  hosts: [{{ ingress_host }}]
+  pathType: ImplementationSpecific
+  tls: []  # Using Fast2.Dev WildCard Certificate namespace traefik-ingress
+    # - secretName: ide-tls-cert
+    #   hosts:
+    #     - {{ ingress_host }}
+# cull relates to the jupyterhub-idle-culler service, responsible for evicting
+# inactive singleuser pods.
+#
+# The configuration below, except for enabled, corresponds to command-line flags
+# for jupyterhub-idle-culler as documented here:
+# https://github.com/jupyterhub/jupyterhub-idle-culler#as-a-standalone-script
+#
+cull:
+  enabled: true
+  users: true # --cull-users
+  adminUsers: true # --cull-admin-users
+  removeNamedServers: false # --remove-named-servers
+  timeout: 3600 # --timeout
+  every: 600 # --cull-every
+  concurrency: 10 # --concurrency
+  maxAge: 0 # --max-age
+debug:
+  enabled: false
+global:
+  safeToShowValues: false

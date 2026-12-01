@@ -1,0 +1,105 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "airbyte-metrics-fast2dev-ddp.fullname" . }}
+  labels:
+    {{- include "airbyte-metrics-fast2dev-ddp.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "airbyte-metrics-fast2dev-ddp.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "airbyte-metrics-fast2dev-ddp.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: metrics-exporter
+        app.kubernetes.io/part-of: fast2dev
+      annotations:
+        {{- toYaml .Values.podAnnotations | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      {{- if .Values.serviceAccount.create }}
+      serviceAccountName: {{ include "airbyte-metrics-fast2dev-ddp.fullname" . }}
+      {{- else if .Values.serviceAccount.name }}
+      serviceAccountName: {{ .Values.serviceAccount.name }}
+      {{- end }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      terminationGracePeriodSeconds: 10
+      containers:
+        - name: exporter
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: metrics
+              containerPort: {{ .Values.service.port }}
+          env:
+            - name: AIRBYTE_DB_HOST
+              value: {{ .Values.database.host | quote }}
+            - name: AIRBYTE_DB_PORT
+              value: {{ .Values.database.port | quote }}
+            - name: AIRBYTE_DB_SSLMODE
+              value: {{ .Values.database.sslMode | quote }}
+            - name: AIRBYTE_DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.existingSecret.name }}
+                  key: {{ .Values.database.existingSecret.databaseKey }}
+            - name: AIRBYTE_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.existingSecret.name }}
+                  key: {{ .Values.database.existingSecret.userKey }}
+            - name: AIRBYTE_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.existingSecret.name }}
+                  key: {{ .Values.database.existingSecret.passwordKey }}
+            - name: EXPORTER_PORT
+              value: "{{ .Values.service.port }}"
+            - name: METRICS_PREFIX
+              value: {{ .Values.exporter.metricsPrefix | quote }}
+            - name: QUERY_TIMEOUT_SECONDS
+              value: {{ .Values.exporter.queryTimeoutSeconds | quote }}
+            - name: CONNECT_TIMEOUT_SECONDS
+              value: {{ .Values.exporter.connectTimeoutSeconds | quote }}
+            - name: SCRAPE_CACHE_TTL_SECONDS
+              value: {{ .Values.exporter.scrapeCacheTtlSeconds | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.exporter.logLevel | quote }}
+            - name: METRICS_TIMEZONE
+              value: {{ .Values.exporter.metricsTimezone | default "UTC" | quote }}
+            - name: TABLE_HISTORY_DAYS
+              value: {{ .Values.exporter.tableHistoryDays | default 31 | quote }}
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 8
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: metrics
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            medium: Memory

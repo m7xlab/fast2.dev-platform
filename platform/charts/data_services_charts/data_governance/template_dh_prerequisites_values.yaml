@@ -1,0 +1,118 @@
+## Fast2.Dev Deployment 
+# Helm deployment values for Service.
+# Helm Chart name: {{ chart_name }}
+# Helm Chart repo: {{ chart_repo }}
+# Helm Chart version {{ chart_version }}
+{%- raw %}
+# Default configuration for pre-requisites to get you started
+# Copy this file and update to the configuration of choice
+elasticsearch:
+  enabled: false # set this to false, if you want to provide your own ES instance.
+opensearch:
+  enabled: false
+# Official neo4j chart, supports both community and enterprise editions
+# see https://neo4j.com/docs/operations-manual/current/kubernetes/ for more information
+# source: https://github.com/neo4j/helm-charts
+neo4j:
+  enabled: false
+  fullnameOverride: "data-governance-neo4j"
+  config:
+    server.memory.heap.max_size: "512m"  # Default might be too high
+    server.memory.heap.initial_size: "512m"
+    server.memory.pagecache.size: "256m"  # Page cache for data storage
+  resources:
+    cpu: "0.5"
+    memory: "2Gi"
+  neo4j:
+    name: neo4j
+    edition: "community"
+    isClusterEnabled: false
+    acceptLicenseAgreement: "yes"
+    defaultDatabase: "neo4j"
+    passwordFromSecret: data-governance-neo4j-secrets
+    secretName: NEO4J_AUTH
+    # For better security, add password to neo4j-secrets k8s secret with  neo4j-username neo4j-passwordn and NEO4J_AUTH and uncomment below
+    # NEO4J_AUTH: should be composed like so: {Username}/{Password}
+    # passwordFromSecret: neo4j-secrets
+  # Set security context for pod
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 7474
+    runAsGroup: 7474
+    fsGroup: 7474
+    fsGroupChangePolicy: "Always"
+  # Disallow privilegeEscalation on container level
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+  # Services for Neo4j
+  services:
+    # A ClusterIP service with the same name as the Helm Release name should be used for Neo4j Driver connections originating inside the
+    # Kubernetes cluster.
+    # A LoadBalancer Service for external Neo4j driver applications and Neo4j Browser
+    neo4j:
+      enabled: false
+  # Create a volume for neo4j, SSD storage is recommended
+  volumes:
+    data:
+      mode: "defaultStorageClass"
+      defaultStorageClass:
+        requests:
+          storage: 5Gi
+  env:
+    NEO4J_PLUGINS: '["apoc"]'
+mysql:
+  enabled: false
+postgresql:
+  enabled: false
+# Using gcloud-proxy requires the node in a GKE cluster to have Cloud SQL Admin scope,
+# you will need to create a new node and migrate the workload if your current node does not have this scope
+gcloud-sqlproxy:
+  enabled: false
+  # Specify an existing secret holding the cloud-sql service account credentials, if not specify,
+  # the default compute engine service account will be used and it needs to have Cloud SQL Client role
+  existingSecret: ""
+  # The key in the existing secret that stores the credentials
+  existingSecretKey: ""
+  ## the name of the ServiceAccount to be used
+  serviceAccountName: ""
+  # SQL connection settings
+  cloudsql:
+    # MySQL instances:
+    # update with your GCP project, the region of your Cloud SQL instance and the id of your Cloud SQL instance
+    # use port 3306 for MySQL, or other port you set for your SQL instance.
+    instances:
+      # GCP Cloud SQL instance id
+      - instance: ""
+        # GCP project where the instance exists.
+        project: ""
+        # GCP region where the instance exists.
+        region: ""
+        # Port number for the proxy to expose for this instance.
+        port: 3306
+
+cp-helm-charts:
+  enabled: false
+  # Schema registry is under the community license
+  cp-schema-registry:
+    enabled: false
+    kafka:
+      # <<release-name>>-kafka:9092
+      bootstrapServers: "prerequisites-kafka:9092"
+  cp-kafka:
+    enabled: false
+    # Use a pullable tag; 7.5.0 is no longer on Docker Hub
+    image: confluentinc/cp-kafka
+    imageTag: "7.5.13"
+  cp-zookeeper:
+    enabled: false
+  cp-kafka-rest:
+    enabled: false
+  cp-kafka-connect:
+    enabled: false
+  cp-ksql-server:
+    enabled: false
+  cp-control-center:
+    enabled: false
+kafka:
+  enabled: false
+{%- endraw %}

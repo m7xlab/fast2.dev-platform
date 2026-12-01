@@ -1,0 +1,14 @@
+{{/*
+Renders every entry of ``.Values.extraObjects`` (a list of strings containing
+one complete YAML document each). Helm ``tpl`` is applied so the standard
+helpers (``{{ include "control_plane.fullname" . }}``,
+``{{ .Values.foo }}``, ``{{ .Release.Namespace }}`` …) work inside each
+manifest. The list-of-strings shape is required — see the comment block on
+``extraObjects`` in values.yaml.
+
+Mirrors the legacy ``user_console`` chart's ``manifests:`` rendering pattern.
+*/}}
+{{- range .Values.extraObjects }}
+---
+{{ tpl (trim .) $ }}
+{{- end }}

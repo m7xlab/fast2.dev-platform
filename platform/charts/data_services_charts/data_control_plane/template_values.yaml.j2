@@ -1,0 +1,175 @@
+## Rendered by platform/deployers/services/data_services/12.0_control_plane.py
+## The Jinja placeholders below are replaced at deploy time.
+## Keys here mirror services/control_plane/app/config.py Settings fields.
+{%- set base = customer ~ "." ~ domain_name %}
+{%- set host = ingress_host | default(base) %}
+
+nameOverride: ""
+fullnameOverride: "{{ fullname_override | default('') }}"
+namespace: "{{ namespace }}"
+
+image:
+  repository: "{{ image_repository }}"
+  pullPolicy: IfNotPresent
+  tag: "{{ image_version }}"
+
+replicaCount: 1
+
+# Recreate — RWO PVCs cannot Multi-Attach; never use RollingUpdate here.
+strategy:
+  type: Recreate
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+platformMetrics:
+  port: 9100
+  timezone: "Europe/Vilnius"
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: {{ host }}
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-ingress-redirect-https@kubernetescrd
+  hosts:
+    - host: {{ host }}
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  themeBridge:
+    path: /_f2d/theme-bridge
+    annotations:
+      traefik.ingress.kubernetes.io/router.middlewares: traefik-ingress-redirect-https@kubernetescrd
+    hosts:
+      - airbyte.{{ base }}
+      - datahub.{{ base }}
+      - stackgres.{{ base }}
+
+app:
+  env: production
+  customer: "{{ customer }}"
+  logLevel: info
+  corsOrigins: "https://{{ host }},https://login.{{ base }}"
+  publicBaseUrl: "https://{{ host }}"
+  sessionSecret: "{{ session_secret }}"
+  staticRoot: ""
+  runMigrationsOnStartup: "true"
+
+db:
+  host: "fast2dev-global-psql.global-postgresql.svc.cluster.local"
+  port: 5432
+  user: "fast2dev"
+  password: "RENDERED_FROM_VAULT"
+  database: "fast2dev"
+  schema: "control_plane"
+
+stackgres:
+  adminUrl: "https://stackgres.{{ base }}/"
+
+keycloak:
+  issuer: "{{ keycloak_issuer }}"
+  realm: "{{ keycloak_realm }}"
+  publicClientId: "{{ keycloak_client_id }}"
+  audience: "{{ keycloak_client_id }}"
+  clientSecret: "RENDERED_FROM_VAULT"
+  adminGroup: "Admin"
+  dataPlatformGroup: "Data Platform Services/Data_Platform"
+  ciClientId: "fast2dev-cicd"
+
+dwh:
+  type: "{{ dwh_type }}"
+
+bq:
+  auditEnabled: "{% if bq_audit == 'true' %}true{% else %}false{% endif %}"
+  auditWarehouseProject: "{{ bq_audit_warehouse_project }}"
+  auditWarehouseDataset: "{{ bq_audit_warehouse_dataset }}"
+  auditWarehouseRegion: "{{ bq_region }}"
+  monitoringDataset: "{{ finops.dataset }}_dbt_bigquery_monitoring"
+  billingExportEnabled: "{{ finops.billing_export_enabled | lower }}"
+  dbtSaEmail: "{{ finops.dbt_sa_email }}"
+  reportTimeZone: "{{ finops.report_time_zone }}"
+  auditCacheTtl: "3456000"
+
+warehouseStats:
+  enabled: {{ finops.enabled | lower }}
+  schedule: "{{ finops.schedule }}"
+  projectArchive: "{{ warehouse_stats_archive }}"
+  env:
+    FAST2DEV_BQ_PROJECT: "{{ finops.project }}"
+    FAST2DEV_BQ_REGION: "{{ finops.region }}"
+    FAST2DEV_BQ_DATASET: "{{ finops.dataset }}"
+    FAST2DEV_DBT_SA_EMAIL: "{{ finops.dbt_sa_email }}"
+    FAST2DEV_REPORT_TIME_ZONE: "{{ finops.report_time_zone }}"
+    FAST2DEV_PER_BILLED_TB_PRICE: "{{ finops.per_billed_tb_price }}"
+    FAST2DEV_BILLING_EXPORT_ENABLED: "{{ finops.billing_export_enabled | lower }}"
+    FAST2DEV_BILLING_EXPORT_PROJECT: "{{ finops.billing_export_project }}"
+    FAST2DEV_BILLING_EXPORT_DATASET: "{{ finops.billing_export_dataset }}"
+    FAST2DEV_BILLING_EXPORT_TABLE: "{{ finops.billing_export_table }}"
+    FAST2DEV_BILLING_EXPORT_PROJECT_IDS: "{{ finops.billing_export_project_ids or finops.project }}"
+    FAST2DEV_AUDIT_LOGS_ENABLED: "{{ finops.audit_logs_enabled | lower }}"
+    FAST2DEV_AUDIT_LOGS_PROJECT: "{{ finops.audit_logs_project }}"
+    FAST2DEV_AUDIT_LOGS_DATASET: "{{ finops.audit_logs_dataset }}"
+    FAST2DEV_AUDIT_LOGS_TABLE: "{{ finops.audit_logs_table }}"
+
+bigquery:
+  serviceAccountJson: "RENDERED_FROM_VAULT"
+
+dataOrchestratorBaseUrl: "https://airflow.{{ base }}/auth/login/Fast2.Dev-SSO?next="
+dataOrchestratorApiUrl: "{{ data_orchestrator_api_url | default('http://data-orchestration-api-server.data-orchestration.svc.cluster.local:8080') }}"
+dataOrchestratorRepoUrl: "{{ data_orchestrator_repo_url }}"
+dataModelRepoUrl: "{{ data_model_repo_url }}"
+gitProvider: "{{ git_provider }}"
+
+airbyteApiUrl: "{{ airbyte_api_url }}"
+airbyteInternalApiUrl: "{{ airbyte_internal_api_url | default('http://data-replication-airbyte-server-svc.data-replication.svc.cluster.local:8001') }}"
+prometheusUrl: "{{ prometheus_url | default('http://prometheus-server.monitoring.svc.cluster.local') }}"
+airbyteApiUsername: "{{ airbyte_api_username }}"
+airbyteApiPassword: "RENDERED_FROM_VAULT"
+
+mcpHub:
+  url: "https://data-mcp-hub.{{ base }}/mcp"
+  internalUrl: "http://data-mcp-hub.data-mcp-hub.svc.cluster.local/mcp"
+
+streaming:
+  enabled: {{ streaming_enabled }}
+  url: "{{ 'https://streaming.' ~ base if streaming_enabled == 'true' else '' }}"
+  internalUrl: "{{ 'http://data-streaming-master.data-streaming.svc.cluster.local:8080' if streaming_enabled == 'true' else '' }}"
+
+vaultBaseUrl: "{{ vault_base_url }}"
+vaultProxyTarget: "{{ vault_proxy_target | default(vault_base_url) }}"
+# Empty: iframe must load /ui/vault/auth (Vault rootURL), not /api/vault-proxy.
+vaultProxyPublicUrl: ""
+
+iframeUrls:
+  dataManipulation: "https://ide.{{ base }}"
+  dataManipulationAdmin: "https://ide.{{ base }}/hub/admin"
+  datahubFrontend: "https://datahub.{{ base }}"
+  bi: "https://bi.{{ base }}/login/Fast2.Dev-SSO?next="
+  grafana: "https://monitoring.{{ base }}"
+  minioConsole: "https://rustfs.{{ base }}/rustfs/admin/v3/oidc/authorize/default"
+  argoWorkflows: "https://workflows.{{ base }}/oauth2/redirect?redirect=https://workflows.{{ base }}/workflows"
+  gitlab: "{{ data_model_repo_url[:-4] if data_model_repo_url.endswith('.git') else data_model_repo_url }}"
+  bigqueryConsole: "https://console.cloud.google.com/bigquery?project={{ bq_project_id }}"
+  gcpConsole: "https://console.cloud.google.com/welcome?project={{ project_id }}"
+
+flags:
+  enableDbtInit: "true"
+  enableStatsBqAudit: "{% if bq_audit == 'true' %}true{% else %}false{% endif %}"
+  enableQuality: "true"
+  enableCatalog: "true"
+
+minio:
+  endpoint: "{{ minio_endpoint }}"
+  accessKey: "RENDERED_FROM_VAULT"
+  secretKey: "RENDERED_FROM_VAULT"
+  bucket: "data-fast2dev-bucket"
+  secure: "true"

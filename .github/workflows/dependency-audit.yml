@@ -1,0 +1,49 @@
+name: Dependency audit
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  pull_request:
+    branches: [development, main]
+    paths:
+      - "platform/requirements*.txt"
+      - "services/control_plane/pyproject.toml"
+      - "services/control_plane/frontend/package*.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: pip-audit (${{ matrix.target }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: installer
+            args: -r platform/requirements.txt
+          - target: control-plane
+            args: services/control_plane
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: |
+          pip install pip-audit==2.10.1
+          pip-audit ${{ matrix.args }}
+
+  npm:
+    name: npm audit (console)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: services/control_plane/frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: npm audit --omit=dev --audit-level=high

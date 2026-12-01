@@ -1,0 +1,9 @@
+packages:
+  - package: dbt-labs/dbt_utils
+    version: 1.4.1
+  - package: yu-iskw/dbt_airflow_macros
+    version: 0.3.0
+  {%- if data_quality_enabled is defined and data_quality_enabled %}
+  - tarball: https://github.com/m7xlab/dbt-f2dq/archive/refs/tags/v1.0.0.tar.gz
+    name: f2dq
+  {%- endif %}

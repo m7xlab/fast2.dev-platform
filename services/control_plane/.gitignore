@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.log
+logs/
+dbt_packages/
+
+# Node / Vite / React
+node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/coverage/
+frontend/.next/
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local secrets
+.env
+.env.local
+*.pem
+*.key
+secrets.yaml
+
+# Coverage
+.coverage
+htmlcov/
+
+# Docker build staging dir (created by build_sites.sh).
+# Now carries first-class source (governance/f2dc_site, f2dq_site, demo,
+# scripts, site_assets) that the Dockerfile COPYs into the image — so it
+# must be tracked. Only Python cache residue is ignored (covered above).

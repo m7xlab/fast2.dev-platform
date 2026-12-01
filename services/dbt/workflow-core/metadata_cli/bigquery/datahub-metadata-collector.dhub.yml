@@ -1,0 +1,22 @@
+pipeline_name: "dbt-results-${DBT_PROJECT_NAME}"
+source:
+  type: "dbt"
+  config:
+    manifest_path: "${DBT_PROJECT_ROOT}/target/manifest.json"
+    run_results_paths:
+      - "${DBT_PROJECT_ROOT}/target/run_results.json"
+    target_platform: "bigquery"
+    env: "${DATAHUB_ENV}"
+    entities_enabled:
+      models: "NO"
+      sources: "NO"
+      seeds: "NO"
+      snapshots: "NO"
+      test_definitions: "NO"
+      exposures: "NO"
+      semantic_models: "NO"
+      queries: "NO"
+      catalog_stats: "NO"
+      test_results: "YES"
+      model_performance: "YES"
+    convert_column_urns_to_lowercase: true

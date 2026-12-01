@@ -1,0 +1,112 @@
+## Fast2.Dev Deployment
+# Helm deployment values for Service.
+# Helm Chart name: {{ chart_name }}
+# Helm Chart repo: {{ chart_repo }}
+# Helm Chart version {{ chart_version }}
+{%- raw %}
+---
+# Apache Kafka via cloudpirates/kafka chart (replaces the Bitnami legacy chart
+# that the DataHub prerequisites chart pulls in).
+# Auth credentials sourced from k8s Secret data-governance-kafka-secrets,
+# populated by ExternalSecret hashicorp-data-governance-kafka-secrets from
+# vault /data-governance/kafka-secrets.
+
+commonAnnotations:
+  cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+
+replicaCount: 1   # single-node KRaft (controller + broker in same pod)
+clusterId: "oUl0u_8RQBym0t93b891HA"   # any valid base64-encoded UUID; keep stable across upgrades
+
+image:
+  repository: apache/kafka
+  registry: docker.io
+  tag: "4.3.2"
+  pullPolicy: IfNotPresent
+
+extraEnvVars:
+  - name: KAFKA_OPTS
+    value: "-XX:-UseBASE64Intrinsics"
+
+resources:
+  requests:
+    cpu: "500m"
+    memory: "1Gi"
+  limits:
+    cpu: "2000m"
+    memory: "4Gi"
+
+persistence:
+  enabled: true
+  size: "5Gi"
+  # apache/kafka declares VOLUME /var/lib/kafka/data. Leaving dataDir on that path
+  # lets containerd hide the PVC with an anonymous volume that is wiped on every
+  # pod recreate (drain, reboot). Keep the PVC at the parent path and store logs
+  # in a subdirectory that is not an image VOLUME and is not the ext4 root
+  # (Kafka rejects a log.dir that contains lost+found).
+  mountPath: /var/lib/kafka
+  dataDir: /var/lib/kafka/kraft-logs
+
+# DataHub-tuned Kafka broker config. Replication factors capped to replicaCount=1
+# (any factor > broker count causes Kafka to fail to start). These settings override
+# the chart's defaults — message.max.bytes is the critical one for large ingestion
+# events (DataHub metadata change proposals can carry large references).
+kafkaConfig:
+  numPartitions: 3
+  defaultReplicationFactor: 1
+  offsetsTopicReplicationFactor: 1
+  transactionStateLogReplicationFactor: 1
+  transactionStateLogMinIsr: 1
+  autoCreateTopicsEnable: true
+  logRetentionHours: 168
+  extraConfig:
+    # Allow ingestion events up to 5 MiB (DataHub recommendation). Producer side
+    # (DataHub ingestion framework) caps at this via max.request.size.
+    - "message.max.bytes=5242880"
+    - "replica.fetch.max.bytes=5242880"
+    # Single-broker cluster — all internal topic replication factors MUST be 1
+    # (any factor > broker count causes Kafka to refuse to start).
+    - "offsets.topic.replication.factor=1"
+    - "default.replication.factor=1"
+    - "transaction.state.log.replication.factor=1"
+    - "transaction.state.log.min.isr=1"
+    # Faster consumer group rebalance for low-latency DataHub ingestion.
+    - "group.initial.rebalance.delay.ms=0"
+    # DataHub UI consumers expect this on by default; explicit for clarity.
+    - "auto.create.topics.enable=true"
+
+# SASL/PLAIN auth on all three listener boundaries (client, inter-broker, controller).
+auth:
+  client:
+    enabled: true
+  interBroker:
+    enabled: true
+  controller:
+    enabled: true
+  clientUser: datahub
+  interBrokerUser: inter_broker
+  controllerUser: controller
+  existingSecret: data-governance-kafka-secrets
+
+service:
+  type: ClusterIP
+
+tls:
+  enabled: false
+
+metrics:
+  enabled: true
+  podAnnotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "9308"
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
+networkPolicy:
+  enabled: false
+
+revisionHistoryLimit: 3
+{%- endraw %}

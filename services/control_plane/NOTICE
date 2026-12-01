@@ -1,0 +1,5 @@
+f2dc catalog (fast2.dev console)
+Copyright 2026 M7XLab
+
+The catalog engine and its frontend are a fork of dbdocs
+(https://github.com/datnguye/dbt-docs), licensed under the MIT License.

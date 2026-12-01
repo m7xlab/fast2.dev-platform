@@ -1,0 +1,4 @@
+version: 2
+models:
+  - name: fast2dev_bq_billing_export
+    description: Billing export rows of the monitored projects only (billing_export_project_ids). Source for every billing-based model.

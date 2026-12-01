@@ -1,0 +1,327 @@
+{{- $full := include "data-mcp-hub.fullname" . -}}
+{{- if .Values.grafana.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $full }}-grafana
+  labels:
+    {{- include "data-mcp-hub.labels" . | nindent 4 }}
+    app.kubernetes.io/name: data-mcp-hub-grafana
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: data-mcp-hub-grafana
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: data-mcp-hub-grafana
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        fast2dev.data-mcp-hub/backend: "true"
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: mcp
+          image: "{{ .Values.grafana.image.repository }}:{{ .Values.grafana.image.tag }}"
+          imagePullPolicy: {{ .Values.grafana.image.pullPolicy }}
+          args:
+            - -t
+            - streamable-http
+            - --address
+            - "0.0.0.0:{{ .Values.grafana.port }}"
+            - --require-user-credentials
+            - --allowed-hosts
+            - "{{ $full }}-grafana:{{ .Values.grafana.port }},{{ $full }}-grafana.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.grafana.port }},{{ $full }}-grafana,{{ $full }}-grafana.{{ .Release.Namespace }}.svc.cluster.local"
+            - --log-tool-calls
+            {{- with .Values.grafana.enabledTools }}
+            - --enabled-tools
+            - {{ join "," . | quote }}
+            {{- end }}
+            {{- range .Values.grafana.extraArgs }}
+            - {{ . | quote }}
+            {{- end }}
+          env:
+            - name: GRAFANA_URL
+              value: {{ required "grafana.url is required" .Values.grafana.url | quote }}
+            - name: GRAFANA_FORWARD_HEADERS
+              value: Authorization
+            - name: GRAFANA_USAGE_STATS
+              value: disabled
+          ports:
+            - name: http
+              containerPort: {{ .Values.grafana.port }}
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: "{{ $full }}-grafana:{{ .Values.grafana.port }}"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: "{{ $full }}-grafana:{{ .Values.grafana.port }}"
+            initialDelaySeconds: 10
+          resources:
+            {{- toYaml .Values.grafana.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $full }}-grafana
+  labels:
+    {{- include "data-mcp-hub.labels" . | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/name: data-mcp-hub-grafana
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: http
+      port: {{ .Values.grafana.port }}
+      targetPort: http
+---
+{{- end }}
+{{- if .Values.kubernetes.enabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $full }}-kubernetes
+  labels:
+    {{- include "data-mcp-hub.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $full }}-kubernetes-{{ .Release.Namespace }}
+  labels:
+    {{- include "data-mcp-hub.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ .Values.kubernetes.clusterRole }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $full }}-kubernetes
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $full }}-kubernetes
+  labels:
+    {{- include "data-mcp-hub.labels" . | nindent 4 }}
+data:
+  config.toml: |
+    port = "{{ .Values.kubernetes.port }}"
+    read_only = true
+    stateless = true
+    disable_localhost_protection = true
+    cluster_provider_strategy = "in-cluster"
+    list_output = "table"
+    toolsets = [{{ range $i, $t := .Values.kubernetes.toolsets }}{{ if $i }}, {{ end }}{{ $t | quote }}{{ end }}]
+
+    [[denied_resources]]
+    group = ""
+    version = "v1"
+    kind = "Secret"
+
+    [[denied_resources]]
+    group = "external-secrets.io"
+    version = "v1"
+    kind = "ExternalSecret"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $full }}-kubernetes
+  labels:
+    {{- include "data-mcp-hub.labels" . | nindent 4 }}
+    app.kubernetes.io/name: data-mcp-hub-kubernetes
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: data-mcp-hub-kubernetes
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: data-mcp-hub-kubernetes
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        fast2dev.data-mcp-hub/backend: "true"
+      annotations:
+        checksum/config: {{ toYaml .Values.kubernetes | sha256sum }}
+    spec:
+      serviceAccountName: {{ $full }}-kubernetes
+      containers:
+        - name: mcp
+          image: "{{ .Values.kubernetes.image.repository }}:{{ .Values.kubernetes.image.tag }}"
+          imagePullPolicy: {{ .Values.kubernetes.image.pullPolicy }}
+          args:
+            - --config
+            - /etc/fast2dev/config.toml
+          ports:
+            - name: http
+              containerPort: {{ .Values.kubernetes.port }}
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            {{- toYaml .Values.kubernetes.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/fast2dev
+      volumes:
+        - name: config
+          configMap:
+            name: {{ $full }}-kubernetes
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $full }}-kubernetes
+  labels:
+    {{- include "data-mcp-hub.labels" . | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/name: data-mcp-hub-kubernetes
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: http
+      port: {{ .Values.kubernetes.port }}
+      targetPort: http
+---
+{{- end }}
+{{- if .Values.airbyte.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $full }}-airbyte
+  labels:
+    {{- include "data-mcp-hub.labels" . | nindent 4 }}
+    app.kubernetes.io/name: data-mcp-hub-airbyte
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: data-mcp-hub-airbyte
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: data-mcp-hub-airbyte
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        fast2dev.data-mcp-hub/backend: "true"
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: mcp
+          image: "{{ .Values.airbyte.image.repository }}:{{ .Values.airbyte.image.tag }}"
+          imagePullPolicy: {{ .Values.airbyte.image.pullPolicy }}
+          env:
+            - name: AIRBYTE_CLOUD_API_URL
+              value: {{ required "airbyte.apiUrl is required" .Values.airbyte.apiUrl | quote }}
+            {{- with .Values.airbyte.workspaceId }}
+            - name: AIRBYTE_CLOUD_WORKSPACE_ID
+              value: {{ . | quote }}
+            {{- end }}
+            - name: AIRBYTE_CLOUD_MCP_SAFE_MODE
+              value: {{ .Values.airbyte.safeMode | quote }}
+            - name: AIRBYTE_MCP_AUTH_JWKS_URI
+              value: {{ required "airbyte.auth.jwksUri is required" .Values.airbyte.auth.jwksUri | quote }}
+            - name: AIRBYTE_MCP_AUTH_ISSUER
+              value: {{ .Values.airbyte.auth.issuer | quote }}
+            - name: AIRBYTE_MCP_AUTH_AUDIENCE
+              value: {{ .Values.airbyte.auth.audience | quote }}
+            - name: AIRBYTE_MCP_HTTP_PORT
+              value: {{ .Values.airbyte.port | quote }}
+            {{- range $k, $v := .Values.airbyte.extraEnv }}
+            - name: {{ $k }}
+              value: {{ $v | quote }}
+            {{- end }}
+          {{- with .Values.airbyte.credentialsSecret }}
+          envFrom:
+            - secretRef:
+                name: {{ . }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.airbyte.port }}
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: "{{ $full }}-airbyte"
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: "{{ $full }}-airbyte"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: "{{ $full }}-airbyte"
+          resources:
+            {{- toYaml .Values.airbyte.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $full }}-airbyte
+  labels:
+    {{- include "data-mcp-hub.labels" . | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/name: data-mcp-hub-airbyte
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: http
+      port: {{ .Values.airbyte.port }}
+      targetPort: http
+---
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $full }}-backends
+  labels:
+    {{- include "data-mcp-hub.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      fast2dev.data-mcp-hub/backend: "true"
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: data-mcp-hub
+              app.kubernetes.io/instance: {{ .Release.Name }}

@@ -1,0 +1,17 @@
+nav.side-nav {
+    margin: 0 auto .5rem;
+    min-height: 48px;
+    @apply w-full flex justify-center border-b border-border;
+}
+
+.side-nav ul {
+    @apply flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-1 whitespace-nowrap text-xs font-medium;
+}
+
+.side-nav ul li {
+    @apply text-center cursor-pointer;
+}
+
+.side-nav ul li.active {
+    @apply pb-1;
+}

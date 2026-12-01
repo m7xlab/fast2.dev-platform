@@ -1,0 +1,13 @@
+fullnameOverride: data-replication-metrics-collector
+database:
+  host: fast2dev-global-psql.global-postgresql.svc.cluster.local
+  port: 5432
+  sslMode: disable
+  existingSecret:
+    name: airbyte-postgresql
+    userKey: username
+    passwordKey: password
+    databaseKey: database
+exporter:
+  metricsTimezone: "Europe/Vilnius"
+  tableHistoryDays: 31

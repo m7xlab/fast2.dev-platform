@@ -1,0 +1,82 @@
+# PR Agent configuration for this repository.
+# Read from the DEFAULT branch, so changes take effect after they are merged.
+# The model and API key are set in the CI configuration of the git provider.
+# Project context for the reviewer lives in AGENTS.md (loaded automatically).
+
+[pr_reviewer] # /review
+num_max_findings = 6
+require_merge_recommendation = true
+require_tests_review = true
+require_security_review = true
+extra_instructions = """\
+You are reviewing a dbt project that runs on the fast2.dev platform.
+Read AGENTS.md first: it explains how tags decide which Airflow DAG builds a
+model and what the automatic checks already cover.
+
+Prioritise findings in this order. Report only what the diff supports.
+
+1. Schedule impact. Every DAG builds its tagged models plus all their
+   parents, and a shared model is built by the DAG that runs most often. If a
+   changed model in a fast DAG (30-minute or hourly tags) starts to read a
+   large table or incremental model, flag it: that model will now be rebuilt
+   at the fast DAG's schedule. Changes to DEPENDS_ON alter production
+   scheduling; E2E_DEPENDS_ON only orders the pull-request E2E run.
+2. Tag ownership. Every new or changed model needs at least one tag that a DAG
+   selects, set in config(), in the model's .yml, or by folder in
+   dbt_project.yml. A tag in either the .sql or the .yml is enough; do not ask
+   for both. Flag a new tag that no DAG lists in DBT_TAGS.
+3. Correctness of the SQL: joins that can multiply rows, a changed grain,
+   a primary key that is no longer unique, filters on the right side of a
+   left join placed in WHERE, wrong aggregation level, NULL handling,
+   timezone and currency handling.
+4. Incremental models and snapshots: missing unique_key, an incremental filter
+   that drops late-arriving rows, logic or column changes that need a full
+   refresh, snapshot strategy changes.
+5. Downstream impact: renamed or removed columns, changed data types or
+   meaning in models that marts or BI tools use.
+6. Orchestration and shared code: changes to dynamic_dag_config.yml,
+   dbt_airflow_variables.yml, dbt_project.yml, profiles.yml and macros.
+   Explain what changes in production (schedules, DAG dependencies, schemas,
+   which models are built).
+7. Warehouse cost: full scans of large tables, missing partition filters,
+   select * from wide sources, a table that should be incremental.
+8. Conventions: only staging models call source(); other layers use ref();
+   no hard-coded project.dataset.table; one .yml per model next to its .sql;
+   stg_ / int_ prefixes; marts have no fct_/dim_ prefix in this project.
+9. Tests and docs: a description for each new model and for new columns with
+   business meaning; a uniqueness test on the primary key.
+
+Do not report formatting or style issues (capitalisation, aliases, commas,
+indentation, line length): dbtf lint and dbtf format handle them. If a changed
+file is still written in uppercase SQL, say once that `dbtf lint <file> --fix`
+converts it; do not list the individual lines. Do not suggest moving to dbt v2 syntax.
+If a model was added to dbt-bouncer-baseline.json in the same pull request,
+flag it: the baseline is only for failures that existed before a rule was
+introduced.
+Be specific: name the model, the line and the concrete risk. If you are not
+sure, say what would need to be checked instead of guessing.
+"""
+
+[pr_code_suggestions] # /improve
+num_code_suggestions_per_chunk = 3
+extra_instructions = """\
+Suggest changes that fix a real problem in the dbt models of this pull request:
+wrong join or grain, missing unique_key or incremental filter, hard-coded
+table names that should be ref() or source(), source() used outside staging,
+missing tags, missing description or uniqueness test in the model's .yml,
+full table scans that a partition filter would avoid.
+A tag in either the .sql config() block or the .yml file is valid; do not
+suggest duplicating it.
+Do not suggest pure formatting or style changes, and do not rewrite working
+SQL only to match a different style. Keep suggestions in dbt 1.x syntax and
+the SQL dialect of the project's warehouse.
+"""
+
+[pr_description] # /describe
+extra_instructions = """\
+Write the description for data engineers and analysts. List the dbt models
+added, changed or removed, grouped by layer (staging, intermediate, marts).
+State which Airflow DAGs are affected (by the models' tags), whether
+dynamic_dag_config.yml or dbt_project.yml changed, and whether any model needs
+a full refresh or a backfill after merge.
+"""

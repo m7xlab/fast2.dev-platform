@@ -1,0 +1,155 @@
+/* -------------------------------------------------------------------------- */
+/* fast2.dev login — Keycloak v2 overrides                                     */
+/*                                                                            */
+/* Same frame in both dims: vignette canvas, molten core, red floor,          */
+/* masked grid, lifted card, glow on the lockup.                              */
+/* Light keeps the lava palette (deep-shadow / orange / red).                 */
+/* Dark is the near-black twin.                                               */
+/* -------------------------------------------------------------------------- */
+
+:root {
+    --f2-orange-highlight: #F8832F;
+    --f2-orange-mid: #D85F18;
+    --f2-red-accent: #C92125;
+    --f2-deep-shadow: #3F1402;
+    --f2-rim-highlight: #FFEACC;
+    --f2-canvas-dark: #0A0A0E;
+    --f2-canvas-lava: #3F1402;
+    --f2-wordmark-ink: #484848;
+    --f2-wordmark-mist: #E8E9ED;
+
+    --keycloak-logo-url: url("../img/logo-horizontal-dark-bg.png");
+    --keycloak-bg-logo-url: url("../img/keycloak-bg.png");
+    --keycloak-logo-height: 72px;
+    --keycloak-logo-width: 282px;
+    --keycloak-card-top-color: var(--f2-orange-mid);
+
+    --pf-v5-global--primary-color--100: #D85F18;
+    --pf-v5-global--primary-color--200: #C92125;
+    --pf-v5-global--active-color--100: #F8832F;
+    --pf-v5-global--link--Color: #D85F18;
+    --pf-v5-global--link--Color--hover: #F8832F;
+    --pf-v5-global--primary-color--dark-100: #F8832F;
+}
+
+.pf-v5-theme-dark {
+    --keycloak-logo-url: url("../img/logo-horizontal-dark-bg.png");
+    --keycloak-bg-logo-url: url("../img/keycloak-bg-dark.png");
+    --keycloak-card-top-color: var(--f2-orange-highlight);
+
+    --pf-v5-global--primary-color--100: #F8832F;
+    --pf-v5-global--primary-color--200: #D85F18;
+    --pf-v5-global--active-color--100: #F8832F;
+    --pf-v5-global--link--Color: #F8832F;
+    --pf-v5-global--link--Color--hover: #FFEACC;
+}
+
+@media (max-width: 767px) {
+    :root {
+        --keycloak-logo-height: 52px;
+        --keycloak-logo-width: 203px;
+    }
+}
+
+div.kc-logo-text {
+    background-image: var(--keycloak-logo-url);
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+    height: var(--keycloak-logo-height);
+    width: var(--keycloak-logo-width);
+    filter: drop-shadow(0 28px 56px rgba(248, 131, 47, 0.40))
+        drop-shadow(0 8px 18px rgba(201, 33, 37, 0.28));
+}
+
+.pf-v5-theme-dark div.kc-logo-text {
+    filter: drop-shadow(0 28px 56px rgba(248, 131, 47, 0.32))
+        drop-shadow(0 8px 18px rgba(201, 33, 37, 0.22));
+}
+
+html.login-pf body {
+    background-color: var(--f2-canvas-lava);
+    background-image: var(--keycloak-bg-logo-url);
+    background-repeat: no-repeat;
+    background-position: center center;
+    background-attachment: fixed;
+    background-size: cover;
+}
+
+html.pf-v5-theme-dark.login-pf body {
+    background-color: var(--f2-canvas-dark);
+}
+
+html.login-pf body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.08;
+    background-image:
+        linear-gradient(to right, rgba(63, 20, 2, 0.55) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(63, 20, 2, 0.55) 1px, transparent 1px);
+    background-size: 72px 72px;
+    mask-image: radial-gradient(ellipse 55% 60% at 50% 48%, #000 0%, transparent 72%);
+    -webkit-mask-image: radial-gradient(ellipse 55% 60% at 50% 48%, #000 0%, transparent 72%);
+}
+
+html.pf-v5-theme-dark.login-pf body::before {
+    opacity: 0.05;
+    background-image:
+        linear-gradient(to right, #ffffff 1px, transparent 1px),
+        linear-gradient(to bottom, #ffffff 1px, transparent 1px);
+}
+
+html.login-pf .pf-v5-c-login__container,
+html.login-pf #kc-header {
+    position: relative;
+    z-index: 1;
+}
+
+html.login-pf:not(.pf-v5-theme-dark) .pf-v5-c-login__main {
+    box-shadow:
+        0 28px 64px -16px rgba(63, 20, 2, 0.55),
+        0 12px 28px -10px rgba(201, 33, 37, 0.28),
+        0 0 0 1px rgba(255, 234, 204, 0.12);
+}
+
+#kc-header-wrapper {
+    letter-spacing: 0.08em;
+}
+
+.pf-v5-c-button.pf-m-primary {
+    background: linear-gradient(135deg, #F8832F 0%, #D85F18 50%, #C92125 100%);
+    border: none;
+    color: #ffffff;
+    box-shadow:
+        0 14px 34px -12px rgba(216, 95, 24, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.pf-v5-c-button.pf-m-primary:hover,
+.pf-v5-c-button.pf-m-primary:focus {
+    background: linear-gradient(135deg, #F8832F 0%, #D85F18 100%);
+    color: #ffffff;
+    filter: brightness(1.05);
+}
+
+.pf-v5-c-button.pf-m-primary:active {
+    filter: brightness(0.96);
+}
+
+.pf-v5-c-form-control:focus-within,
+.pf-v5-c-form-control:focus {
+    --pf-v5-c-form-control--after--BorderBottomColor: var(--f2-orange-mid);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html.login-pf body::before {
+        display: none;
+    }
+
+    .pf-v5-c-button.pf-m-primary {
+        box-shadow: none;
+    }
+}

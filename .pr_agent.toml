@@ -1,0 +1,35 @@
+[pr_reviewer]
+num_max_findings = 6
+require_tests_review = true
+require_security_review = true
+extra_instructions = """\
+You are reviewing fast2.dev, an open-source data platform installed on Kubernetes.
+The monorepo holds the installer (platform/: Python CLI, deployers, Helm chart templates,
+Terragrunt templates), the console (services/control_plane: FastAPI and React), one folder
+per container image under services/, and Terraform modules (terraform-modules/).
+
+Prioritise, and report only what the diff supports:
+
+1. Security: secrets or credentials in code, values or logs; Keycloak, Vault or RBAC
+   changes that widen access; unsafe shell, SQL or template injection; disabled TLS.
+2. Upgrade safety: chart value, secret path or database schema changes that break an
+   existing installation running `cli.py --upgrade`. Alembic revisions must stay at or
+   under 32 characters.
+3. Image versions: tags are generated from services.yaml by scripts/versions.py. Flag any
+   hand-edited image tag in charts, deployers or config.
+4. Correctness of installer phases: ordering, idempotency (re-running a phase must be safe),
+   error handling that hides a failed step.
+5. Console: API authorisation on every new endpoint, N+1 queries, blocking calls in async code.
+6. Tests: new behaviour in platform/ or services/control_plane needs tests.
+
+Do not comment on formatting or style. Be specific: name the file, the line and the risk.
+"""
+
+[pr_description]
+generate_ai_title = false
+add_original_user_description = true
+publish_labels = false
+
+[pr_code_suggestions]
+focus_only_on_problems = true
+suggestions_score_threshold = 6

@@ -1,0 +1,12 @@
+.development/
+.development
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node
+ui/node_modules/
+ui/dist/
+ui/.pytest_cache/

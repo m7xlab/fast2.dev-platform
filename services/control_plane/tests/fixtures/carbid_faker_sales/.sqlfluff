@@ -1,0 +1,28 @@
+[sqlfluff]
+templater = jinja
+dialect = bigquery
+encoding = utf-8
+exclude_rules = L003,L018,L036,LT13,LT12,AL09,JJ01,LT08,RF04,ST06,RF02
+#warnings =
+# dbt {% snapshot %} tags are not jinja builtins. Snapshots are excluded
+# via .sqlfluffignore instead of switching the project to the dbt templater. 
+
+[sqlfluff:templater:jinja]
+apply_dbt_builtins = True
+
+[sqlfluff:templater:dbt]
+target = test
+project_dir = .
+profiles_dir = .
+
+[sqlfluff:indentation]
+indented_joins = False
+indented_using_on = True
+template_blocks_indent = False
+
+[sqlfluff:rules]
+capitalisation_policy = lower
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:convention.terminator]
+multiline_newline = True

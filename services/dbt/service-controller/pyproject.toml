@@ -1,0 +1,84 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fast2dev-dbt-service-controller"
+version = "1.0.0"
+description = "REST control plane that deploys dbt api-server instances into a Kubernetes cluster"
+readme = "README.md"
+license = { file = "LICENSE" }
+maintainers = [{ name = "Fast2.Dev", email = "support@fast2.dev" }]
+
+# Python 3.11 matches the existing image (3.11.11) and is what the
+# controller has been tested against. Bumping to 3.12 would force
+# a kubernetes-python rebuild and is out of scope.
+requires-python = ">=3.11,<3.12"
+
+dependencies = [
+    # Web
+    "flask==3.1.0",
+    "apiflask==2.3.2",
+    "flask-cors==5.0.0",
+    # Auth
+    "python-jose==3.3.0",
+    "passlib==1.7.4",
+    "bcrypt==4.2.0",
+    "python-multipart==0.0.20",
+    # Cluster + templates
+    "kubernetes==32.0.1",
+    "pyyaml==6.0.2",
+    "jinja2==3.1.6",
+    # Runtime
+    "gunicorn==23.0.0",
+    "python-dotenv==1.0.1",
+    # APIFlask has a hard dep on marshmallow 3.x.
+    "marshmallow==3.21.3",
+    # Observability (consistent with the api-server)
+    "structlog==24.4.0",
+    "prometheus-client==0.21.0",
+    "httpx==0.28.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==8.3.3",
+    "pytest-cov==6.0.0",
+    "pytest-flask==1.3.0",
+    "ruff==0.8.1",
+    "mypy==1.13.0",
+    "types-PyYAML",
+]
+
+[project.scripts]
+dbt-api-service-controller = "app.app:run"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["app", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "RUF", "ASYNC", "S"]
+ignore = [
+    "S101",  # assert in tests
+    "S104",  # binding 0.0.0.0 in the controller is intentional
+    "S603",  # subprocess calls to helm/kubectl are fixed-argv
+]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unreachable = true
+[[tool.mypy.overrides]]
+# apiflask, kubernetes, jose, passlib ship incomplete or no stubs.
+module = ["apiflask.*", "kubernetes.*", "jose.*", "passlib.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+addopts = "-ra"

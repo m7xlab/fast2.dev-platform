@@ -1,0 +1,269 @@
+## Fast2.Dev Deployment 
+# Helm deployment values for Service.
+# Helm Chart name: {{ chart_name }}
+# Helm Chart repo: {{ chart_repo }}
+# Helm Chart version {{ chart_version }}
+
+nameOverride: "{{ data_analysis_deployment_name }}"
+namespace: "{{ namespace }}"
+image:
+  name: "{{ data_analysis_app_name }}"
+  tag: "{{ data_analysis_app_version }}"
+
+manifests:
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-analysis-database-secrets
+    namespace: "{{ namespace }}"
+  spec: 
+    refreshInterval: 24h
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-analysis-db-secrets
+    dataFrom:
+      - extract:
+          key: "data-analysis/database-secrets"
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-analysis-redis-secrets
+    namespace: "{{ namespace }}"
+  spec: 
+    refreshInterval: 24h
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-analysis-redis-secrets
+    dataFrom:
+      - extract:
+          key: "data-analysis/redis-secrets"
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    name: data-analysis-valkey
+    namespace: "{{ namespace }}"
+    labels:
+      app.kubernetes.io/name: data-analysis-valkey
+      app.kubernetes.io/part-of: data-analysis
+  spec:
+    replicas: 1
+    strategy:
+      type: Recreate
+    selector:
+      matchLabels:
+        app.kubernetes.io/name: data-analysis-valkey
+    template:
+      metadata:
+        labels:
+          app.kubernetes.io/name: data-analysis-valkey
+          app.kubernetes.io/part-of: data-analysis
+      spec:
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 999
+          runAsGroup: 999
+          fsGroup: 999
+        containers:
+          - name: valkey
+            image: docker.io/valkey/valkey:9.2.1-alpine
+            imagePullPolicy: IfNotPresent
+            command: ["sh", "-c"]
+            args:
+              - >-
+                exec valkey-server --requirepass "$VALKEY_PASSWORD"
+                --save "" --appendonly no
+                --maxmemory 512mb --maxmemory-policy volatile-lru
+            env:
+              - name: VALKEY_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: data-analysis-redis-secrets
+                    key: password
+            ports:
+              - name: valkey
+                containerPort: 6379
+            readinessProbe:
+              tcpSocket:
+                port: valkey
+              periodSeconds: 5
+            livenessProbe:
+              tcpSocket:
+                port: valkey
+              initialDelaySeconds: 15
+              periodSeconds: 20
+            resources:
+              requests:
+                cpu: 25m
+                memory: 64Mi
+              limits:
+                memory: 640Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            volumeMounts:
+              - name: data
+                mountPath: /data
+        volumes:
+          - name: data
+            emptyDir: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    name: data-analysis-valkey
+    namespace: "{{ namespace }}"
+    labels:
+      app.kubernetes.io/name: data-analysis-valkey
+  spec:
+    selector:
+      app.kubernetes.io/name: data-analysis-valkey
+    ports:
+      - name: valkey
+        port: 6379
+        targetPort: valkey
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-analysis-buckets-secrets
+    namespace: "{{ namespace }}"
+  spec: 
+    refreshInterval: 24h  
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-analysis-buckets-secrets
+    dataFrom:
+      - extract:
+          key: "data-analysis/buckets-secrets"
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-analysis-sso-clients-secrets
+    namespace: "{{ namespace }}"
+  spec: 
+    refreshInterval: 24h
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-analysis-sso-clients-secrets
+    dataFrom:
+      - extract:
+          key: "data-analysis/sso-clients-secrets"
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-analysis-smtp-secrets
+    namespace: "{{ namespace }}"
+  spec: 
+    refreshInterval: 24h
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-analysis-smtp-secrets
+    dataFrom:
+      - extract:
+          key: "data-analysis/smtp-secrets"
+{%- if bi_system == "lightdash" %}
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-analysis-lightdash-root-secrets
+    namespace: "{{ namespace }}"
+  spec: 
+    refreshInterval: 24h
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-analysis-lightdash-root-secrets
+    dataFrom:
+      - extract:
+          key: "data-analysis/lightdash/root-secrets"
+{%- endif %}
+{%- if bi_system == "superset" %}
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-analysis-superset-root-secrets
+    namespace: "{{ namespace }}"
+  spec: 
+    refreshInterval: 24h
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-analysis-superset-root-secrets
+    dataFrom:
+      - extract:
+          key: "data-analysis/superset/root-secrets"
+{%- endif %}
+{%- if bi_system == "metabase" %}
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-analysis-metabase-root-secrets
+    namespace: "{{ namespace }}"
+  spec: 
+    refreshInterval: 24h
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-analysis-metabase-root-secrets
+    dataFrom:
+      - extract:
+          key: "data-analysis/metabase/root-secrets"
+{%- endif %}
+{%- if bi_system == "lightdash" %}
+{%- raw %}
+- apiVersion: batch/v1
+  kind: Job
+  metadata:
+    name: setup-lightdash-organization-job
+  spec:
+    template:
+      spec:
+        containers:
+        - name: setup-lightdash-organization
+          image: docker.io/m7xlab/fast2dev-lightdash-init-job:v1.0.0
+          imagePullPolicy: IfNotPresent
+          env:
+          - name: BI_CUSTOMER_ROOT_USER_API_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: data-analysis-lightdash-root-secrets
+                key: api_key
+          - name: BI_DB
+            valueFrom:
+              secretKeyRef:
+                name: data-analysis-db-secrets
+                key: database
+          - name: BI_DB_USER
+            valueFrom:
+              secretKeyRef:
+                name: data-analysis-db-secrets
+                key: username
+          - name: BI_DB_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: data-analysis-db-secrets
+                key: password
+{%- endraw %}
+          - name: BI_DB_PORT
+            value: "{{ bi_psql_port }}"
+          - name: BI_DB_HOST
+            value: "{{ bi_psql_host }}"
+          - name: BI_CUSTOMER_ROOT_DOMAIN
+            value: "{{ customer_root_domain }}"
+        restartPolicy: Never
+    backoffLimit: 4
+
+{% endif %}

@@ -1,0 +1,134 @@
+{%- if terraform_state == "remote" %}
+# REMOTE S3 STATE WITH CUSTOMER SEPARATION
+remote_state {
+  backend = "s3"
+  disable_dependency_optimization = true
+  generate = {
+    path      = "backend.tf"
+    if_exists = "overwrite"
+  }
+  config = {
+    encrypt        = true
+    bucket         = local.state_bucket
+    key            = "${local.customer}/${path_relative_to_include()}/terraform.tfstate"
+    region         = local.state_region
+    dynamodb_table = local.state_dynamodb_table
+  }
+}
+{%- elif terraform_state == "local" %}
+# LOCAL STATE WITH CUSTOMER SEPARATION
+remote_state {
+  backend = "local"
+  generate = {
+    path      = "backend.tf"
+    if_exists = "overwrite"
+  }
+  config = {
+    path = "${get_terragrunt_dir()}/.terraform/${local.customer}/${path_relative_to_include()}/terraform.tfstate"
+  }
+}
+{%- endif %}
+
+locals {
+  # STATE MANAGEMENT CONFIGURATION
+{%- if terraform_state == "local" %}
+  state_backend = "local"
+{%- elif terraform_state == "remote" %}
+  state_backend = "s3"
+  state_bucket = "{{ state_bucket | default('fast2dev-terraform-states', true) }}"
+  state_region = "{{ state_region | default('eu-north-1', true) }}"
+  state_dynamodb_table = "{{ state_dynamodb_table | default('fast2dev-terraform-states', true) }}"
+{%- endif %}
+  default_yaml_path = try(find_in_parent_folders("empty.yaml"), "${get_terragrunt_dir()}/empty.yaml")
+
+  # TERRAFORM MODULE SOURCE (see terraform_modules* keys in defaults.yaml)
+  tf_modules_cfg     = yamldecode(file(find_in_parent_folders("defaults.yaml", local.default_yaml_path)))
+  tf_modules_mode    = lookup(local.tf_modules_cfg, "terraform_modules", "local")
+  tf_modules_local   = coalesce(lookup(local.tf_modules_cfg, "terraform_modules_local_path", ""), abspath("${get_parent_terragrunt_dir()}/../../../../../terraform-modules"))
+  tf_modules_repo    = lookup(local.tf_modules_cfg, "terraform_modules_repo", "git::https://github.com/m7xlab/data-platform-terraform-module.git")
+  tf_modules_ref     = lookup(local.tf_modules_cfg, "terraform_modules_ref", "v1.1.0.1")
+  # Usage in a unit: source = "${include.root.locals.module_base}aws_cloud/<module>${include.root.locals.module_ref}"
+  module_base        = local.tf_modules_mode == "local" ? "${local.tf_modules_local}/" : "${local.tf_modules_repo}//"
+  module_ref         = local.tf_modules_mode == "local" ? "" : "?ref=${local.tf_modules_ref}"
+
+  # CORE
+  customer = "{{ customer }}"
+  region   = "{{ region }}"
+  deployer_member = ["{{ admin_email }}"]
+
+  #01-apps-vpc
+  vpc_name = "fast2dev-{{ customer }}-vpc"
+  vpc_cidr = "{{ vpc_cidr | default('172.22.0.0/16', true) }}"
+  az_size  = {{ az_size | default(3, true) }}
+  private_subnets = [{% for c in private_subnets | default(["172.22.16.0/21","172.22.24.0/21","172.22.32.0/21"]) %}{% if not loop.first %}, {% endif %}"{{ c }}"{% endfor %}]
+  public_subnets  = [{% for c in public_subnets | default(["172.22.0.0/24","172.22.1.0/24","172.22.2.0/24"]) %}{% if not loop.first %}, {% endif %}"{{ c }}"{% endfor %}]
+  enable_nat_gateway     = true
+  single_nat_gateway     = true
+  one_nat_gateway_per_az = false
+  enable_dns_hostnames   = true
+  enable_dns_support     = true
+  enable_flow_log        = false
+  vpc_tags = {
+    Name = "fast2dev-{{ customer }}-vpc"
+  }
+  private_subnet_tags = {
+    "kubernetes.io/role/internal-elb" = "1"
+  }
+  public_subnet_tags = {
+    "kubernetes.io/role/elb" = "1"
+  }
+
+  #02-eks-cluster
+  cluster_name    = "{{ cluster_name | default('fast2dev-' ~ customer ~ '-eks', true) }}"
+  cluster_version = "{{ cluster_version | default('1.32', true) }}"
+  cluster_endpoint_public_access_cidrs = [{% for ip in cluster_endpoint_public_access_cidrs | default(["0.0.0.0/0"]) | reject('equalto', "") %}{% if not loop.first %}, {% endif %}"{{ ip }}"{% endfor %}]
+  eks_managed_node_groups = {
+    default = {
+      ami_type       = "AL2023_x86_64_STANDARD"
+      instance_types = [{% for t in eks_instance_types | default(["m5.xlarge","m6i.xlarge","m7i.xlarge"]) %}{% if not loop.first %}, {% endif %}"{{ t }}"{% endfor %}]
+      capacity_type  = "{{ eks_capacity_type | default('SPOT', true) }}"
+      min_size       = {{ eks_min_size | default(6, true) }}
+      max_size       = {{ eks_max_size | default(10, true) }}
+      desired_size   = {{ eks_desired_size | default(6, true) }}
+      block_device_mappings = {
+        xvda = {
+          device_name = "/dev/xvda"
+          ebs = {
+            volume_size           = {{ eks_disk_size | default(50, true) }}
+            volume_type           = "gp3"
+            delete_on_termination = true
+          }
+        }
+      }
+      iam_role_additional_policies = {
+        AmazonSSMManagedInstanceCore       = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+        AmazonEKSWorkerNodePolicy          = "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy"
+        AmazonEKS_CNI_Policy               = "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy"
+        AmazonEC2ContainerRegistryReadOnly = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
+      }
+    }
+  }
+
+  #05-create-dns-zone (cloud-native Route53 zone for the platform subdomain)
+  subdomain   = "{{ customer }}.{{ domain_name }}"
+  main_domain = "{{ domain_name }}"
+
+  #06-create-dns-ns-record (delegate from the parent zone to the subdomain)
+  dns_record_name       = "{{ customer }}"
+  parent_dns_provider   = "{{ parent_dns_provider | default('route53', true) }}"
+  parent_dns_zone_name  = "{{ parent_dns_zone_name | default(domain_name, true) }}"
+  parent_dns_project_id = "{{ parent_dns_project_id | default('', true) }}"
+
+  #whitelist
+  allow_ips = [{% for ip in whitelisted_ips | default(["0.0.0.0/0"]) | reject('equalto', "") %}{% if not loop.first %}, {% endif %}"{{ ip }}"{% endfor %}]
+}
+
+# Common inputs inherited by every unit.
+inputs = merge(
+  yamldecode(
+    file("${find_in_parent_folders("defaults.yaml", local.default_yaml_path)}"),
+  ),
+  yamldecode(
+    file("${find_in_parent_folders("env.yaml", local.default_yaml_path)}"),
+  )
+)

@@ -1,0 +1,48 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: f2d-e2e-label
+  namespace: __NAMESPACE__
+  labels:
+    app.kubernetes.io/part-of: fast2dev-cicd
+    app.kubernetes.io/component: building-block
+    app.kubernetes.io/version: "__VERSION__"
+  annotations:
+    workflows.argoproj.io/description: Label the e2e datasets of one project (BigQuery; a no-op on other warehouses).
+spec:
+  templates:
+    - name: main
+      inputs:
+        parameters:
+          - name: project
+          - name: dags
+            value: "[]"
+        artifacts:
+          - name: repo
+            path: /work/src
+      metadata:
+        labels:
+          fast2dev.dev/project: "{{inputs.parameters.project}}"
+      retryStrategy:
+        limit: 1
+        retryPolicy: OnError
+      container:
+        image: __RUNNER_IMAGE__
+        imagePullPolicy: __PULL_POLICY__
+        command: [fast2dev-ci]
+        args:
+          - e2e
+          - label
+          - --project={{inputs.parameters.project}}
+          - --dags={{inputs.parameters.dags}}
+          - --branch={{workflow.parameters.branch}}
+          - --revision={{workflow.parameters.revision}}
+          - --repo-url={{workflow.parameters.repo_url}}
+        env:
+          - name: GIT_BRANCH
+            value: "{{workflow.parameters.branch}}"
+        envFrom:
+          - secretRef: {name: __CI_SECRET__}
+          - configMapRef: {name: __SETTINGS_CM__}
+        resources:
+          requests: {cpu: 300m, memory: 512Mi}

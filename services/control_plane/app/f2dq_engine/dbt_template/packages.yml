@@ -1,0 +1,5 @@
+packages:
+  # fast2.dev installs the f2dq dbt package from the local
+  # dbt_packages/f2dq directory on the management volume. Override the
+  # path here for your project layout if needed.
+  - local: ../dbt_packages/f2dq

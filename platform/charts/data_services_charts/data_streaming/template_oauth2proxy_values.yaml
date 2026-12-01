@@ -1,0 +1,196 @@
+## Fast2.Dev Deployment
+# Helm deployment values for Service.
+# Helm Chart name: {{ chart_name }}
+# Helm Chart repo: {{ chart_repo }}
+# Helm Chart version {{ chart_version }}
+config:
+  existingSecret: data-streaming-sso-secrets
+  requiredSecretKeys:
+    - cookie-secret
+  cookieName: "_st4oauth2_proxy"
+  emailDomains: ["*"]
+  forceLegacyConfig: false
+
+alphaConfig:
+  enabled: true
+  configData:
+    upstreamConfig:
+      upstreams:
+        - id: seatunnel
+          path: /
+          uri: "http://{{ seatunnel_release }}-master.{{ namespace }}.svc.cluster.local:8080"
+          passHostHeader: false
+    injectRequestHeaders:
+      - name: Authorization
+        values:
+          - secretSource:
+              fromEnv: SEATUNNEL_AUTHORIZATION
+      - name: Cookie
+        values:
+          - secretSource:
+              value: c3Q9MQ==
+    providers:
+      - id: keycloak
+        provider: keycloak-oidc
+        name: Keycloak
+        clientID: "{{ sso_client_id }}"
+        clientSecretFile: /etc/data-streaming-sso/client-secret
+        loginURL: "{{ oauth_auth_url }}"
+        redeemURL: "{{ oauth_token_url }}"
+        scope: "profile openid email groups"
+        allowedGroups:
+          - "/Data Platform Services/Data_Streaming"
+          - "Admin"
+        oidcConfig:
+          issuerURL: "{{ oauth_realm_url }}"
+          skipDiscovery: true
+          jwksURL: "{{ oauth_certs_url }}"
+          emailClaim: email
+          groupsClaim: groups
+          userIDClaim: email
+          audienceClaims:
+            - aud
+
+extraEnv:
+  - name: OAUTH2_PROXY_COOKIE_CSRF_PER_REQUEST
+    value: "true"
+  - name: OAUTH2_PROXY_COOKIE_CSRF_EXPIRE
+    value: "6h"
+  - name: OAUTH2_PROXY_COOKIE_EXPIRE
+    value: "6h"
+  - name: OAUTH2_PROXY_COOKIE_REFRESH
+    value: "4m"
+  - name: OAUTH2_PROXY_COOKIE_DOMAINS
+    value: "{{ ingress_host }}"
+  - name: OAUTH2_PROXY_COOKIE_SECURE
+    value: "true"
+  - name: OAUTH2_PROXY_REDIRECT_URL
+    value: "{{ oauth_callback_url }}"
+  - name: OAUTH2_PROXY_REVERSE_PROXY
+    value: "true"
+  - name: OAUTH2_PROXY_SKIP_PROVIDER_BUTTON
+    value: "true"
+  - name: OAUTH2_PROXY_WHITELIST_DOMAINS
+    value: ".{{ customer_root_domain }}"
+  - name: SEATUNNEL_AUTHORIZATION
+    valueFrom:
+      secretKeyRef:
+        name: data-streaming-engine-secrets
+        key: authorization
+
+ingress:
+  enabled: true
+  className: traefik
+  path: /
+  pathType: ImplementationSpecific
+  hosts:
+    - {{ ingress_host }}
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: {{ ingress_host }}
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-ingress-redirect-https@kubernetescrd
+  tls: {}
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+
+extraVolumes:
+  - name: sso-secrets
+    secret:
+      secretName: data-streaming-sso-secrets
+      items:
+        - key: client-secret
+          path: client-secret
+{%- if cloud_provider == "self-managed" and dns_provider == "coredns" %}
+  - name: ca-certs
+    csi:
+      driver: csi.cert-manager.io
+      readOnly: true
+      volumeAttributes:
+        csi.cert-manager.io/issuer-name: {{ customer }}-ca-issuer
+        csi.cert-manager.io/issuer-kind: ClusterIssuer
+        csi.cert-manager.io/fs-group: "2000"
+        csi.cert-manager.io/mount-as: trusted-ca
+{%- endif %}
+
+extraVolumeMounts:
+  - name: sso-secrets
+    mountPath: /etc/data-streaming-sso
+    readOnly: true
+{%- if cloud_provider == "self-managed" and dns_provider == "coredns" %}
+  - name: ca-certs
+    mountPath: /etc/ssl/certs
+    readOnly: false
+{%- endif %}
+
+sessionStorage:
+  type: cookie
+
+redis-ha:
+  enabled: false
+
+extraObjects:
+{%- for item in [("sso-clients-secrets", "data-streaming-sso-secrets"), ("buckets-secrets", "data-streaming-checkpoint-secrets")] %}
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-streaming-{{ item[0] }}
+    namespace: "{{ namespace }}"
+  spec:
+    refreshInterval: 15s
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: {{ item[1] }}
+    dataFrom:
+      - extract:
+          key: "data-streaming/{{ item[0] }}"
+{%- endfor %}
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-streaming-engine-secrets
+    namespace: "{{ namespace }}"
+  spec:
+    refreshInterval: 15s
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-streaming-engine-secrets
+      template:
+        engineVersion: v2
+        data:
+          username: {% raw %}'{{ `{{ .username }}` }}'{% endraw %}
+          password: {% raw %}'{{ `{{ .password }}` }}'{% endraw %}
+          authorization: {% raw %}'Basic {{ `{{ printf "%s:%s" .username .password | b64enc }}` }}'{% endraw %}
+    dataFrom:
+      - extract:
+          key: "data-streaming/engine-secrets"
+{%- if dwh_type == "bigquery" %}
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-streaming-sink-bigquery
+    namespace: "{{ namespace }}"
+  spec:
+    refreshInterval: 15s
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-streaming-sink-bigquery
+      template:
+        engineVersion: v2
+        data:
+          key.json: {% raw %}'{{ `{{ .DATA_STREAMING_GCP_SA_SECRET | b64dec }}` }}'{% endraw %}
+    data:
+      - secretKey: DATA_STREAMING_GCP_SA_SECRET
+        remoteRef:
+          key: "data-platform-runner/gcp-cloud-dwh-service-accounts"
+          property: DATA_STREAMING_GCP_SA_SECRET
+{%- endif %}

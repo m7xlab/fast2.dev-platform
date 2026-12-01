@@ -1,0 +1,22 @@
+version: 2
+models:
+  - name: fast2dev_bq_user_costs_daily
+    description: Estimated query cost per user or service account per day, from job metadata at on-demand pricing (not the invoice).
+    columns:
+      - name: time_zone
+        description: "Time zone the dates are in: America/Los_Angeles (Google billing time, as the Cloud billing console) or the report time zone. Each row exists once per time zone, so always filter on one."
+        data_tests: [not_null]
+      - name: time_zone_label
+        description: "Readable time zone name, e.g. Billing (Pacific)"
+      - name: day
+        description: Day in the row's time zone
+      - name: user_email
+        description: User or service account
+      - name: query_cost
+        description: Estimated query cost
+      - name: query_count
+        description: Number of queries
+      - name: tib_processed
+        description: TiB processed
+      - name: slot_hours
+        description: Slot hours used

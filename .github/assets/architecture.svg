@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#F8832F"/></marker></defs>
+<rect width="1200" height="560" rx="20" fill="#0f0f11"/>
+<text x="40" y="52" fill="#8a8a93" font-size="13" letter-spacing="3">FAST2.DEV · ARCHITECTURE</text>
+<rect x="40" y="76" width="1120" height="64" rx="12" fill="#1a1a1e" stroke="#2c2c33"/>
+<text x="64" y="114" fill="#fff" font-size="18" font-weight="600">Console</text>
+<text x="160" y="114" fill="#9a9aa3" font-size="15">one UI and API for projects, quality, catalog, metrics and the MCP hub · Keycloak single sign-on</text>
+<rect x="40" y="190" width="150" height="180" rx="12" fill="#151518" stroke="#2c2c33"/>
+<text x="115" y="222" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Sources</text>
+<text x="115" y="256" fill="#9a9aa3" font-size="14" text-anchor="middle">Databases</text>
+<text x="115" y="284" fill="#9a9aa3" font-size="14" text-anchor="middle">SaaS APIs</text>
+<text x="115" y="312" fill="#9a9aa3" font-size="14" text-anchor="middle">Events</text>
+<text x="115" y="340" fill="#9a9aa3" font-size="14" text-anchor="middle">Files</text>
+<rect x="240" y="190" width="150" height="180" rx="12" fill="#1a1a1e" stroke="#F8832F" stroke-opacity="0.55"/>
+<text x="315" y="230" fill="#F8832F" font-size="12" letter-spacing="2" text-anchor="middle">INGEST</text>
+<text x="315" y="272" fill="#fff" font-size="14" font-weight="600" text-anchor="middle">SeaTunnel · Airbyte</text>
+<text x="315" y="300" fill="#9a9aa3" font-size="13" text-anchor="middle">batch and CDC</text>
+<line x1="214" y1="280" x2="236" y2="280" stroke="#F8832F" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="420" y="190" width="150" height="180" rx="12" fill="#1a1a1e" stroke="#F8832F" stroke-opacity="0.55"/>
+<text x="495" y="230" fill="#F8832F" font-size="12" letter-spacing="2" text-anchor="middle">TRANSFORM</text>
+<text x="495" y="272" fill="#fff" font-size="16" font-weight="600" text-anchor="middle">dbt Core</text>
+<text x="495" y="300" fill="#9a9aa3" font-size="13" text-anchor="middle">models and tests</text>
+<line x1="394" y1="280" x2="416" y2="280" stroke="#F8832F" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="600" y="190" width="150" height="180" rx="12" fill="#1a1a1e" stroke="#F8832F" stroke-opacity="0.55"/>
+<text x="675" y="230" fill="#F8832F" font-size="12" letter-spacing="2" text-anchor="middle">TEST</text>
+<text x="675" y="272" fill="#fff" font-size="16" font-weight="600" text-anchor="middle">f2dq</text>
+<text x="675" y="300" fill="#9a9aa3" font-size="13" text-anchor="middle">data quality</text>
+<line x1="574" y1="280" x2="596" y2="280" stroke="#F8832F" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="780" y="190" width="150" height="180" rx="12" fill="#1a1a1e" stroke="#F8832F" stroke-opacity="0.55"/>
+<text x="855" y="230" fill="#F8832F" font-size="12" letter-spacing="2" text-anchor="middle">ORCHESTRATE</text>
+<text x="855" y="272" fill="#fff" font-size="16" font-weight="600" text-anchor="middle">Airflow</text>
+<text x="855" y="300" fill="#9a9aa3" font-size="13" text-anchor="middle">schedules and runs</text>
+<line x1="754" y1="280" x2="776" y2="280" stroke="#F8832F" stroke-width="2" marker-end="url(#ar)"/>
+<line x1="934" y1="280" x2="966" y2="280" stroke="#F8832F" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="970" y="190" width="190" height="180" rx="12" fill="#151518" stroke="#2c2c33"/>
+<text x="1065" y="222" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Consume</text>
+<text x="1065" y="256" fill="#9a9aa3" font-size="14" text-anchor="middle">Superset · Lightdash</text>
+<text x="1065" y="284" fill="#9a9aa3" font-size="14" text-anchor="middle">DataHub · f2dc catalog</text>
+<text x="1065" y="312" fill="#9a9aa3" font-size="14" text-anchor="middle">code-server · Jupyter</text>
+<text x="1065" y="340" fill="#9a9aa3" font-size="14" text-anchor="middle">AI agents via MCP</text>
+<text x="600" y="404" fill="#6c6c75" font-size="13" text-anchor="middle">your data warehouse · BigQuery · Snowflake · Redshift · PostgreSQL</text>
+<rect x="40" y="430" width="1120" height="96" rx="12" fill="#151518" stroke="#2c2c33"/>
+<text x="64" y="462" fill="#8a8a93" font-size="12" letter-spacing="2">FOUNDATION · YOUR KUBERNETES</text>
+<text x="64" y="500" fill="#d0d0d6" font-size="14">Kubernetes</text>
+<text x="194" y="500" fill="#d0d0d6" font-size="14">Helm</text>
+<text x="324" y="500" fill="#d0d0d6" font-size="14">Terraform</text>
+<text x="454" y="500" fill="#d0d0d6" font-size="14">Vault</text>
+<text x="584" y="500" fill="#d0d0d6" font-size="14">Keycloak</text>
+<text x="714" y="500" fill="#d0d0d6" font-size="14">cert-manager</text>
+<text x="844" y="500" fill="#d0d0d6" font-size="14">Traefik</text>
+<text x="974" y="500" fill="#d0d0d6" font-size="14">Prometheus · Grafana</text>
+</svg>

@@ -1,0 +1,42 @@
+version: 2
+models:
+  - name: fast2dev_bq_weekly_kpi
+    description: One row per time zone with the current week, previous complete week, weekly limit and alert status.
+    columns:
+      - name: time_zone
+        description: "Time zone the dates are in: America/Los_Angeles (Google billing time, as the Cloud billing console) or the report time zone. Each row exists once per time zone, so always filter on one."
+        data_tests: [not_null]
+      - name: time_zone_label
+        description: "Readable time zone name, e.g. Billing (Pacific)"
+      - name: currency
+        description: Billing currency
+      - name: as_of_date
+        description: Today's date in the row's time zone
+      - name: weekly_limit
+        description: Median of all complete weeks
+      - name: weeks_in_limit
+        description: Complete weeks used for the median
+      - name: current_week_start
+        description: Monday of the current week
+      - name: current_week_days
+        description: Days of the current week with data
+      - name: current_week_cost
+        description: Net cost so far this week
+      - name: current_week_pace
+        description: Projected full-week cost at the current rate
+      - name: prev_week_start
+        description: Monday of the last complete week
+      - name: prev_week_cost
+        description: Net cost of the last complete week
+      - name: pace_vs_prev_week_pct
+        description: Current pace against the previous week, as a ratio
+      - name: pace_vs_limit_pct
+        description: Current pace against the limit, as a ratio
+      - name: prev_week_vs_limit_pct
+        description: Previous week against the limit, as a ratio
+      - name: alert_status
+        description: alert (current pace over limit), warning (last week over limit) or ok
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['ok', 'warning', 'alert']

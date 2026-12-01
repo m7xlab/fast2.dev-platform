@@ -1,0 +1,506 @@
+## Fast2.Dev Deployment
+# Helm deployment values for Service.
+# Helm Chart name: {{ chart_name }}
+# Helm Chart repo: {{ chart_repo }}
+# Helm Chart version {{ chart_version }}
+nameOverride: "object-storage"
+
+replicaCount: {{ size.replicas }}
+drivesPerNode: {{ size.drives_per_node }}
+clusterDomain: cluster.local
+
+# Chart 1.0.0 does not inject RUSTFS_LOCAL_ENDPOINT_HOST when
+# secret.existingSecret is set. This secret only holds root credentials.
+localEndpointHost:
+  autoInject: true
+
+mode:
+  standalone:
+    enabled: {{ (size.mode == 'standalone') | lower }}
+  distributed:
+    enabled: {{ (size.mode == 'distributed') | lower }}
+
+secret:
+  existingSecret: "rustfs-root-secret"
+
+image:
+  rustfs:
+    repository: rustfs/rustfs
+    pullPolicy: IfNotPresent
+    tag: ""
+  initImage:
+    repository: busybox
+    pullPolicy: IfNotPresent
+    tag: "stable"
+
+config:
+  rustfs:
+    address: ":9000"
+    console_enable: "true"
+    console_address: ":9001"
+    region: "us-east-1"
+    log_level: "info"
+    obs_log_directory: "/logs"
+    obs_environment: "production"
+
+storageclass:
+  name: "{{ object_storage_class }}"
+  dataStorageSize: "10Gi"
+  logStorageSize: "1Gi"
+
+service:
+  type: ClusterIP
+  endpoint:
+    port: 9000
+  console:
+    port: 9001
+
+ingress:
+  enabled: true
+  className: "traefik"
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: "{{ s3_ingress_host }},{{ console_ingress_host }}"
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-ingress-redirect-https@kubernetescrd
+  hosts:
+    - host: "{{ s3_ingress_host }}"
+      paths:
+        - path: /
+          pathType: Prefix
+          servicePort: endpoint
+    - host: "{{ console_ingress_host }}"
+      paths:
+        - path: /
+          pathType: Prefix
+          servicePort: console
+  tls:
+    enabled: false
+    certManager:
+      enabled: false
+
+# Chart 1.0.0 Gateway API entities. Ingress remains the live path.
+gatewayApi:
+  enabled: false
+  gatewayClass: traefik
+  httpToHttpsRedirect: true
+  listeners:
+    http:
+      name: web
+      port: 8000
+    https:
+      name: websecure
+      port: 8443
+    tls:
+      enabled: false
+      name: tls
+      port: 443
+      backendPort: null
+  hostname: "{{ console_ingress_host }}"
+  endpointHostname: "{{ s3_ingress_host }}"
+
+affinity:
+  podAntiAffinity:
+    enabled: false
+    topologyKey: kubernetes.io/hostname
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: node-role.kubernetes.io/control-plane
+              operator: DoesNotExist
+
+topologySpreadConstraints:
+  enabled: true
+  constraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/name: object-storage
+
+tolerations:
+  - key: node-role.kubernetes.io/control-plane
+    effect: NoSchedule
+    operator: Exists
+
+pdb:
+  create: true
+  maxUnavailable: 1
+
+extraEnv:
+  - name: RUSTFS_OBS_LOG_STDOUT_ENABLED
+    value: "true"
+  - name: RUSTFS_CORS_ALLOWED_ORIGINS
+    value: "https://{{ customer_root_domain }}"
+  - name: RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS
+    value: "https://{{ customer_root_domain }}"
+  - name: RUSTFS_OUTBOUND_ALLOW_ORIGINS
+    value: "https://login.{{ customer_root_domain }}"
+  - name: RUSTFS_BROWSER_REDIRECT_URL
+    value: "https://{{ console_ingress_host }}"
+  - name: RUSTFS_IDENTITY_OPENID_ENABLE
+    value: "on"
+  - name: RUSTFS_IDENTITY_OPENID_CONFIG_URL
+    value: "https://login.{{ customer_root_domain }}/realms/{{ customer }}/.well-known/openid-configuration"
+  - name: RUSTFS_IDENTITY_OPENID_CLIENT_ID
+    valueFrom:
+      secretKeyRef:
+        name: rustfs-oidc-secret
+        key: RUSTFS_IDENTITY_OPENID_CLIENT_ID
+  - name: RUSTFS_IDENTITY_OPENID_CLIENT_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: rustfs-oidc-secret
+        key: RUSTFS_IDENTITY_OPENID_CLIENT_SECRET
+  - name: RUSTFS_IDENTITY_OPENID_SCOPES
+    value: "openid,profile,email"
+  - name: RUSTFS_IDENTITY_OPENID_REDIRECT_URI
+    value: "https://{{ console_ingress_host }}/rustfs/admin/v3/oidc/callback/default"
+  - name: RUSTFS_IDENTITY_OPENID_REDIRECT_URI_DYNAMIC
+    value: "off"
+  - name: RUSTFS_IDENTITY_OPENID_DISPLAY_NAME
+    value: "SSO-Fast2Dev"
+  - name: RUSTFS_IDENTITY_OPENID_GROUPS_CLAIM
+    value: "ob-groups"
+  - name: RUSTFS_IDENTITY_OPENID_USERNAME_CLAIM
+    value: "email"
+
+extraManifests:
+{%- if cloud_provider == "gcp" %}
+- apiVersion: storage.k8s.io/v1
+  kind: StorageClass
+  metadata:
+    name: standard-rwo-xfs
+    labels:
+      app.kubernetes.io/component: storage
+      app.kubernetes.io/name: rustfs
+  allowVolumeExpansion: true
+  provisioner: pd.csi.storage.gke.io
+  parameters:
+    type: pd-balanced
+    csi.storage.k8s.io/fstype: xfs
+  reclaimPolicy: Delete
+  volumeBindingMode: WaitForFirstConsumer
+{%- endif %}
+{%- if cloud_provider == "aws" %}
+- apiVersion: storage.k8s.io/v1
+  kind: StorageClass
+  metadata:
+    name: gp3-xfs
+    labels:
+      app.kubernetes.io/component: storage
+      app.kubernetes.io/name: rustfs
+  allowVolumeExpansion: true
+  provisioner: ebs.csi.aws.com
+  parameters:
+    type: gp3
+    fsType: xfs
+  reclaimPolicy: Delete
+  volumeBindingMode: WaitForFirstConsumer
+{%- endif %}
+{%- if cloud_provider == "azure" %}
+- apiVersion: storage.k8s.io/v1
+  kind: StorageClass
+  metadata:
+    name: managed-csi-premium
+    labels:
+      app.kubernetes.io/component: storage
+      app.kubernetes.io/name: rustfs
+  allowVolumeExpansion: true
+  provisioner: disk.csi.azure.com
+  parameters:
+    skuName: Premium_LRS
+  reclaimPolicy: Delete
+  volumeBindingMode: WaitForFirstConsumer
+{%- endif %}
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: rustfs-root-secret
+    namespace: global-object-storage
+  spec:
+    refreshInterval: 15s
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: rustfs-root-secret
+    data:
+      - secretKey: RUSTFS_ACCESS_KEY
+        remoteRef:
+          key: global-object-storage/root-rustfs-secrets/
+          property: RUSTFS_ACCESS_KEY
+      - secretKey: RUSTFS_SECRET_KEY
+        remoteRef:
+          key: global-object-storage/root-rustfs-secrets/
+          property: RUSTFS_SECRET_KEY
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: rustfs-oidc-secret
+    namespace: global-object-storage
+  spec:
+    refreshInterval: 15s
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: rustfs-oidc-secret
+    data:
+      - secretKey: RUSTFS_IDENTITY_OPENID_CLIENT_ID
+        remoteRef:
+          key: idp-sso/sso-clients-secrets/platform-object-storage/
+          property: ClientID
+      - secretKey: RUSTFS_IDENTITY_OPENID_CLIENT_SECRET
+        remoteRef:
+          key: idp-sso/sso-clients-secrets/platform-object-storage/
+          property: ClientSecret
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-airbyte-fast2dev-bucket-admin
+    namespace: global-object-storage
+  spec:
+    refreshInterval: 15s
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: airbyte-fast2dev-bucket-admin
+    dataFrom:
+      - extract:
+          key: "global-object-storage/root-buckets-secrets/airbyte-fast2dev-bucket-admin/"
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-logs-fast2dev-bucket-admin
+    namespace: global-object-storage
+  spec:
+    refreshInterval: 15s
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: logs-fast2dev-bucket-admin
+    dataFrom:
+      - extract:
+          key: "global-object-storage/root-buckets-secrets/logs-fast2dev-bucket-admin/"
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-fast2dev-streaming-bucket-admin
+    namespace: global-object-storage
+  spec:
+    refreshInterval: 15s
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-fast2dev-streaming-bucket-admin
+    dataFrom:
+      - extract:
+          key: "global-object-storage/root-buckets-secrets/data-fast2dev-streaming-bucket-admin/"
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-airflow-fast2dev-bucket-admin
+    namespace: global-object-storage
+  spec:
+    refreshInterval: 15s
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: airflow-fast2dev-bucket-admin
+    dataFrom:
+      - extract:
+          key: "global-object-storage/root-buckets-secrets/airflow-fast2dev-bucket-admin/"
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-fast2dev-bucket-admin
+    namespace: global-object-storage
+  spec:
+    refreshInterval: 15s
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-fast2dev-bucket-admin
+    dataFrom:
+      - extract:
+          key: "global-object-storage/root-buckets-secrets/data-fast2dev-bucket-admin/"
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-bi-fast2dev-bucket-admin
+    namespace: global-object-storage
+  spec:
+    refreshInterval: 15s
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: bi-fast2dev-bucket-admin
+    dataFrom:
+      - extract:
+          key: "global-object-storage/root-buckets-secrets/bi-fast2dev-bucket-admin/"
+- apiVersion: batch/v1
+  kind: Job
+  metadata:
+    name: rustfs-bootstrap
+    namespace: global-object-storage
+  spec:
+    backoffLimit: 10
+    template:
+      spec:
+        restartPolicy: OnFailure
+        containers:
+          - name: bootstrap
+            image: alpine:3.20
+            command: ["/bin/sh", "-c"]
+            args:
+              - |
+                apk add --no-cache curl >/dev/null
+                cd /tmp
+                curl -fLO https://github.com/rustfs/cli/releases/download/v0.1.30/rustfs-cli-linux-amd64-v0.1.30.tar.gz
+                tar -xzf rustfs-cli-linux-amd64-v0.1.30.tar.gz
+                install -m 0755 rc /usr/local/bin/rc
+
+                wait_for() {
+                  local desc="$1"; shift
+                  local attempts=0
+                  while ! "$@" >/dev/null 2>&1; do
+                    attempts=$((attempts+1))
+                    if [ "$attempts" -ge 180 ]; then
+                      echo "timed out waiting for: $desc"
+                      exit 1
+                    fi
+                    sleep 5
+                  done
+                }
+
+                wait_for "rustfs alias"        rc alias set local http://object-storage-svc:9000 "$ROOT_AK" "$ROOT_SK"
+                wait_for "rustfs API"          rc ping local
+                wait_for "cluster fully Ready"  rc ready local
+                wait_for "admin API"           rc admin info cluster local
+
+                for pair in \
+                  "airbyte-fast2dev-bucket $AIRBYTE_AK $AIRBYTE_SK" \
+                  "airflow-fast2dev-bucket $AIRFLOW_AK $AIRFLOW_SK" \
+                  "bi-fast2dev-bucket $BI_AK $BI_SK" \
+                  "data-fast2dev-bucket $DATA_AK $DATA_SK" \
+                  "data-fast2dev-streaming-bucket $STREAMING_AK $STREAMING_SK" \
+                  "logs-fast2dev-bucket $LOGS_AK $LOGS_SK"; do
+                  set -- $pair
+                  bucket="$1"; access_key="$2"; secret_key="$3"
+                  [ -z "$access_key" ] && { echo "!! skip $bucket (no AK)"; continue; }
+
+                  rc admin user add local/ "$access_key" "$secret_key" \
+                    2>/dev/null || true
+                  rc mb "local/${bucket}" \
+                    2>/dev/null || true
+
+                  policy=$(printf '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["s3:*"],"Resource":["arn:aws:s3:::%s","arn:aws:s3:::%s/*"]}]}' "$bucket" "$bucket")
+                  policy_name="${access_key}-rw"
+                  printf '%s' "$policy" > /tmp/policy.json
+                  rc admin policy create local/ "$policy_name" /tmp/policy.json \
+                    2>/dev/null || true
+                  rc admin policy attach local/ "$policy_name" --user "$access_key" \
+                    2>/dev/null || true
+                  rc admin service-account create local/ "$access_key" "$secret_key" \
+                    --policy-json "$policy" 2>/dev/null || true
+
+                  echo "OK $access_key -> $bucket"
+                done
+
+                admin_policy='{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["admin:*"]},{"Effect":"Allow","Action":["s3:*"],"Resource":["arn:aws:s3:::*","arn:aws:s3:::*/*"]}]}'
+                rw_policy='{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["s3:GetObject","s3:PutObject","s3:DeleteObject","s3:ListBucket","s3:GetBucketLocation","s3:ListAllMyBuckets"],"Resource":["arn:aws:s3:::*","arn:aws:s3:::*/*"]}]}'
+                ro_policy='{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["s3:GetObject","s3:ListBucket","s3:GetBucketLocation","s3:ListAllMyBuckets"],"Resource":["arn:aws:s3:::*","arn:aws:s3:::*/*"]}]}'
+
+                create_policy() {
+                  printf '%s' "$2" > /tmp/oidc-policy.json
+                  rc admin policy create local/ "$1" /tmp/oidc-policy.json
+                }
+
+                create_policy Administrators "$admin_policy"
+                create_policy Users "$rw_policy"
+                create_policy Viewers "$ro_policy"
+
+                echo "bootstrap done"
+                rc admin policy ls local/
+            env:
+              - name: ROOT_AK
+                valueFrom:
+                  secretKeyRef:
+                    name: rustfs-root-secret
+                    key: RUSTFS_ACCESS_KEY
+              - name: ROOT_SK
+                valueFrom:
+                  secretKeyRef:
+                    name: rustfs-root-secret
+                    key: RUSTFS_SECRET_KEY
+              - name: LOGS_AK
+                valueFrom:
+                  secretKeyRef:
+                    name: logs-fast2dev-bucket-admin
+                    key: CONSOLE_ACCESS_KEY
+                    optional: true
+              - name: LOGS_SK
+                valueFrom:
+                  secretKeyRef:
+                    name: logs-fast2dev-bucket-admin
+                    key: CONSOLE_SECRET_KEY
+                    optional: true
+              - name: STREAMING_AK
+                valueFrom:
+                  secretKeyRef:
+                    name: data-fast2dev-streaming-bucket-admin
+                    key: CONSOLE_ACCESS_KEY
+                    optional: true
+              - name: STREAMING_SK
+                valueFrom:
+                  secretKeyRef:
+                    name: data-fast2dev-streaming-bucket-admin
+                    key: CONSOLE_SECRET_KEY
+                    optional: true
+              - name: AIRBYTE_AK
+                valueFrom:
+                  secretKeyRef:
+                    name: airbyte-fast2dev-bucket-admin
+                    key: CONSOLE_ACCESS_KEY
+              - name: AIRBYTE_SK
+                valueFrom:
+                  secretKeyRef:
+                    name: airbyte-fast2dev-bucket-admin
+                    key: CONSOLE_SECRET_KEY
+              - name: AIRFLOW_AK
+                valueFrom:
+                  secretKeyRef:
+                    name: airflow-fast2dev-bucket-admin
+                    key: CONSOLE_ACCESS_KEY
+              - name: AIRFLOW_SK
+                valueFrom:
+                  secretKeyRef:
+                    name: airflow-fast2dev-bucket-admin
+                    key: CONSOLE_SECRET_KEY
+              - name: BI_AK
+                valueFrom:
+                  secretKeyRef:
+                    name: bi-fast2dev-bucket-admin
+                    key: CONSOLE_ACCESS_KEY
+              - name: BI_SK
+                valueFrom:
+                  secretKeyRef:
+                    name: bi-fast2dev-bucket-admin
+                    key: CONSOLE_SECRET_KEY
+              - name: DATA_AK
+                valueFrom:
+                  secretKeyRef:
+                    name: data-fast2dev-bucket-admin
+                    key: CONSOLE_ACCESS_KEY
+              - name: DATA_SK
+                valueFrom:
+                  secretKeyRef:
+                    name: data-fast2dev-bucket-admin
+                    key: CONSOLE_SECRET_KEY

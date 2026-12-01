@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fast2dev-lightdash-init"
+version = "1.0.0"
+description = "Provision the Lightdash organization, allowed domains, and CI access token"
+requires-python = ">=3.10"
+dependencies = [
+  "click>=8.1",
+  "psycopg2-binary>=2.9",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+fast2dev-lightdash-init = "fast2dev_lightdash_init.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

@@ -1,0 +1,21 @@
+# dbt build artefacts and installed packages
+target/
+dbt_packages/
+logs/
+**/target/
+**/dbt_packages/
+**/logs/
+
+# local developer / IDE configuration (profiles here point at personal dev datasets)
+**/.dbt/
+**/.lightdash/
+**/.vscode/
+.user.yml
+.local/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.env
+

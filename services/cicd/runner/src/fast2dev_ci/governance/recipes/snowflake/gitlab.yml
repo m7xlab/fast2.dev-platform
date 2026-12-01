@@ -1,0 +1,48 @@
+pipeline_name: "dbt-${DBT_PROJECT_NAME}"
+source:
+  type: "dbt"
+  config:
+    manifest_path: "${DBT_PROJECT_ROOT}/target/manifest.json"
+    catalog_path: "${DBT_PROJECT_ROOT}/target/catalog.json"
+    target_platform: "snowflake"
+    env: "${DATAHUB_ENV}"
+    git_info:
+      repo: "${GIT_REPO_URL}"
+      branch: "${GIT_BRANCH_MAIN}"
+      url_subdir: "${DBT_PROJECT_NAME}"
+    entities_enabled:
+      test_results: "NO"
+      model_performance: "NO"
+    include_column_lineage: true
+    infer_dbt_schemas: true
+    include_compiled_code: true
+    ingest_contracts: true
+    convert_column_urns_to_lowercase: true
+    enable_owner_extraction: true
+    enable_meta_mapping: true
+    meta_mapping:
+      owner:
+        match: ".+"
+        operation: "add_owner"
+        config:
+          owner_type: "user"
+          owner_category: "TECHNICAL_OWNER"
+      business_owner:
+        match: ".+"
+        operation: "add_owner"
+        config:
+          owner_type: "user"
+          owner_category: "BUSINESS_OWNER"
+      domain:
+        match: ".+"
+        operation: "add_domain"
+        config:
+          domain: "{{ $match }}"
+      glossary_term:
+        match: ".+"
+        operation: "add_term"
+        config:
+          term: "{{ $match }}"
+    stateful_ingestion:
+      enabled: true
+      remove_stale_metadata: true

@@ -1,0 +1,52 @@
+name: 'bigquery_usage'
+version: '1.0.0'
+
+profile: 'fast2dev_bigquery_usage'
+
+dispatch:
+  - macro_namespace: dbt_bigquery_monitoring
+    search_order: ['bigquery_usage', 'dbt_bigquery_monitoring']
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  bigquery_usage:
+    +schema: "bigquery_usage"
+  dbt_bigquery_monitoring:
+    +schema: "dbt_bigquery_monitoring"
+    +labels:
+      fast2dev_monitoring_grain: "fingerprint"
+
+vars:
+  bq_region: 'us'
+  lookback_window_days: 30
+  use_flat_pricing: false
+  per_billed_tb_price: 6.25
+  report_time_zone: 'UTC'
+  report_time_zone_label: ''
+  enable_gcp_billing_export: false
+  billing_export_source_project: ''
+  billing_export_source_dataset: ''
+  billing_export_source_table: ''
+  billing_export_project_ids: []
+  gcp_billing_export_storage_project: ''
+  gcp_billing_export_dataset: ''
+  gcp_billing_export_table: ''
+  enable_gcp_bigquery_audit_logs: false
+  should_combine_audit_logs_and_information_schema: false
+  gcp_bigquery_audit_logs_storage_project: ''
+  gcp_bigquery_audit_logs_dataset: ''
+  gcp_bigquery_audit_logs_table: 'cloudaudit_googleapis_com_data_access'
+
+query-comment:
+  comment: '{{ dbt_bigquery_monitoring.get_query_comment(node) }}'
+  job-label: true

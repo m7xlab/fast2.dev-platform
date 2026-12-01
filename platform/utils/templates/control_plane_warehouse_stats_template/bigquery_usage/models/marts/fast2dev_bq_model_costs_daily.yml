@@ -1,0 +1,24 @@
+version: 2
+models:
+  - name: fast2dev_bq_model_costs_daily
+    description: Estimated query cost per dbt model per day, from job labels.
+    columns:
+      - name: time_zone
+        description: "Time zone the dates are in: America/Los_Angeles (Google billing time, as the Cloud billing console) or the report time zone. Each row exists once per time zone, so always filter on one."
+        data_tests: [not_null]
+      - name: time_zone_label
+        description: "Readable time zone name, e.g. Billing (Pacific)"
+      - name: day
+        description: Day in the row's time zone
+      - name: dbt_project
+        description: dbt project the model belongs to
+      - name: dbt_model_name
+        description: project.model name
+      - name: query_cost
+        description: Estimated query cost
+      - name: run_count
+        description: Number of runs
+      - name: tib_billed
+        description: TiB billed
+      - name: avg_duration_seconds
+        description: Average run time in seconds

@@ -1,0 +1,12 @@
+dbt-core==1.12.7
+dbt-bigquery==1.12.4
+dbt-snowflake==1.12.5
+dbt-redshift==1.11.2
+dbt-fabric==1.12.0
+dbt-bouncer==4.8.0
+yamllint==1.38.0
+acryl-datahub[dbt,datahub-rest]==1.9.0.2
+yq
+pytz
+pandas
+colorama

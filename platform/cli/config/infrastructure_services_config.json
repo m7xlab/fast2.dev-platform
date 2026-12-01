@@ -1,0 +1,141 @@
+{
+  "infrastructure_services": {
+    "1.0_secret_operator": {
+      "name": "Secret Operator",
+      "chart_version": "2.15.0",
+      "hc_vault_chart_version": "0.34.1",
+      "namespace": "vault",
+      "required_params": [
+        "customer",
+        "cluster_name",
+        "kube_config_path"
+      ]
+    },
+    "2.0_cert_manager": {
+      "name": "Cert Manager",
+      "chart_version": "v1.21.3",
+      "pdns_webhook_chart_version": "3.2.6",
+      "namespace": "cert-manager",
+      "required_params": [
+        "customer",
+        "domain_name",
+        "user_email",
+        "cloud_provider",
+        "cluster_name",
+        "kube_config_path",
+        "project_id"
+      ]
+    },
+    "3.0_external_dns": {
+      "name": "External DNS",
+      "chart_version": "1.24.0",
+      "namespace": "external-dns",
+      "required_params": [
+        "customer",
+        "domain_name",
+        "external_dns_domain_filters",
+        "cloud_provider",
+        "cluster_name",
+        "kube_config_path",
+        "project_id"
+      ]
+    },
+    "4.0_traefik_lb": {
+      "name": "Traefik Load Balancer",
+      "chart_version": "43.0.0",
+      "namespace": "traefik-ingress",
+      "required_params": [
+        "customer",
+        "domain_name",
+        "whitelisted_environment_ips",
+        "external_ip",
+        "cloud_provider",
+        "cluster_name",
+        "kube_config_path",
+        "project_id"
+      ]
+    },
+    "5.0_stackgres_postgresql": {
+      "name": "StackGres PostgreSQL",
+      "chart_version": "1.19.6",
+      "namespace": "global-postgresql",
+      "required_params": [
+        "customer",
+        "domain_name",
+        "cloud_provider",
+        "cluster_name",
+        "kube_config_path",
+        "project_id"
+      ]
+    },
+    "6.0_services_metrics": {
+      "name": "Services Metrics",
+      "chart_version": "31.0.0",
+      "namespace": "monitoring",
+      "required_params": [
+        "customer",
+        "domain_name",
+        "cloud_provider",
+        "cluster_name",
+        "kube_config_path",
+        "project_id",
+        "platform_features"
+      ]
+    },
+    "7.0_services_monitoring": {
+      "name": "Services Monitoring",
+      "chart_version": "14.6.1",
+      "namespace": "monitoring",
+      "required_params": [
+        "user_email",
+        "customer",
+        "domain_name",
+        "cloud_provider",
+        "cluster_name",
+        "kube_config_path",
+        "project_id",
+        "platform_features"
+      ]
+    },
+    "8.0_cluster_cleaner": {
+      "name": "Cluster Cleaner",
+      "chart_version": "0.37.0",
+      "namespace": "k8s-cleanup",
+      "required_params": [
+        "customer",
+        "domain_name",
+        "cloud_provider",
+        "cluster_name",
+        "kube_config_path",
+        "project_id"
+      ]
+    },
+    "9.0_idp_sso_manager": {
+      "name": "IDP SSO Manager",
+      "chart_version": "0.22.4",
+      "image_tag": "v26.8.2-1.0.0",
+      "namespace": "sso-keycloak",
+      "required_params": [
+        "customer",
+        "domain_name",
+        "cloud_provider",
+        "cluster_name",
+        "kube_config_path",
+        "project_id"
+      ]
+    },
+    "10.0_cluster_pvc_autoscaller": {
+      "name": "Cluster PVC Autoscaler",
+      "chart_version": "0.21.0",
+      "namespace": "pvc-autoscaler",
+      "required_params": [
+        "customer",
+        "domain_name",
+        "cloud_provider",
+        "cluster_name",
+        "kube_config_path",
+        "project_id"
+      ]
+    }
+  }
+}

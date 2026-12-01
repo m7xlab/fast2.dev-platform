@@ -1,0 +1,165 @@
+# Default values for fast2dev-dbt-api-server.
+# Override per-release with `helm install -f values-override.yaml`.
+
+# --- Identity ---------------------------------------------------------------
+nameOverride: ""
+fullnameOverride: ""
+image:
+  repository: docker.io/m7xlab/fast2dev-dbt-api-server
+  tag: "v1.0.0"
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# --- Project identity (must match the dbt project) --------------------------
+project:
+  name: ""            # required, e.g. "acme-dw"
+  # The dbt repo is cloned by the parse Job. The chart does not clone.
+  dir: /data/dbt_projects
+  repoName: ""        # subdir under .project.dir, e.g. "acme-dbt"
+  gitBranch: "main"
+
+# --- dbt adapter -----------------------------------------------------------
+# Set exactly one. The image's adapter is selected at build time; this
+# value is for the dbt profile + DATA_WAREHOUSE_PLATFORM env.
+warehouse: ""        # bigquery | snowflake | redshift | fabric | postgres
+warehouseCode: "1"  # legacy numeric code; the chart maps it for the env
+
+# --- Broker: Valkey (BSD-licensed Redis fork) -------------------------------
+# Default: bundle Valkey in the release. Set enabled:false and url to
+# point at a shared cluster-wide instance.
+valkey:
+  enabled: true
+  # Point at an external broker when valkey.enabled=false.
+  url: "redis://valkey:6379/0"
+  # Tuned for fast2dev-dbt-api-server: small, AOF on, no eviction.
+  architecture: standalone
+  auth:
+    enabled: false
+  primary:
+    persistence:
+      enabled: true
+      size: 2Gi
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+      limits:   { cpu: 500m, memory: 512Mi }
+
+# --- API tier --------------------------------------------------------------
+# Thin, stateless pods. Scale on RPS. The Service targets these.
+api:
+  replicaCount: 1
+  image:
+    repository: ""    # falls back to .image.repository
+    tag: ""           # falls back to .image.tag
+  resources:
+    requests: { cpu: 250m, memory: 256Mi }
+    limits:   { cpu: 1,   memory: 512Mi }
+  service:
+    type: ClusterIP
+    port: 80
+    targetPort: 8585
+  # Liveness/readiness/startup are distinct so a slow parse doesn't get
+  # the pod killed (the bug the old chart had).
+  livenessProbe:
+    httpGet: { path: /health/live, port: http }
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 3
+  readinessProbe:
+    httpGet: { path: /health/ready, port: http }
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+  startupProbe:
+    httpGet: { path: /health/startup, port: http }
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 3
+    # 5 minutes of startup budget — enough for a 1000-node parse.
+    failureThreshold: 30
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
+# --- Worker tier ------------------------------------------------------------
+# Fat, no Service. Scale on queue depth via KEDA (optional). These pods
+# never receive Service traffic, so they don't need to be in the
+# Service's selector.
+worker:
+  replicaCount: 2
+  image:
+    repository: ""
+    tag: ""
+  # Each worker is preforked from a parent that has parsed the manifest.
+  # concurrency=1 per child (max_tasks_per_child=1) so children are
+  # recycled after every task and pick up manifest refreshes.
+  concurrency: 0   # 0 = auto, defaults to cores-1
+  resources:
+    requests: { cpu: 2,    memory: 4Gi }
+    limits:   { cpu: 8,    memory: 12Gi }
+  # Shared target dir for run artifacts + manifest artifact.
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: ""    # cluster default
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
+# --- Auth -------------------------------------------------------------------
+# In-app basic auth. nginx sidecar is gone.
+auth:
+  user: ""
+  password: ""        # leave empty to disable (local dev only)
+
+# --- Concurrency limits ----------------------------------------------------
+# Past the global ceiling, the API rejects with 429.
+concurrency:
+  globalMax: 16       # fleet-wide; size to your warehouse
+  perPod: 0           # per-pod; 0 = auto
+  maxQueueDepth: 5000
+
+# --- Manifest lifecycle ----------------------------------------------------
+manifest:
+  # Path inside the shared volume where the parse Job writes the artifact.
+  path: /data/artifacts/manifest.msgpack
+  # Run a parse Job on every commit. Hooks fire on install/upgrade.
+  parseOnDeploy: true
+  # If the artifact is missing, do we allow workers to parse inline
+  # (slow) or refuse (correct)?
+  allowInlineParse: false
+
+# --- Network ----------------------------------------------------------------
+# The API should only accept traffic from the Airflow namespace.
+# Leave empty to allow all (dev only).
+networkPolicy:
+  enabled: true
+  airflowNamespace: airflow
+
+# --- Autoscaling ------------------------------------------------------------
+# KEDA on queue depth (NOT CPU — dbt waits on the warehouse, so CPU
+# stays low while the queue is deep). Disabled by default because KEDA
+# is a cluster-wide operator and we want this chart to be self-contained.
+keda:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 10
+  queueDepthThreshold: "5"
+
+# Plain HPA as a fallback when KEDA isn't available.
+hpa:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 10
+  targetCPU: 70
+
+# --- Ingress ---------------------------------------------------------------
+# ClusterIP only by default. The Service is reachable from inside the
+# cluster (including the Airflow namespace) via DNS. No external
+# endpoint unless explicitly enabled.
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts: []

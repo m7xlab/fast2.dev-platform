@@ -1,0 +1,260 @@
+# fast2.dev — services manifest
+#
+# Single source of truth for every image. CI, release-please and the installer read it.
+# Do not edit `version` by hand: release-please bumps the fast2.dev part in
+# .release-please-manifest.json and `python scripts/versions.py sync` writes it here,
+# into platform/cli/config/images.json and into every pinned image reference.
+#
+#   path:      service source tree (one release-please package)
+#   image:     Docker Hub repository; mirrored to ghcr.io/m7xlab/<name>
+#   version:   current tag: v<semver>, or v<upstream>-<semver> when `upstream` is set
+#   upstream:  version of the upstream product the image is built on
+#   chart:     Helm chart in platform/charts that deploys the service
+#   build:     false for libraries without an image
+#   context:   build context when it is not `path` (the installer needs terraform-modules)
+#   platforms: optional, defaults to linux/amd64,linux/arm64
+
+services:
+  - slug: platform
+    path: platform
+    image: docker.io/m7xlab/fast2dev-platform
+    context: .
+    version: v1.0.0
+    chart: null
+    domain: installer
+    deps: []
+    visibility: public
+
+  - slug: control-plane
+    path: services/control_plane
+    image: docker.io/m7xlab/fast2dev-control-plane
+    version: v1.0.1
+    chart: platform/charts/data_services_charts/data_control_plane
+    domain: console
+    deps: []
+    visibility: public
+
+  - slug: console-idp
+    path: services/console/idp
+    image: docker.io/m7xlab/fast2dev-console-idp
+    version: v26.8.2-1.0.0
+    upstream: "26.8.2"
+    chart: platform/charts/infra_services_charts/idp_sso_manager
+    domain: console
+    deps: []
+    visibility: public
+
+  - slug: dbt-api-server
+    path: services/dbt/api-server
+    image: docker.io/m7xlab/fast2dev-dbt-api-server
+    version: v1.0.0
+    chart: platform/charts/data_services_charts/data_dbt_server
+    domain: dbt
+    deps: []
+    visibility: public
+
+  - slug: dbt-controller
+    path: services/dbt/service-controller
+    image: docker.io/m7xlab/fast2dev-dbt-controller
+    version: v1.0.0
+    chart: platform/charts/data_services_charts/data_dbt_server
+    domain: dbt
+    deps: []
+    visibility: public
+
+  - slug: dbt-workflow-core
+    path: services/dbt/workflow-core
+    image: docker.io/m7xlab/fast2dev-dbt-workflow-core
+    version: v1.0.0
+    chart: platform/charts/data_services_charts/argo_workflows/workflow_templates
+    domain: dbt
+    deps: []
+    visibility: public
+
+  - slug: dbt-workflow-runner
+    path: services/dbt/workflow-runner
+    chart: null
+    domain: dbt
+    deps: []
+    build: false
+
+  - slug: dbt-f2dq
+    path: services/dbt-f2dq
+    chart: null
+    domain: dbt
+    deps: []
+    build: false
+
+  - slug: k8s-toolbox
+    path: services/platform/k8s-toolbox
+    image: docker.io/m7xlab/fast2dev-k8s-toolbox
+    version: v1.0.0
+    domain: platform
+    deps: []
+    visibility: public
+
+  - slug: cicd-runner
+    path: services/cicd/runner
+    image: docker.io/m7xlab/fast2dev-cicd-runner
+    version: v1.0.0
+    chart: platform/charts/data_services_charts/argo_workflows/workflow_templates
+    domain: cicd
+    deps: []
+    visibility: public
+
+  - slug: replication-monitoring
+    path: services/replication/monitoring
+    image: docker.io/m7xlab/fast2dev-replication-monitoring
+    version: v1.0.0
+    chart: platform/charts/data_services_charts/data_replication
+    domain: replication
+    deps: []
+    visibility: public
+
+  - slug: replication-destinations
+    path: services/replication/destinations-job
+    image: docker.io/m7xlab/fast2dev-replication-destinations
+    version: v1.0.0
+    chart: platform/charts/data_services_charts/data_replication
+    domain: replication
+    deps: []
+    visibility: public
+
+  - slug: airbyte-metrics-fast2dev-ddp
+    path: services/replication/airbyte-metrics-fast2dev-ddp
+    image: docker.io/m7xlab/fast2dev-airbyte-metrics-fast2dev-ddp
+    version: v1.0.0
+    chart: platform/charts/data_services_charts/data_replication/airbyte_chart/airbyte-metrics-fast2dev-ddp
+    domain: replication
+    deps: []
+    visibility: public
+
+  - slug: airbyte-cdk-versions
+    path: services/replication/airbyte-cdk-versions
+    image: docker.io/m7xlab/fast2dev-airbyte-cdk-versions
+    version: v1.0.0
+    chart: platform/charts/data_services_charts/data_replication
+    domain: replication
+    deps: []
+    visibility: public
+
+  - slug: airbyte-cleanup
+    path: platform/charts/data_services_charts/data_replication/airbyte-cleanup
+    image: docker.io/m7xlab/fast2dev-airbyte-cleanup
+    version: v1.0.0
+    chart: platform/charts/data_services_charts/data_replication
+    domain: replication
+    deps: []
+    visibility: public
+
+  - slug: airbyte-mcp
+    path: services/replication/mcp
+    image: docker.io/m7xlab/fast2dev-airbyte-mcp
+    version: v1.0.0
+    chart: platform/charts/data_services_charts/mcp_hub
+    domain: replication
+    deps: []
+    visibility: public
+
+  - slug: data-streaming
+    path: services/streaming
+    image: docker.io/m7xlab/fast2dev-data-streaming
+    version: v3.1.0-1.0.0
+    upstream: "3.1.0"
+    chart: platform/charts/data_services_charts/data_streaming
+    domain: streaming
+    deps: []
+    visibility: public
+
+  - slug: orchestration-airflow
+    path: services/orchestration/airflow-3
+    image: docker.io/m7xlab/fast2dev-orchestration-airflow
+    version: v3.4.0-1.0.0
+    upstream: "3.4.0"
+    chart: platform/charts/data_services_charts/data_orchestration
+    domain: orchestration
+    deps: []
+    visibility: public
+
+  - slug: airflow-cleanup
+    path: platform/charts/data_services_charts/data_orchestration/airflow-cleanup
+    image: docker.io/m7xlab/fast2dev-airflow-cleanup
+    version: v1.0.0
+    chart: platform/charts/data_services_charts/data_orchestration
+    domain: orchestration
+    deps: []
+    visibility: public
+
+  - slug: orchestrator
+    path: services/orchestration/orchestrator
+    image: docker.io/m7xlab/fast2dev-orchestrator
+    version: v1.0.0
+    chart: null
+    domain: orchestration
+    deps: []
+    visibility: public
+
+  - slug: modeling-code-server
+    path: services/modeling/code-server
+    image: docker.io/m7xlab/fast2dev-modeling-code-server
+    version: v4.145.2-1.0.0
+    upstream: "4.145.2"
+    chart: platform/charts/data_services_charts/data_modeling
+    domain: modeling
+    deps: []
+    visibility: public
+
+  - slug: modeling-jupyterlab
+    path: services/modeling/jupyterlab
+    image: docker.io/m7xlab/fast2dev-modeling-jupyterlab
+    version: v2026-11-16-1.0.0
+    upstream: "2026-11-16"
+    chart: platform/charts/data_services_charts/data_modeling
+    domain: modeling
+    deps: []
+    visibility: public
+
+  - slug: analysis-import
+    path: services/analysis/import
+    image: docker.io/m7xlab/fast2dev-analysis-import
+    version: v1.0.0
+    chart: platform/charts/data_services_charts/argo_workflows/workflow_templates
+    domain: analysis
+    deps: []
+    visibility: public
+
+  - slug: analysis-superset
+    path: services/analysis/superset
+    image: docker.io/m7xlab/fast2dev-analysis-superset
+    version: v6.1.0-1.0.0
+    upstream: "6.1.0"
+    chart: platform/charts/data_services_charts/data_analysis
+    domain: analysis
+    deps: []
+    visibility: public
+
+  - slug: lightdash-init-job
+    path: services/analysis/lightdash-init-job
+    image: docker.io/m7xlab/fast2dev-lightdash-init-job
+    version: v1.0.0
+    chart: platform/charts/data_services_charts/data_analysis
+    domain: analysis
+    deps: []
+    visibility: public
+
+  - slug: data-governance-hub
+    path: services/governance/hub-job
+    image: docker.io/m7xlab/fast2dev-data-governance-hub
+    version: v1.0.0
+    chart: platform/charts/data_services_charts/data_governance
+    domain: governance
+    deps: []
+    visibility: public
+
+# ─────────────────────────────────────────────────────────────────────
+# Build-system global settings
+# ─────────────────────────────────────────────────────────────────────
+
+registries:
+  - docker.io/m7xlab
+  - ghcr.io/m7xlab

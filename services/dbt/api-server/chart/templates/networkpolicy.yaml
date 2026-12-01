@@ -1,0 +1,55 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "dbtapi.fullname" . }}
+  labels:
+    {{- include "dbtapi.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "dbtapi.selectorLabels" . | nindent 4 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Airflow submits runs and polls status. Restrict to the Airflow
+    # namespace by default; tighten in production.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.airflowNamespace | quote }}
+      ports:
+        - port: 8585
+          protocol: TCP
+    # Same-namespace traffic (e.g. between API and workers, or from
+    # kubectl port-forward during debugging).
+    - from:
+        - podSelector: {}
+      ports:
+        - port: 8585
+          protocol: TCP
+  egress:
+    # dbt-core reaches the warehouse. Egress to all is permissive by
+    # default; tighten with a CIDR list in production.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 169.254.0.0/16   # link-local / metadata service
+      ports:
+        - port: 443
+          protocol: TCP
+        - port: 5432
+          protocol: TCP
+        - port: 1433
+          protocol: TCP
+        - port: 443
+          protocol: TCP
+        - port: 3306
+          protocol: TCP
+        - port: 8080
+          protocol: TCP
+        - port: 8443
+          protocol: TCP
+{{- end }}

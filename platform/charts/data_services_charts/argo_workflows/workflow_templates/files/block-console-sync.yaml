@@ -1,0 +1,41 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: f2d-console-sync
+  namespace: __NAMESPACE__
+  labels:
+    app.kubernetes.io/part-of: fast2dev-cicd
+    app.kubernetes.io/component: building-block
+    app.kubernetes.io/version: "__VERSION__"
+  annotations:
+    workflows.argoproj.io/description: Ask the control plane console to pull the project at the revision and rebuild its catalog (f2dc) and quality (f2dq).
+spec:
+  templates:
+    - name: main
+      inputs:
+        parameters:
+          - name: project
+        artifacts:
+          - name: repo
+            path: /work/src
+      metadata:
+        labels:
+          fast2dev.dev/project: "{{inputs.parameters.project}}"
+      retryStrategy:
+        limit: 2
+        retryPolicy: Always
+        backoff: {duration: 30s, factor: 2}
+      container:
+        image: __RUNNER_IMAGE__
+        imagePullPolicy: __PULL_POLICY__
+        command: [fast2dev-ci]
+        args:
+          - console-sync
+          - --project={{inputs.parameters.project}}
+          - --revision={{workflow.parameters.revision}}
+          - --branch={{workflow.parameters.branch}}
+        envFrom:
+          - secretRef: {name: __CI_SECRET__}
+          - configMapRef: {name: __SETTINGS_CM__}
+        resources:
+          requests: {cpu: 300m, memory: 512Mi}

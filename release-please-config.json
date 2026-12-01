@@ -1,0 +1,113 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "simple",
+  "include-v-in-tag": true,
+  "tag-separator": "-",
+  "separate-pull-requests": false,
+  "group-pull-request-title-pattern": "chore: release ${branch}",
+  "pull-request-title-pattern": "chore: release${component} ${version}",
+  "bump-minor-pre-major": false,
+  "packages": {
+    ".": {
+      "component": "platform",
+      "include-component-in-tag": false,
+      "changelog-path": "CHANGELOG.md",
+      "exclude-paths": [
+        "platform/charts/data_services_charts/data_orchestration/airflow-cleanup",
+        "platform/charts/data_services_charts/data_replication/airbyte-cleanup",
+        "services/analysis/import",
+        "services/analysis/lightdash-init-job",
+        "services/analysis/superset",
+        "services/cicd/runner",
+        "services/console/idp",
+        "services/control_plane",
+        "services/dbt-f2dq",
+        "services/dbt/api-server",
+        "services/dbt/service-controller",
+        "services/dbt/workflow-core",
+        "services/dbt/workflow-runner",
+        "services/governance/hub-job",
+        "services/modeling/code-server",
+        "services/modeling/jupyterlab",
+        "services/orchestration/airflow-3",
+        "services/orchestration/orchestrator",
+        "services/platform/k8s-toolbox",
+        "services/replication/airbyte-cdk-versions",
+        "services/replication/airbyte-metrics-fast2dev-ddp",
+        "services/replication/destinations-job",
+        "services/replication/mcp",
+        "services/replication/monitoring",
+        "services/streaming"
+      ]
+    },
+    "services/control_plane": {
+      "component": "control-plane"
+    },
+    "services/console/idp": {
+      "component": "console-idp"
+    },
+    "services/dbt/api-server": {
+      "component": "dbt-api-server"
+    },
+    "services/dbt/service-controller": {
+      "component": "dbt-controller"
+    },
+    "services/dbt/workflow-core": {
+      "component": "dbt-workflow-core"
+    },
+    "services/platform/k8s-toolbox": {
+      "component": "k8s-toolbox"
+    },
+    "services/cicd/runner": {
+      "component": "cicd-runner"
+    },
+    "services/replication/monitoring": {
+      "component": "replication-monitoring"
+    },
+    "services/replication/destinations-job": {
+      "component": "replication-destinations"
+    },
+    "services/replication/airbyte-metrics-fast2dev-ddp": {
+      "component": "airbyte-metrics-fast2dev-ddp"
+    },
+    "services/replication/airbyte-cdk-versions": {
+      "component": "airbyte-cdk-versions"
+    },
+    "platform/charts/data_services_charts/data_replication/airbyte-cleanup": {
+      "component": "airbyte-cleanup"
+    },
+    "services/replication/mcp": {
+      "component": "airbyte-mcp"
+    },
+    "services/streaming": {
+      "component": "data-streaming"
+    },
+    "services/orchestration/airflow-3": {
+      "component": "orchestration-airflow"
+    },
+    "platform/charts/data_services_charts/data_orchestration/airflow-cleanup": {
+      "component": "airflow-cleanup"
+    },
+    "services/orchestration/orchestrator": {
+      "component": "orchestrator"
+    },
+    "services/modeling/code-server": {
+      "component": "modeling-code-server"
+    },
+    "services/modeling/jupyterlab": {
+      "component": "modeling-jupyterlab"
+    },
+    "services/analysis/import": {
+      "component": "analysis-import"
+    },
+    "services/analysis/lightdash-init-job": {
+      "component": "lightdash-init-job"
+    },
+    "services/analysis/superset": {
+      "component": "analysis-superset"
+    },
+    "services/governance/hub-job": {
+      "component": "data-governance-hub"
+    }
+  }
+}

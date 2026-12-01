@@ -1,0 +1,181 @@
+variables:
+  ARGO_SERVER: "{{ ARGO_SERVER_URL }}"
+  ARGO_HTTP1: "true"
+{% if argo_server_url_type == "internal" %}
+  ARGO_SECURE: "false"
+{% else %}
+  ARGO_SECURE: "true"
+{% endif %}
+  ARGO_NAMESPACE: data-cicd-workflows
+  ARGO_CLI_VERSION: "{{ ARGO_CLI_VERSION }}"
+  ARGO_UI_BASE: "{{ ARGO_UI_URL }}"
+
+workflow:
+  auto_cancel:
+    on_new_commit: interruptible
+
+default:
+  tags:
+    - {{ customer }}
+  image: python:3.13.13-alpine3.23
+  interruptible: true
+
+stages:
+  - cicd
+{% raw %}
+
+submit:
+  stage: cicd
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+  script: |
+    set -eu
+    python3 -c 'import gzip, os, shutil, urllib.request
+    url = "https://github.com/argoproj/argo-workflows/releases/download/%s/argo-linux-amd64.gz" % os.environ["ARGO_CLI_VERSION"]
+    with urllib.request.urlopen(url) as r, open("/tmp/argo", "wb") as f:
+        shutil.copyfileobj(gzip.GzipFile(fileobj=r), f)
+    os.chmod("/tmp/argo", 0o755)'
+    /tmp/argo version
+
+    export ARGO_TOKEN="Bearer ${ARGO_WORKFLOW_SA_TOKEN}"
+    SHORT_SHA="${CI_COMMIT_SHORT_SHA}"
+    REPO_URL="${CI_PROJECT_URL}"
+    LOCK="${CI_PROJECT_NAME}"
+    RUN_ID="${CI_PIPELINE_ID}_${CI_JOB_ID}"
+    RUN_URL="${CI_PIPELINE_URL}"
+
+    sanitize_label() {
+      printf '%s' "${1:-}" \
+        | tr '/:@+ ' '-----' \
+        | tr -cd 'A-Za-z0-9._-' \
+        | cut -c1-63 \
+        | sed -e 's/^[._-]*//' -e 's/[._-]*$//'
+    }
+    first_line() {
+      printf '%s' "${1:-}" | tr -d '\r"\\' | head -n1 | cut -c1-200
+    }
+
+    if [ "${CI_PIPELINE_SOURCE}" = "merge_request_event" ]; then
+      PIPELINE=pr
+      PLACE=pull_request
+      BRANCH="${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME}"
+      BASE_REF="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME}"
+      REVISION="${CI_COMMIT_SHA}"
+      BEFORE=""
+      COMMIT_SUBJECT=$(first_line "${CI_MERGE_REQUEST_TITLE:-}")
+    elif [ "${CI_COMMIT_BRANCH}" = "main" ] || [ "${CI_COMMIT_BRANCH}" = "master" ]; then
+      PIPELINE=main
+      PLACE=main
+      BRANCH="${CI_COMMIT_BRANCH}"
+      BASE_REF=""
+      REVISION="${CI_COMMIT_SHA}"
+      BEFORE="${CI_COMMIT_BEFORE_SHA:-}"
+      COMMIT_SUBJECT=$(first_line "${CI_COMMIT_TITLE:-}")
+    else
+      PIPELINE=branch
+      PLACE=branch
+      BRANCH="${CI_COMMIT_BRANCH}"
+      BASE_REF=""
+      REVISION="${CI_COMMIT_SHA}"
+      BEFORE=""
+      COMMIT_SUBJECT=$(first_line "${CI_COMMIT_TITLE:-}")
+    fi
+
+    BRANCH_LABEL=$(sanitize_label "${BRANCH}")
+    BASE_LABEL=$(sanitize_label "${BASE_REF}")
+    AUTHOR_LABEL=$(sanitize_label "${GITLAB_USER_LOGIN:-}")
+
+    echo "Submitting f2d-dbt-${PIPELINE} revision=${REVISION} branch=${BRANCH}"
+    LABELS="project=${LOCK},commit=${SHORT_SHA},author=${AUTHOR_LABEL},ci_job_id=${RUN_ID},place=${PLACE},pipeline=${PIPELINE},git-branch=${BRANCH_LABEL}"
+    if [ -n "${BASE_LABEL}" ]; then
+      LABELS="${LABELS},base-branch=${BASE_LABEL}"
+    fi
+    WF=$(/tmp/argo submit --from "workflowtemplate/f2d-dbt-${PIPELINE}" \
+      -p "repo_url=${REPO_URL}" \
+      -p "revision=${REVISION}" \
+      -p "branch=${BRANCH}" \
+      -p "base_ref=${BASE_REF}" \
+      -p "before_sha=${BEFORE}" \
+      -p "run_id=${RUN_ID}" \
+      -p "lock=${LOCK}" \
+      -p "author=${AUTHOR_LABEL}" \
+      -p "commit_short=${SHORT_SHA}" \
+      -p "branch_label=${BRANCH_LABEL}" \
+      -p "base_ref_label=${BASE_LABEL}" \
+      -p "commit_message=${COMMIT_SUBJECT}" \
+      -p "github_run_url=${RUN_URL}" \
+      --labels "${LABELS}" \
+      --generate-name "${PIPELINE}-${LOCK}-cicd-${SHORT_SHA}-" \
+      -o name)
+    WF_NAME=${WF##*/}
+    WORKFLOW_URL="${ARGO_UI_BASE}/workflows/${ARGO_NAMESPACE}/${WF_NAME}"
+    echo "Workflow ${WF_NAME}  ${WORKFLOW_URL}"
+
+    /tmp/argo wait "${WF_NAME}"
+    /tmp/argo logs "${WF_NAME}" || true
+    PHASE=$(/tmp/argo get "${WF_NAME}" -o json | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",{}).get("phase",""))')
+    echo "phase=${PHASE}"
+
+    if [ "${PHASE}" != "Succeeded" ]; then
+      echo "Workflow ${PHASE}. ${WORKFLOW_URL}"
+      exit 1
+    fi
+    echo "Workflow succeeded. ${WORKFLOW_URL}"
+
+validate-mr-description:
+  stage: cicd
+  needs: []
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script: |
+    PR_BODY="${CI_MERGE_REQUEST_DESCRIPTION:-}" python3 - <<'PY'
+    import os, re, sys
+    body = os.environ.get("PR_BODY", "")
+    cleaned = re.sub(r"<!--.*?-->", "", body, flags=re.S)
+    errors = []
+    if len(cleaned.strip()) < 50:
+        errors.append("MR description is empty or too short")
+    summary = re.search(r"## 📋 Summary\n(.*?)\n---", cleaned, re.S)
+    lines = [l.strip() for l in (summary.group(1) if summary else "").splitlines()]
+    text = "".join(
+        "".join(l.split()) for l in lines
+        if l and not l.startswith(("#", "**Related Issues:**", "Closes #"))
+    )
+    if len(text) < 20:
+        errors.append("Summary section is not filled out (needs at least 20 characters of actual content)")
+    types = re.search(r"## 🧩 Type of Change\n(.*?)\n---", body, re.S)
+    if not types or not re.search(r"\[[xX]\]", types.group(1)):
+        errors.append("No Type of Change is selected (at least one checkbox must be checked)")
+    for e in errors:
+        print(f"❌ {e}")
+    if errors:
+        sys.exit(1)
+    print(f"✅ MR description validation passed (summary: {len(text)} characters)")
+    PY
+
+pr-agent:
+  stage: cicd
+  needs: []
+  image:
+    name: pragent/pr-agent:0.50.0
+    entrypoint: [""]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - cd /app
+    - export MR_URL="$CI_MERGE_REQUEST_PROJECT_URL/merge_requests/$CI_MERGE_REQUEST_IID"
+    - export gitlab__url="$CI_SERVER_PROTOCOL://$CI_SERVER_FQDN"
+    - export gitlab__PERSONAL_ACCESS_TOKEN="$PR_AGENT_GITLAB_TOKEN"
+    - export config__git_provider="gitlab"
+    # Gemini by default. For another AI provider export its key instead (for example
+    # openai__key or anthropic__key from a CI/CD variable) and change config__model
+    # and config__fallback_models: https://github.com/the-pr-agent/pr-agent/blob/main/docs/docs/usage-guide/changing_a_model.md
+    - export google_ai_studio__gemini_api_key="$GEMINI_API_KEY"
+    - export config__model="gemini/gemini-4-argon"
+    - export config__fallback_models='["gemini/gemini-4-hydrogen"]'
+    - export config__custom_model_max_tokens="1000000"
+    - python -m pr_agent.cli --pr_url="$MR_URL" describe
+    - python -m pr_agent.cli --pr_url="$MR_URL" review
+    - python -m pr_agent.cli --pr_url="$MR_URL" improve
+{% endraw %}

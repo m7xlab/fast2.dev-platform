@@ -1,0 +1,16 @@
+apiVersion: v2
+name: airbyte-metrics-fast2dev-ddp
+description: Prometheus exporter for Airbyte 2.x metadata database (fast2.dev fork).
+type: application
+version: 1.0.0
+appVersion: v1.0.0
+home: https://github.com/m7xlab/fast2dev-airbyte-metrics-fast2dev-ddp
+maintainers:
+  - name: fast2.dev
+    email: support@fast2.dev
+keywords:
+  - airbyte
+  - prometheus
+  - exporter
+  - metrics
+  - fast2dev

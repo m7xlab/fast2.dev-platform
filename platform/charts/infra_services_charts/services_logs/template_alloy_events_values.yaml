@@ -1,0 +1,59 @@
+## Fast2.Dev Deployment
+# Helm deployment values for Service.
+# Helm Chart name: {{ chart_name }}
+# Helm Chart repo: {{ chart_repo }}
+# Helm Chart version {{ chart_version }}
+
+controller:
+  type: deployment
+  replicas: 1
+
+alloy:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+  configMap:
+    create: true
+    content: |
+      loki.source.kubernetes_events "events" {
+        job_name   = "kubernetes-events"
+        log_format = "logfmt"
+        forward_to = [loki.process.events.receiver]
+      }
+
+      loki.process "events" {
+        stage.logfmt {
+          mapping = { "type" = "", "reason" = "", "kind" = "" }
+        }
+        stage.labels {
+          values = { event_type = "type", reason = "", kind = "" }
+        }
+        stage.static_labels {
+          values = { app = "kubernetes-events" }
+        }
+        stage.match {
+          selector = `{event_type="Warning"}`
+          stage.static_labels {
+            values = { level = "warn" }
+          }
+        }
+        stage.match {
+          selector = `{event_type="Normal"}`
+          stage.static_labels {
+            values = { level = "info" }
+          }
+        }
+        forward_to = [loki.write.default.receiver]
+      }
+
+      loki.write "default" {
+        endpoint {
+          url = "{{ loki_push_url }}"
+        }
+        external_labels = {
+          cluster = "{{ cluster_label }}",
+        }
+      }

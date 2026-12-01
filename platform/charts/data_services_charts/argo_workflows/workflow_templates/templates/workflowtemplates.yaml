@@ -1,0 +1,31 @@
+{{- /*
+WorkflowTemplates live as plain Argo YAML under files/ so Argo's own {{ }} expressions
+need no escaping. Helm only substitutes the __PLACEHOLDER__ tokens below.
+*/ -}}
+{{- $v := .Values -}}
+{{- $tokens := dict
+  "__NAMESPACE__" (default .Release.Namespace $v.namespace)
+  "__VERSION__" .Chart.AppVersion
+  "__RUNNER_IMAGE__" (printf "%s:%s" $v.images.runner.repository $v.images.runner.tag)
+  "__BI_IMAGE__" (printf "%s:%s" $v.images.bi.repository $v.images.bi.tag)
+  "__PULL_POLICY__" $v.images.pullPolicy
+  "__SERVICE_ACCOUNT__" $v.serviceAccountName
+  "__CI_SECRET__" $v.secrets.ci
+  "__SSH_SECRET__" $v.secrets.dagRepoSsh.name
+  "__SSH_KEY__" $v.secrets.dagRepoSsh.key
+  "__SETTINGS_CM__" "fast2dev-cicd-settings"
+  "__DEADLINE_BRANCH__" $v.activeDeadlineSeconds.branch
+  "__DEADLINE_PR__" $v.activeDeadlineSeconds.pr
+  "__DEADLINE_MAIN__" $v.activeDeadlineSeconds.main
+  "__TTL_SUCCESS__" $v.ttl.secondsAfterSuccess
+  "__TTL_FAILURE__" $v.ttl.secondsAfterFailure
+-}}
+{{- range $path, $_ := .Files.Glob "files/*.yaml" }}
+{{- $content := $.Files.Get $path }}
+{{- range $token, $value := $tokens }}
+{{- $content = replace $token (toString $value) $content }}
+{{- end }}
+---
+# Source: {{ $path }}
+{{ $content }}
+{{- end }}

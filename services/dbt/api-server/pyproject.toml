@@ -1,0 +1,111 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fast2dev-dbt-api-server"
+version = "1.0.0"
+description = "Serve a pre-warmed dbt project as a concurrent HTTP API"
+readme = "README.md"
+license = { file = "LICENSE" }
+maintainers = [{ name = "Fast2.Dev", email = "support@fast2.dev" }]
+
+# Lower bound is dbt-fabric's (>=3.11); upper bound is also dbt-fabric's (<3.14).
+# dbt-core itself only needs >=3.10.
+requires-python = ">=3.11,<3.14"
+
+dependencies = [
+    "dbt-core==1.12.3",
+    # API
+    "fastapi>=0.115,<0.121",
+    "uvicorn[standard]>=0.34,<0.40",
+    "pydantic>=2.9,<3",
+    "pydantic-settings>=2.6,<3",
+    "sse-starlette>=2.1,<4",
+    # Execution. redis-py is wire-compatible with Valkey.
+    "celery>=5.4,<6",
+    "redis>=5.2,<7",
+    # Observability
+    "structlog>=24.4",
+    "prometheus-client>=0.21",
+    # Outbound callbacks
+    "httpx>=0.28,<0.30",
+]
+
+[project.optional-dependencies]
+# Adapters are extras so a single-warehouse tenant can build a slim image
+# instead of carrying all five. The Dockerfile defaults to "all".
+bigquery = ["dbt-bigquery==1.12.0"]
+snowflake = ["dbt-snowflake==1.12.0"]
+# dbt-redshift pulls dbt-postgres transitively; postgres is pinned explicitly
+# anyway because dbt-core has NOT bundled it since 1.8.
+redshift = ["dbt-redshift==1.11.1"]
+fabric = ["dbt-fabric==1.11.1"]
+postgres = ["dbt-postgres==1.11.0"]
+all = [
+    "dbt-bigquery==1.12.0",
+    "dbt-snowflake==1.12.0",
+    "dbt-redshift==1.11.1",
+    "dbt-fabric==1.11.1",
+    "dbt-postgres==1.11.0",
+]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "pytest-cov>=6.0",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "types-redis",
+]
+
+[project.scripts]
+dbt-api-server = "dbt_api_server.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dbt_api_server"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "RUF", "ASYNC", "S"]
+ignore = [
+    "S104",  # binding 0.0.0.0 is intentional in a container
+    "S603",  # subprocess calls are git/dbt with fixed argv, never shell
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unreachable = true
+# dbt-core ships no usable stubs. redis-py's older type hints don't expose
+# the `Redis[bytes]` generic; we treat it as Any.
+[[tool.mypy.overrides]]
+module = ["dbt.*", "celery.*", "redis.*"]
+ignore_missing_imports = true
+
+# Older redis-py releases (<5.2) had Redis as a non-generic class. We don't
+# care about Redis[X] in our code; the type check is noise.
+[[tool.mypy.overrides]]
+module = ["dbt_api_server.api.deps",
+          "dbt_api_server.api.health",
+          "dbt_api_server.api.legacy",
+          "dbt_api_server.api.service",
+          "dbt_api_server.api.v2",
+          "dbt_api_server.execution.queue",
+          "dbt_api_server.execution.state"]
+disable_error_code = ["type-arg"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: needs a live Valkey",
+    "load: 1000-invocation load test, needs a real dbt project",
+]

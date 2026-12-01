@@ -1,0 +1,43 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: f2d-e2e-run
+  namespace: __NAMESPACE__
+  labels:
+    app.kubernetes.io/part-of: fast2dev-cicd
+    app.kubernetes.io/component: building-block
+    app.kubernetes.io/version: "__VERSION__"
+  annotations:
+    workflows.argoproj.io/description: Trigger the e2e DAGs of one project in Airflow (seeds, models, snapshots) and wait for them.
+spec:
+  templates:
+    - name: main
+      inputs:
+        parameters:
+          - name: project
+          - name: dags
+            value: "[]"
+        artifacts:
+          - name: repo
+            path: /work/src
+      metadata:
+        labels:
+          fast2dev.dev/project: "{{inputs.parameters.project}}"
+      container:
+        image: __RUNNER_IMAGE__
+        imagePullPolicy: __PULL_POLICY__
+        command: [fast2dev-ci]
+        args:
+          - e2e
+          - run
+          - --project={{inputs.parameters.project}}
+          - --dags={{inputs.parameters.dags}}
+          - --branch={{workflow.parameters.branch}}
+          - --revision={{workflow.parameters.revision}}
+          - --repo-url={{workflow.parameters.repo_url}}
+          - --run-id={{workflow.name}}
+        envFrom:
+          - secretRef: {name: __CI_SECRET__}
+          - configMapRef: {name: __SETTINGS_CM__}
+        resources:
+          requests: {cpu: 300m, memory: 512Mi}

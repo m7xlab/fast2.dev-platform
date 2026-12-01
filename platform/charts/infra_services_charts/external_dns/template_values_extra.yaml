@@ -1,0 +1,131 @@
+# +docs:section=Global
+## Fast2.Dev Deployment
+# Helm deployment values for Service.
+# Helm Chart name: {{ raw_chart_name }}
+# Helm Chart repo: {{ raw_chart_repo }}
+# Helm Chart version {{ raw_chart_version }}
+
+{% if dns_provider == "pdns" %}
+manifests:
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: hashicorp-external-dns-secrets
+      namespace: external-dns
+    spec:
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: external-dns
+        creationPolicy: Owner
+      data:
+        - secretKey: EXTERNAL_DNS_PDNS_SERVER
+          remoteRef:
+            key: data-infrastructure-service/external-dns
+            property: api_url
+        - secretKey: EXTERNAL_DNS_PDNS_API_KEY
+          remoteRef:
+            key: data-infrastructure-service/external-dns
+            property: api_key
+{% elif dns_provider == "cloudflare" %}
+manifests:
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: hashicorp-external-dns-secrets
+      namespace: external-dns
+    spec:
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: external-dns
+        creationPolicy: Owner
+      data:
+        - secretKey: CF_API_TOKEN
+          remoteRef:
+            key: data-infrastructure-service/external-dns
+            property: api_token
+{% elif dns_provider == "aws" %}
+manifests:
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: hashicorp-external-dns-secrets
+      namespace: external-dns
+    spec:
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: external-dns
+        creationPolicy: Owner
+      data:
+        - secretKey: EXTERNAL_DNS_AWS_ACCESS_KEY_ID
+          remoteRef:
+            key: data-infrastructure-service/external-dns
+            property: access_key_id
+        - secretKey: EXTERNAL_DNS_AWS_SECRET_ACCESS_KEY
+          remoteRef:
+            key: data-infrastructure-service/external-dns
+            property: secret_access_key
+{% elif dns_provider == "azure" %}
+manifests:
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: hashicorp-external-dns-secrets
+      namespace: external-dns
+    spec:
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: external-dns
+        creationPolicy: Owner
+      data:
+        - secretKey: EXTERNAL_DNS_AZURE_TENANT_ID
+          remoteRef:
+            key: data-infrastructure-service/external-dns
+            property: tenant_id
+        - secretKey: EXTERNAL_DNS_AZURE_CLIENT_ID
+          remoteRef:
+            key: data-infrastructure-service/external-dns
+            property: client_id
+        - secretKey: EXTERNAL_DNS_AZURE_CLIENT_SECRET
+          remoteRef:
+            key: data-infrastructure-service/external-dns
+            property: client_secret
+        - secretKey: EXTERNAL_DNS_AZURE_SUBSCRIPTION_ID
+          remoteRef:
+            key: data-infrastructure-service/external-dns
+            property: subscription_id
+        - secretKey: EXTERNAL_DNS_AZURE_RESOURCE_GROUP
+          remoteRef:
+            key: data-infrastructure-service/external-dns
+            property: resource_group
+{% elif dns_provider == "coredns" %}
+manifests:
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: hashicorp-external-dns-secrets
+      namespace: external-dns
+    spec:
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: external-dns
+        creationPolicy: Owner
+      data:
+        - secretKey: EXTERNAL_DNS_RFC2136_TSIG_SECRET
+          remoteRef:
+            key: data-infrastructure-service/external-dns
+            property: tsig_keysecret
+{% elif dns_provider == "google" %}
+manifests: []
+{% else %}
+manifests: []
+{% endif %}

@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://fast2.dev/docs/
+    about: Deployment guide and platform documentation.
+  - name: Questions and ideas
+    url: https://github.com/m7xlab/fast2.dev-platform/discussions
+    about: Ask questions and share ideas in GitHub Discussions.
+  - name: Report a security vulnerability
+    url: https://github.com/m7xlab/fast2.dev-platform/security/advisories/new
+    about: Report vulnerabilities privately.
+  - name: Commercial support
+    url: https://cal.com/fast2dev/intro
+    about: Book a call about onboarding and support.

@@ -1,0 +1,67 @@
+name: Bug report
+description: Something is not working as expected
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report a problem. Please search existing issues first.
+        Security vulnerabilities must be reported privately, see SECURITY.md.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Installer (platform/cli.py)
+        - Console (control plane)
+        - dbt services
+        - Replication (SeaTunnel / Airbyte)
+        - Orchestration (Airflow)
+        - Data quality (f2dq) or catalog (f2dc)
+        - Analytics (Superset / Lightdash)
+        - Identity, secrets or networking
+        - Terraform modules
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: fast2.dev version
+      placeholder: "v1.0.0 (python cli.py --version)"
+    validations:
+      required: true
+  - type: dropdown
+    id: target
+    attributes:
+      label: Target environment
+      options:
+        - Google Cloud (GKE)
+        - Kubernetes via kubeconfig
+        - AWS (EKS)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run ...
+        2. Open ...
+        3. See error
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant log output. Remove secrets, hostnames and personal data.
+      render: shell

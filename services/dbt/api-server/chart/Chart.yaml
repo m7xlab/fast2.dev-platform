@@ -1,0 +1,9 @@
+apiVersion: v2
+name: fast2dev-dbt-api-server
+description: Pre-warmed dbt API server for Fast2.Dev
+type: application
+version: 1.0.0
+appVersion: "v1.0.0"
+
+# Self-contained: only depends on a Postgres for the parse Job's state,
+# which is optional. Valkey can be bundled (the default) or external.

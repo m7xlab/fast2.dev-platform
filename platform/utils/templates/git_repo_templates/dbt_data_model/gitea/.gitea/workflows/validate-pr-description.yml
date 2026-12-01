@@ -1,0 +1,38 @@
+name: Validate PR Description
+
+on:
+  pull_request:
+    types: [opened, synchronize, edited, reopened]
+
+jobs:
+  validate-pr-description:
+    runs-on: fast2dev-data-models
+    env:
+      PR_BODY: ${{ github.event.pull_request.body }}
+    steps:
+      - name: Validate PR description
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          body = os.environ.get("PR_BODY", "")
+          cleaned = re.sub(r"<!--.*?-->", "", body, flags=re.S)
+          errors = []
+          if len(cleaned.strip()) < 50:
+              errors.append("PR description is empty or too short")
+          summary = re.search(r"## 📋 Summary\n(.*?)\n---", cleaned, re.S)
+          lines = [l.strip() for l in (summary.group(1) if summary else "").splitlines()]
+          text = "".join(
+              "".join(l.split()) for l in lines
+              if l and not l.startswith(("#", "**Related Issues:**", "Closes #"))
+          )
+          if len(text) < 20:
+              errors.append("Summary section is not filled out (needs at least 20 characters of actual content)")
+          types = re.search(r"## 🧩 Type of Change\n(.*?)\n---", body, re.S)
+          if not types or not re.search(r"\[[xX]\]", types.group(1)):
+              errors.append("No Type of Change is selected (at least one checkbox must be checked)")
+          for e in errors:
+              print(f"❌ {e}")
+          if errors:
+              sys.exit(1)
+          print(f"✅ PR description validation passed (summary: {len(text)} characters)")
+          PY

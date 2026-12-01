@@ -1,0 +1,68 @@
+{{/* Promtail sidecar ConfigMap (opt-in).
+
+Renders only when ``promtail.enabled=true``. The OTel collector must
+already have a ``logs`` pipeline + a Loki exporter for these logs to
+land anywhere queryable; the required ConfigMap diff is in the Lap
+28 deliverable, NOT applied here.
+
+Mounted into the Promtail sidecar container at ``/etc/promtail`` via
+the deployment template. ``promtail.yaml`` is the canonical upstream
+config format — see ``https://grafana.com/docs/loki/latest/clients/
+promtail/configuration/``.
+*/}}
+{{- if .Values.promtail.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "control_plane.fullname" . }}-promtail-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "control_plane.labels" . | nindent 4 }}
+data:
+  promtail.yaml: |
+    server:
+      http_listen_port: 9080
+    positions:
+      filename: /tmp/positions.yaml
+    clients:
+      - url: {{ .Values.promtail.otlpEndpoint }}/v1/logs
+        backoff_config:
+          min_period: 500ms
+          max_period: 5m
+          max_retries: 10
+    scrape_configs:
+      - job_name: control-plane-pods
+        kubernetes_sd_configs:
+          - role: pod
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+            regex: control-plane
+            action: keep
+          - source_labels: [__meta_kubernetes_pod_container_name]
+            target_label: container
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+        pipeline_stages:
+          - json:
+              expressions:
+                level: level
+                event: event
+                request_id: request_id
+                user: user
+                project: project
+                module: module
+                dbt_invocation: dbt_invocation
+          - labels:
+              level:
+              event:
+              request_id:
+              user:
+              project:
+              module:
+              dbt_invocation:
+              namespace:
+          - labeldrop:
+              - filename
+{{- end }}

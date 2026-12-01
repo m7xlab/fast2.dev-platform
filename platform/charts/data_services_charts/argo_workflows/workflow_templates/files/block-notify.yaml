@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: f2d-notify
+  namespace: __NAMESPACE__
+  labels:
+    app.kubernetes.io/part-of: fast2dev-cicd
+    app.kubernetes.io/component: building-block
+    app.kubernetes.io/version: "__VERSION__"
+  annotations:
+    workflows.argoproj.io/description: Exit-handler summary of the pipeline run (status, failed steps, Argo UI link).
+spec:
+  templates:
+    - name: main
+      inputs:
+        parameters:
+          - name: status # {{workflow.status}} of the calling exit handler
+          - name: failures # {{workflow.failures}} of the calling exit handler
+            value: "[]"
+      container:
+        image: __RUNNER_IMAGE__
+        imagePullPolicy: __PULL_POLICY__
+        command: [fast2dev-ci]
+        args:
+          - notify
+          - --status={{inputs.parameters.status}}
+          - --failures={{inputs.parameters.failures}}
+          - --url=/workflows/{{workflow.namespace}}/{{workflow.name}}
+        envFrom:
+          - configMapRef: {name: __SETTINGS_CM__}
+        resources:
+          requests: {cpu: 300m, memory: 512Mi}

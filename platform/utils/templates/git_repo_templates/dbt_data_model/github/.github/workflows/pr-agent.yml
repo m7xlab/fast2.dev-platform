@@ -1,0 +1,37 @@
+name: PR Agent (Gemini)
+
+# AI review of pull requests with PR-Agent (https://github.com/The-PR-Agent/pr-agent).
+# - Model and API key are set here.
+# - Review rules live in .pr_agent.toml and project context in AGENTS.md,
+#   both read from the repository's default branch.
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+  issue_comment:
+
+jobs:
+  pr_agent_job:
+    if: ${{ github.event.sender.type != 'Bot' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: write
+      contents: write
+    steps:
+      - name: PR Agent action step
+        # Pinned release; bump deliberately after reading the release notes.
+        uses: the-pr-agent/pr-agent@v0.50.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Gemini by default. For another AI provider set its key instead (for example
+          # OPENAI.KEY or ANTHROPIC.KEY from a repository secret) and change config.model
+          # and config.fallback_models: https://github.com/the-pr-agent/pr-agent/blob/main/docs/docs/usage-guide/changing_a_model.md
+          GOOGLE_AI_STUDIO.GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          config.model: "gemini/gemini-4-argon"
+          config.fallback_models: '["gemini/gemini-4-hydrogen"]'
+          # Gemini 4 models may be missing from PR-Agent's token-limit table
+          config.custom_model_max_tokens: "1000000"
+          github_action_config.auto_review: "true"
+          github_action_config.auto_describe: "true"
+          github_action_config.auto_improve: "true"

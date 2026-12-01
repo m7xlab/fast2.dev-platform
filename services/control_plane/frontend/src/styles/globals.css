@@ -1,0 +1,1329 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* -------------------------------------------------------------------------- */
+/* 10 brand color tones × 2 dimensions (light/dark).                 */
+/*                                                                            */
+/* The SPA sets ``data-theme="<tone>-<dim>"`` on <html> where <tone> is one   */
+/* of mist / paper / slate / bone / sand / ink / charcoal / midnight /         */
+/* forest / deep and <dim> is ``light`` or ``dark``. The user picks both       */
+/* independently: the tone selector lives on /profile (mist, paper, …) and    */
+/* the dim selector is the Light / Dark / System toggle in the avatar menu.   */
+/*                                                                            */
+/* ``system`` preference resolves to ``light`` or ``dark`` at runtime via the */
+/* ``(prefers-color-scheme: dark)`` media query (see stores/ui.ts).           */
+/* -------------------------------------------------------------------------- */
+
+/* ---------- Mist (paper, default) ---------- */
+[data-theme="mist-light"] {
+  --background: #FAFAF9;
+  --foreground: #1C1C1A;
+  --card: #FFFFFF;
+  --card-foreground: #1C1C1A;
+  --popover: #FFFFFF;
+  --popover-foreground: #1C1C1A;
+  --muted: #F2F1EE;
+  --muted-foreground: #6B6B68;
+  --border: #E8E8E5;
+  --input: #ECECE8;
+  --ring: #3F7C5A;
+  --primary: #3F7C5A;
+  --primary-foreground: #FFFFFF;
+  --secondary: #EDEDE9;
+  --secondary-foreground: #1C1C1A;
+  --accent: #E8E9ED;
+  --accent-foreground: #1C1C1A;
+  --destructive: #B23A3A;
+  --success: #3F7C5A;
+  --warning: #B58232;
+  --info: #3A6FB2;
+  --radius: 10px;
+  --graph-source: #3A7A4F;
+  --graph-seed: #3A6FB2;
+  --graph-model: #7A3A8A;
+  --graph-failed-test: var(--destructive);
+  --graph-anomaly: #B83D6E;
+  --graph-schema-change: var(--warning);
+  --chart-line: #3A6FB2;
+  --chart-markarea: rgba(58, 111, 178, 0.18);
+  --sidebar: #1C1C1A;
+  --sidebar-foreground: #E8EAED;
+  --sidebar-border: #2A2A28;
+  --sidebar-primary: #5BA77B;
+  --sidebar-primary-foreground: #0E1013;
+  --sidebar-accent: #2A2A28;
+  --sidebar-accent-foreground: #FAFAF9;
+}
+[data-theme="mist-dark"] {
+  --background: #14161A;
+  --foreground: #E8EAED;
+  --card: #1A1D22;
+  --card-foreground: #E8EAED;
+  --popover: #1A1D22;
+  --popover-foreground: #E8EAED;
+  --muted: #23272E;
+  --muted-foreground: #9AA0A6;
+  --border: #2A2F36;
+  --input: #23272E;
+  --ring: #5BA77B;
+  --primary: #5BA77B;
+  --primary-foreground: #0E1013;
+  --secondary: #23272E;
+  --secondary-foreground: #E8EAED;
+  --accent: #2A2F36;
+  --accent-foreground: #E8EAED;
+  --destructive: #D86A6A;
+  --success: #5BA77B;
+  --warning: #D8A35A;
+  --info: #6A8FBF;
+  --radius: 10px;
+  --graph-source: #3A7A4F;
+  --graph-seed: #3A6FB2;
+  --graph-model: #7A3A8A;
+  --graph-failed-test: var(--destructive);
+  --graph-anomaly: #E078A0;
+  --graph-schema-change: var(--warning);
+  --chart-line: #3A6FB2;
+  --chart-markarea: rgba(58, 111, 178, 0.18);
+  --sidebar: #0E1013;
+  --sidebar-foreground: #E8EAED;
+  --sidebar-border: #1A1D22;
+  --sidebar-primary: #5BA77B;
+  --sidebar-primary-foreground: #0E1013;
+  --sidebar-accent: #1A1D22;
+  --sidebar-accent-foreground: #E8EAED;
+}
+
+/* ---------- Paper (cream) ---------- */
+[data-theme="paper-light"] {
+  --background: #F8F6F0;
+  --foreground: #232220;
+  --card: #FFFEF9;
+  --card-foreground: #232220;
+  --popover: #FFFEF9;
+  --popover-foreground: #232220;
+  --muted: #EFECE3;
+  --muted-foreground: #6F6A5F;
+  --border: #E4E0D5;
+  --input: #EAE6DB;
+  --ring: #6A8A3F;
+  --primary: #6A8A3F;
+  --primary-foreground: #FFFEF9;
+  --secondary: #EAE7DC;
+  --secondary-foreground: #232220;
+  --accent: #E8E5D6;
+  --accent-foreground: #232220;
+  --destructive: #A83A2A;
+  --success: #6A8A3F;
+  --warning: #B58232;
+  --info: #3A6FB2;
+  --radius: 10px;
+  --graph-source: #6A8A3F;
+  --graph-seed: #3A6FB2;
+  --graph-model: #7A3A8A;
+  --graph-failed-test: var(--destructive);
+  --graph-anomaly: #B83D6E;
+  --graph-schema-change: var(--warning);
+  --chart-line: #3A6FB2;
+  --chart-markarea: rgba(58, 111, 178, 0.18);
+  --sidebar: #232220;
+  --sidebar-foreground: #F4F1E8;
+  --sidebar-border: #3A372F;
+  --sidebar-primary: #6A8A3F;
+  --sidebar-primary-foreground: #FFFEF9;
+  --sidebar-accent: #3A372F;
+  --sidebar-accent-foreground: #F8F6F0;
+}
+[data-theme="paper-dark"] {
+  --background: #1A1714;
+  --foreground: #E8E0D2;
+  --card: #211D19;
+  --card-foreground: #E8E0D2;
+  --popover: #211D19;
+  --popover-foreground: #E8E0D2;
+  --muted: #2A251F;
+  --muted-foreground: #A0957F;
+  --border: #322C24;
+  --input: #2A251F;
+  --ring: #A8C28F;
+  --primary: #A8C28F;
+  --primary-foreground: #1A1714;
+  --secondary: #2A251F;
+  --secondary-foreground: #E8E0D2;
+  --accent: #322C24;
+  --accent-foreground: #E8E0D2;
+  --destructive: #D88A6A;
+  --success: #8AAF6A;
+  --warning: #D8B05A;
+  --info: #6A8FBF;
+  --radius: 10px;
+  --graph-source: #A8C28F;
+  --graph-seed: #3A6FB2;
+  --graph-model: #7A3A8A;
+  --graph-failed-test: var(--destructive);
+  --graph-anomaly: #E078A0;
+  --graph-schema-change: var(--warning);
+  --chart-line: #3A6FB2;
+  --chart-markarea: rgba(58, 111, 178, 0.18);
+  --sidebar: #1A1714;
+  --sidebar-foreground: #E8E0D2;
+  --sidebar-border: #2A2520;
+  --sidebar-primary: #A8C28F;
+  --sidebar-primary-foreground: #1A1714;
+  --sidebar-accent: #2A2520;
+  --sidebar-accent-foreground: #E8E0D2;
+}
+
+/* ---------- Slate (blue-gray) ---------- */
+[data-theme="slate-light"] {
+  --background: #F4F6F8;
+  --foreground: #1B1F23;
+  --card: #FFFFFF;
+  --card-foreground: #1B1F23;
+  --popover: #FFFFFF;
+  --popover-foreground: #1B1F23;
+  --muted: #E9ECF0;
+  --muted-foreground: #5C6470;
+  --border: #DDE2E8;
+  --input: #E2E7ED;
+  --ring: #3F6A8A;
+  --primary: #3F6A8A;
+  --primary-foreground: #FFFFFF;
+  --secondary: #E5EAF0;
+  --secondary-foreground: #1B1F23;
+  --accent: #DEE4EB;
+  --accent-foreground: #1B1F23;
+  --destructive: #B23A3A;
+  --success: #3F7C5A;
+  --warning: #B58232;
+  --info: #3F6A8A;
+  --radius: 10px;
+  --graph-source: #3A7A4F;
+  --graph-seed: #3A6FB2;
+  --graph-model: #7A3A8A;
+  --graph-failed-test: var(--destructive);
+  --graph-anomaly: #B83D6E;
+  --graph-schema-change: var(--warning);
+  --chart-line: #3A6FB2;
+  --chart-markarea: rgba(58, 111, 178, 0.18);
+  --sidebar: #1F2530;
+  --sidebar-foreground: #D7DCE5;
+  --sidebar-border: #2C333F;
+  --sidebar-primary: #5A7BB0;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #2C333F;
+  --sidebar-accent-foreground: #E7EAEF;
+}
+[data-theme="slate-dark"] {
+  --background: #0F141A;
+  --foreground: #DCE3EC;
+  --card: #161C24;
+  --card-foreground: #DCE3EC;
+  --popover: #161C24;
+  --popover-foreground: #DCE3EC;
+  --muted: #1E2530;
+  --muted-foreground: #8C97A8;
+  --border: #283040;
+  --input: #1E2530;
+  --ring: #6A8FBF;
+  --primary: #6A8FBF;
+  --primary-foreground: #0F141A;
+  --secondary: #1E2530;
+  --secondary-foreground: #DCE3EC;
+  --accent: #283040;
+  --accent-foreground: #DCE3EC;
+  --destructive: #CF6A6A;
+  --success: #6FB28A;
+  --warning: #CFAA6A;
+  --info: #6A8FBF;
+  --radius: 10px;
+  --graph-source: #3A7A4F;
+  --graph-seed: #3A6FB2;
+  --graph-model: #7A3A8A;
+  --graph-failed-test: var(--destructive);
+  --graph-anomaly: #E078A0;
+  --graph-schema-change: var(--warning);
+  --chart-line: #3A6FB2;
+  --chart-markarea: rgba(58, 111, 178, 0.18);
+  --sidebar: #10131A;
+  --sidebar-foreground: #D7DCE5;
+  --sidebar-border: #1A1E27;
+  --sidebar-primary: #7AA0D8;
+  --sidebar-primary-foreground: #0E1013;
+  --sidebar-accent: #1A1E27;
+  --sidebar-accent-foreground: #D7DCE5;
+}
+
+/* ---------- Bone (desaturated) ---------- */
+[data-theme="bone-light"] {
+  --background: #F3F1EE;
+  --foreground: #2A2825;
+  --card: #FBFAF7;
+  --card-foreground: #2A2825;
+  --popover: #FBFAF7;
+  --popover-foreground: #2A2825;
+  --muted: #E6E3DE;
+  --muted-foreground: #6A6660;
+  --border: #DDD9D2;
+  --input: #E3DFD8;
+  --ring: #5A6A52;
+  --primary: #5A6A52;
+  --primary-foreground: #FBFAF7;
+  --secondary: #E2DFD9;
+  --secondary-foreground: #2A2825;
+  --accent: #DCD8D0;
+  --accent-foreground: #2A2825;
+  --destructive: #8E3434;
+  --success: #5A6A52;
+  --warning: #8E7A3A;
+  --info: #3F5A8A;
+  --radius: 10px;
+  --graph-source: #3A7A4F;
+  --graph-seed: #3A6FB2;
+  --graph-model: #7A3A8A;
+  --graph-failed-test: var(--destructive);
+  --graph-anomaly: #B83D6E;
+  --graph-schema-change: var(--warning);
+  --chart-line: #3A6FB2;
+  --chart-markarea: rgba(58, 111, 178, 0.18);
+  --sidebar: #1F1F1D;
+  --sidebar-foreground: #EAE7E0;
+  --sidebar-border: #2E2E2A;
+  --sidebar-primary: #5A5A4A;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #2E2E2A;
+  --sidebar-accent-foreground: #F0EDE5;
+}
+[data-theme="bone-dark"] {
+  --background: #161412;
+  --foreground: #DCD7CE;
+  --card: #1E1B18;
+  --card-foreground: #DCD7CE;
+  --popover: #1E1B18;
+  --popover-foreground: #DCD7CE;
+  --muted: #252220;
+  --muted-foreground: #8E887F;
+  --border: #2F2B27;
+  --input: #252220;
+  --ring: #8AA088;
+  --primary: #8AA088;
+  --primary-foreground: #161412;
+  --secondary: #252220;
+  --secondary-foreground: #DCD7CE;
+  --accent: #2F2B27;
+  --accent-foreground: #DCD7CE;
+  --destructive: #B87070;
+  --success: #7A8A6F;
+  --warning: #B89A6F;
+  --info: #6A8FBF;
+  --radius: 10px;
+  --graph-source: #3A7A4F;
+  --graph-seed: #3A6FB2;
+  --graph-model: #7A3A8A;
+  --graph-failed-test: var(--destructive);
+  --graph-anomaly: #E078A0;
+  --graph-schema-change: var(--warning);
+  --chart-line: #3A6FB2;
+  --chart-markarea: rgba(58, 111, 178, 0.18);
+  --sidebar: #16181A;
+  --sidebar-foreground: #EAE7E0;
+  --sidebar-border: #22252A;
+  --sidebar-primary: #7A7A6A;
+  --sidebar-primary-foreground: #0E1013;
+  --sidebar-accent: #22252A;
+  --sidebar-accent-foreground: #EAE7E0;
+}
+
+/* ---------- Sand (sandy beige) ---------- */
+[data-theme="sand-light"] {
+  --background: #F6F1E8;
+  --foreground: #2B261F;
+  --card: #FBF7EE;
+  --card-foreground: #2B261F;
+  --popover: #FBF7EE;
+  --popover-foreground: #2B261F;
+  --muted: #EAE3D3;
+  --muted-foreground: #6F6657;
+  --border: #E0D6BF;
+  --input: #E6DCC4;
+  --ring: #8A6F3F;
+  --primary: #8A6F3F;
+  --primary-foreground: #FBF7EE;
+  --secondary: #E5DCC4;
+  --secondary-foreground: #2B261F;
+  --accent: #DCCFAF;
+  --accent-foreground: #2B261F;
+  --destructive: #A84A3A;
+  --success: #6A8A3F;
+  --warning: #B58232;
+  --info: #3F6A8A;
+  --radius: 10px;
+  --graph-source: #3A7A4F;
+  --graph-seed: #3A6FB2;
+  --graph-model: #7A3A8A;
+  --graph-failed-test: var(--destructive);
+  --graph-anomaly: #B83D6E;
+  --graph-schema-change: var(--warning);
+  --chart-line: #3A6FB2;
+  --chart-markarea: rgba(58, 111, 178, 0.18);
+  --sidebar: #2B2118;
+  --sidebar-foreground: #F0E8D8;
+  --sidebar-border: #3D3023;
+  --sidebar-primary: #A87B3F;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #3D3023;
+  --sidebar-accent-foreground: #F5EEDC;
+}
+[data-theme="sand-dark"] {
+  --background: #181410;
+  --foreground: #E2D6BD;
+  --card: #211B16;
+  --card-foreground: #E2D6BD;
+  --popover: #211B16;
+  --popover-foreground: #E2D6BD;
+  --muted: #2A2218;
+  --muted-foreground: #978A6F;
+  --border: #352C1F;
+  --input: #2A2218;
+  --ring: #C2A06F;
+  --primary: #C2A06F;
+  --primary-foreground: #181410;
+  --secondary: #2A2218;
+  --secondary-foreground: #E2D6BD;
+  --accent: #352C1F;
+  --accent-foreground: #E2D6BD;
+  --destructive: #D88A6A;
+  --success: #8AAF6A;
+  --warning: #D8A35A;
+  --info: #6A8FBF;
+  --radius: 10px;
+  --graph-source: #3A7A4F;
+  --graph-seed: #3A6FB2;
+  --graph-model: #7A3A8A;
+  --graph-failed-test: var(--destructive);
+  --graph-anomaly: #E078A0;
+  --graph-schema-change: var(--warning);
+  --chart-line: #3A6FB2;
+  --chart-markarea: rgba(58, 111, 178, 0.18);
+  --sidebar: #1A1410;
+  --sidebar-foreground: #F0E8D8;
+  --sidebar-border: #2A211A;
+  --sidebar-primary: #D8A35A;
+  --sidebar-primary-foreground: #0E1013;
+  --sidebar-accent: #2A211A;
+  --sidebar-accent-foreground: #F0E8D8;
+}
+
+/* ---------- Ink (cool charcoal) ---------- */
+[data-theme="ink-light"] {
+  --background: #F2F3F5;
+  --foreground: #16181C;
+  --card: #FFFFFF;
+  --card-foreground: #16181C;
+  --popover: #FFFFFF;
+  --popover-foreground: #16181C;
+  --muted: #E5E7EA;
+  --muted-foreground: #5C6166;
+  --border: #D8DBE0;
+  --input: #DEE1E6;
+  --ring: #3F5C7A;
+  --primary: #3F5C7A;
+  --primary-foreground: #FFFFFF;
+  --secondary: #E0E3E8;
+  --secondary-foreground: #16181C;
+  --accent: #D8DBE0;
+  --accent-foreground: #16181C;
+  --destructive: #B23A3A;
+  --success: #3F7C5A;
+  --warning: #B58232;
+  --info: #3A6FB2;
+  --radius: 10px;
+  --graph-source: #3A7A4F;
+  --graph-seed: #3A6FB2;
+  --graph-model: #7A3A8A;
+  --graph-failed-test: var(--destructive);
+  --graph-anomaly: #B83D6E;
+  --graph-schema-change: var(--warning);
+  --chart-line: #3A6FB2;
+  --chart-markarea: rgba(58, 111, 178, 0.18);
+  --sidebar: #0E1014;
+  --sidebar-foreground: #E5E8ED;
+  --sidebar-border: #181C24;
+  --sidebar-primary: #5BA77B;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #181C24;
+  --sidebar-accent-foreground: #E5E8ED;
+}
+[data-theme="ink-dark"] {
+  --background: #14161A;
+  --foreground: #E8EAED;
+  --card: #1A1D22;
+  --card-foreground: #E8EAED;
+  --popover: #1A1D22;
+  --popover-foreground: #E8EAED;
+  --muted: #23272E;
+  --muted-foreground: #9AA0A6;
+  --border: #2A2F36;
+  --input: #23272E;
+  --ring: #5BA77B;
+  --primary: #5BA77B;
+  --primary-foreground: #0E1013;
+  --secondary: #23272E;
+  --secondary-foreground: #E8EAED;
+  --accent: #2A2F36;
+  --accent-foreground: #E8EAED;
+  --destructive: #D86A6A;
+  --success: #5BA77B;
+  --warning: #D8A35A;
+  --info: #6A8FBF;
+  --radius: 10px;
+  --graph-source: #3A7A4F;
+  --graph-seed: #3A6FB2;
+  --graph-model: #7A3A8A;
+  --graph-failed-test: var(--destructive);
+  --graph-anomaly: #E078A0;
+  --graph-schema-change: var(--warning);
+  --chart-line: #3A6FB2;
+  --chart-markarea: rgba(58, 111, 178, 0.18);
+  --sidebar: #0A0C0F;
+  --sidebar-foreground: #E5E8ED;
+  --sidebar-border: #12151B;
+  --sidebar-primary: #5BA77B;
+  --sidebar-primary-foreground: #0A0C0F;
+  --sidebar-accent: #12151B;
+  --sidebar-accent-foreground: #E5E8ED;
+}
+
+/* ---------- Charcoal (neutral) ---------- */
+[data-theme="charcoal-light"] {
+  --background: #F4F4F4;
+  --foreground: #1A1A1A;
+  --card: #FFFFFF;
+  --card-foreground: #1A1A1A;
+  --popover: #FFFFFF;
+  --popover-foreground: #1A1A1A;
+  --muted: #E6E6E6;
+  --muted-foreground: #5E5E5E;
+  --border: #DCDCDC;
+  --input: #E2E2E2;
+  --ring: #5A7A5A;
+  --primary: #5A7A5A;
+  --primary-foreground: #FFFFFF;
+  --secondary: #E2E2E2;
+  --secondary-foreground: #1A1A1A;
+  --accent: #DCDCDC;
+  --accent-foreground: #1A1A1A;
+  --destructive: #A33A3A;
+  --success: #5A7A5A;
+  --warning: #A88232;
+  --info: #3A6FB2;
+  --radius: 10px;
+  --graph-source: #3A7A4F;
+  --graph-seed: #3A6FB2;
+  --graph-model: #7A3A8A;
+  --graph-failed-test: var(--destructive);
+  --graph-anomaly: #B83D6E;
+  --graph-schema-change: var(--warning);
+  --chart-line: #3A6FB2;
+  --chart-markarea: rgba(58, 111, 178, 0.18);
+  --sidebar: #1A1B1F;
+  --sidebar-foreground: #E5E5E8;
+  --sidebar-border: #25262B;
+  --sidebar-primary: #9A9A9A;
+  --sidebar-primary-foreground: #1A1B1F;
+  --sidebar-accent: #25262B;
+  --sidebar-accent-foreground: #E5E5E8;
+}
+[data-theme="charcoal-dark"] {
+  --background: #161616;
+  --foreground: #E5E5E5;
+  --card: #1C1C1C;
+  --card-foreground: #E5E5E5;
+  --popover: #1C1C1C;
+  --popover-foreground: #E5E5E5;
+  --muted: #242424;
+  --muted-foreground: #9A9A9A;
+  --border: #2E2E2E;
+  --input: #242424;
+  --ring: #7AAE7A;
+  --primary: #7AAE7A;
+  --primary-foreground: #0F0F0F;
+  --secondary: #242424;
+  --secondary-foreground: #E5E5E5;
+  --accent: #2A2A2A;
+  --accent-foreground: #E5E5E5;
+  --destructive: #C97070;
+  --success: #7AAE7A;
+  --warning: #C9A970;
+  --info: #6A8FBF;
+  --radius: 10px;
+  --graph-source: #3A7A4F;
+  --graph-seed: #3A6FB2;
+  --graph-model: #7A3A8A;
+  --graph-failed-test: var(--destructive);
+  --graph-anomaly: #E078A0;
+  --graph-schema-change: var(--warning);
+  --chart-line: #3A6FB2;
+  --chart-markarea: rgba(58, 111, 178, 0.18);
+  --sidebar: #0F1013;
+  --sidebar-foreground: #E5E5E8;
+  --sidebar-border: #191A1E;
+  --sidebar-primary: #B5B5B5;
+  --sidebar-primary-foreground: #0F1013;
+  --sidebar-accent: #191A1E;
+  --sidebar-accent-foreground: #E5E5E8;
+}
+
+/* ---------- Midnight (deep blue) ---------- */
+[data-theme="midnight-light"] {
+  --background: #EEF1F8;
+  --foreground: #161A28;
+  --card: #FFFFFF;
+  --card-foreground: #161A28;
+  --popover: #FFFFFF;
+  --popover-foreground: #161A28;
+  --muted: #DEE3EF;
+  --muted-foreground: #5C647A;
+  --border: #CFD6E5;
+  --input: #D6DCE9;
+  --ring: #3F5A8A;
+  --primary: #3F5A8A;
+  --primary-foreground: #FFFFFF;
+  --secondary: #D6DCE9;
+  --secondary-foreground: #161A28;
+  --accent: #CFD6E5;
+  --accent-foreground: #161A28;
+  --destructive: #B23A3A;
+  --success: #3F7C5A;
+  --warning: #B58232;
+  --info: #3F5A8A;
+  --radius: 10px;
+  --graph-source: #3A7A4F;
+  --graph-seed: #3A6FB2;
+  --graph-model: #7A3A8A;
+  --graph-failed-test: var(--destructive);
+  --graph-anomaly: #B83D6E;
+  --graph-schema-change: var(--warning);
+  --chart-line: #3A6FB2;
+  --chart-markarea: rgba(58, 111, 178, 0.18);
+  --sidebar: #0E1220;
+  --sidebar-foreground: #D7DCE8;
+  --sidebar-border: #161B2D;
+  --sidebar-primary: #5A6FA8;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #161B2D;
+  --sidebar-accent-foreground: #D7DCE8;
+}
+[data-theme="midnight-dark"] {
+  --background: #0E1320;
+  --foreground: #DCE3EF;
+  --card: #141B2A;
+  --card-foreground: #DCE3EF;
+  --popover: #141B2A;
+  --popover-foreground: #DCE3EF;
+  --muted: #1B2438;
+  --muted-foreground: #8E97AA;
+  --border: #243049;
+  --input: #1B2438;
+  --ring: #6A8FCF;
+  --primary: #6A8FCF;
+  --primary-foreground: #0E1320;
+  --secondary: #1B2438;
+  --secondary-foreground: #DCE3EF;
+  --accent: #1F2A40;
+  --accent-foreground: #DCE3EF;
+  --destructive: #CF6A6A;
+  --success: #6ACF8F;
+  --warning: #CFAA6A;
+  --info: #6A8FCF;
+  --radius: 10px;
+  --graph-source: #3A7A4F;
+  --graph-seed: #3A6FB2;
+  --graph-model: #7A3A8A;
+  --graph-failed-test: var(--destructive);
+  --graph-anomaly: #E078A0;
+  --graph-schema-change: var(--warning);
+  --chart-line: #3A6FB2;
+  --chart-markarea: rgba(58, 111, 178, 0.18);
+  --sidebar: #070A14;
+  --sidebar-foreground: #D7DCE8;
+  --sidebar-border: #0E1320;
+  --sidebar-primary: #7A8FD0;
+  --sidebar-primary-foreground: #0E1013;
+  --sidebar-accent: #0E1320;
+  --sidebar-accent-foreground: #D7DCE8;
+}
+
+/* ---------- Forest (green-tinted) ---------- */
+[data-theme="forest-light"] {
+  --background: #EEF1ED;
+  --foreground: #1A2118;
+  --card: #F8FBF7;
+  --card-foreground: #1A2118;
+  --popover: #F8FBF7;
+  --popover-foreground: #1A2118;
+  --muted: #DEE5DC;
+  --muted-foreground: #5C6A5A;
+  --border: #CFD8CE;
+  --input: #D6DED3;
+  --ring: #3F7C5A;
+  --primary: #3F7C5A;
+  --primary-foreground: #FFFFFF;
+  --secondary: #D6DED3;
+  --secondary-foreground: #1A2118;
+  --accent: #CFD8CE;
+  --accent-foreground: #1A2118;
+  --destructive: #B23A3A;
+  --success: #3F7C5A;
+  --warning: #B58232;
+  --info: #3A6FB2;
+  --radius: 10px;
+  --graph-source: #3A7A4F;
+  --graph-seed: #3A6FB2;
+  --graph-model: #7A3A8A;
+  --graph-failed-test: var(--destructive);
+  --graph-anomaly: #B83D6E;
+  --graph-schema-change: var(--warning);
+  --chart-line: #3A6FB2;
+  --chart-markarea: rgba(58, 111, 178, 0.18);
+  --sidebar: #102018;
+  --sidebar-foreground: #D8E5DA;
+  --sidebar-border: #1A2A22;
+  --sidebar-primary: #5BA77B;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #1A2A22;
+  --sidebar-accent-foreground: #D8E5DA;
+}
+[data-theme="forest-dark"] {
+  --background: #0F1410;
+  --foreground: #DDE6DD;
+  --card: #161D17;
+  --card-foreground: #DDE6DD;
+  --popover: #161D17;
+  --popover-foreground: #DDE6DD;
+  --muted: #1F271F;
+  --muted-foreground: #8FA08F;
+  --border: #2A332B;
+  --input: #1F271F;
+  --ring: #6FB27A;
+  --primary: #6FB27A;
+  --primary-foreground: #0F1410;
+  --secondary: #1F271F;
+  --secondary-foreground: #DDE6DD;
+  --accent: #243026;
+  --accent-foreground: #DDE6DD;
+  --destructive: #C97070;
+  --success: #6FB27A;
+  --warning: #C9B070;
+  --info: #6FA0C2;
+  --radius: 10px;
+  --graph-source: #3A7A4F;
+  --graph-seed: #3A6FB2;
+  --graph-model: #7A3A8A;
+  --graph-failed-test: var(--destructive);
+  --graph-anomaly: #E078A0;
+  --graph-schema-change: var(--warning);
+  --chart-line: #3A6FB2;
+  --chart-markarea: rgba(58, 111, 178, 0.18);
+  --sidebar: #0A1410;
+  --sidebar-foreground: #D8E5DA;
+  --sidebar-border: #14201A;
+  --sidebar-primary: #5BA77B;
+  --sidebar-primary-foreground: #0A1410;
+  --sidebar-accent: #14201A;
+  --sidebar-accent-foreground: #D8E5DA;
+}
+
+/* ---------- Deep (warm brown/sepia) ---------- */
+[data-theme="deep-light"] {
+  --background: #F2EDE7;
+  --foreground: #1F1815;
+  --card: #FCF7F2;
+  --card-foreground: #1F1815;
+  --popover: #FCF7F2;
+  --popover-foreground: #1F1815;
+  --muted: #E6DCD2;
+  --muted-foreground: #6A5A4F;
+  --border: #D8C9BB;
+  --input: #DDD0C2;
+  --ring: #8A5C3A;
+  --primary: #8A5C3A;
+  --primary-foreground: #FCF7F2;
+  --secondary: #DDD0C2;
+  --secondary-foreground: #1F1815;
+  --accent: #D8C9BB;
+  --accent-foreground: #1F1815;
+  --destructive: #A84A3A;
+  --success: #6A8A3F;
+  --warning: #B58232;
+  --info: #3A6FB2;
+  --radius: 10px;
+  --graph-source: #3A7A4F;
+  --graph-seed: #3A6FB2;
+  --graph-model: #7A3A8A;
+  --graph-failed-test: var(--destructive);
+  --graph-anomaly: #B83D6E;
+  --graph-schema-change: var(--warning);
+  --chart-line: #3A6FB2;
+  --chart-markarea: rgba(58, 111, 178, 0.18);
+  --sidebar: #1A1228;
+  --sidebar-foreground: #E0DAE8;
+  --sidebar-border: #251A33;
+  --sidebar-primary: #9A7AAA;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #251A33;
+  --sidebar-accent-foreground: #E0DAE8;
+}
+[data-theme="deep-dark"] {
+  --background: #14100E;
+  --foreground: #E8DDD3;
+  --card: #1C1714;
+  --card-foreground: #E8DDD3;
+  --popover: #1C1714;
+  --popover-foreground: #E8DDD3;
+  --muted: #25201C;
+  --muted-foreground: #A09086;
+  --border: #312B26;
+  --input: #25201C;
+  --ring: #C28F5A;
+  --primary: #C28F5A;
+  --primary-foreground: #14100E;
+  --secondary: #25201C;
+  --secondary-foreground: #E8DDD3;
+  --accent: #2C2620;
+  --accent-foreground: #E8DDD3;
+  --destructive: #CF6A5A;
+  --success: #8AAF6A;
+  --warning: #C2A05A;
+  --info: #6A8FAF;
+  --radius: 10px;
+  --graph-source: #3A7A4F;
+  --graph-seed: #3A6FB2;
+  --graph-model: #7A3A8A;
+  --graph-failed-test: var(--destructive);
+  --graph-anomaly: #E078A0;
+  --graph-schema-change: var(--warning);
+  --chart-line: #3A6FB2;
+  --chart-markarea: rgba(58, 111, 178, 0.18);
+  --sidebar: #0E0A18;
+  --sidebar-foreground: #E0DAE8;
+  --sidebar-border: #161022;
+  --sidebar-primary: #9A7AAA;
+  --sidebar-primary-foreground: #0E0A18;
+  --sidebar-accent: #161022;
+  --sidebar-accent-foreground: #E0DAE8;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  font-family:
+    "Inter",
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  font-feature-settings:
+    "cv02",
+    "cv03",
+    "cv04",
+    "cv11";
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.005em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-display {
+  font-family: "Share Tech Mono", ui-monospace, SFMono-Regular, monospace;
+  letter-spacing: 0.02em;
+}
+
+.hairline {
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--border);
+}
+
+/* Subtle scrollbars — match the theme's muted palette. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 9999px;
+  border: 2px solid var(--background);
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--muted-foreground);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Animated login hero.                                              */
+/*                                                                            */
+/* Used by the redesigned /login page to give a "Dribbble-grade" first        */
+/* impression:                                                              */
+/*   - large brand orb pulses behind the hero                                */
+/*   - the vertical brand mark gently floats                                 */
+/*   - an isometric cube grid drifts in 3D on a 14s loop                      */
+/*   - copy and the SSO card fade + slide in with staggered delays            */
+/*   - the SSO button shimmers and lifts on hover                             */
+/* All keyframes are pure CSS so they cost nothing on the GPU.                */
+/* -------------------------------------------------------------------------- */
+
+@keyframes f2-orb-pulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    opacity: 0.6;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+}
+
+@keyframes f2-logo-float {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(0.4deg);
+  }
+}
+
+@keyframes f2-cube-drift {
+  0% {
+    transform: translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg);
+  }
+  50% {
+    transform: translate3d(0, -18px, 0) rotateX(2deg) rotateY(-2deg);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg);
+  }
+}
+
+@keyframes f2-fade-up {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes f2-fade-in {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes f2-shimmer {
+  0% {
+    background-position: -120% 50%;
+  }
+  100% {
+    background-position: 220% 50%;
+  }
+}
+
+@keyframes f2-scan {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  20% { opacity: 0.7; }
+  80% { opacity: 0.7; }
+  100% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+
+.f2-orb {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 80vmin;
+  height: 80vmin;
+  max-width: 720px;
+  max-height: 720px;
+  border-radius: 9999px;
+  filter: blur(60px);
+  pointer-events: none;
+  background:
+    radial-gradient(
+      circle at 50% 50%,
+      #F8832F 0%,
+      #D85F18 28%,
+      #C92125 52%,
+      #3F1402 78%,
+      transparent 82%
+    );
+  animation: f2-orb-pulse 8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.f2-logo-float {
+  animation: f2-logo-float 6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.f2-cube-grid {
+  perspective: 1200px;
+  animation: f2-cube-drift 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+.f2-fade-up {
+  opacity: 0;
+  animation: f2-fade-up 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.f2-fade-up-1 { animation-delay: 0.05s; }
+.f2-fade-up-2 { animation-delay: 0.18s; }
+.f2-fade-up-3 { animation-delay: 0.30s; }
+.f2-fade-up-4 { animation-delay: 0.45s; }
+.f2-fade-up-5 { animation-delay: 0.60s; }
+.f2-fade-up-6 { animation-delay: 0.78s; }
+.f2-fade-up-7 { animation-delay: 0.95s; }
+
+.f2-fade-in {
+  opacity: 0;
+  animation: f2-fade-in 0.6s ease-out forwards;
+}
+
+.f2-sso-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.25s ease;
+}
+.f2-sso-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 70%
+  );
+  background-size: 220% 100%;
+  background-position: -120% 50%;
+  animation: f2-shimmer 3.4s ease-in-out infinite;
+  pointer-events: none;
+}
+.f2-sso-btn:hover {
+  transform: translateY(-2px) scale(1.015);
+  box-shadow: 0 18px 40px -16px rgba(216, 95, 24, 0.55);
+}
+
+.f2-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(248, 131, 47, 0.55),
+    transparent
+  );
+  animation: f2-scan 6s linear infinite;
+  pointer-events: none;
+}
+
+/* Reduce motion — respect user OS preference, kill all loops */
+@media (prefers-reduced-motion: reduce) {
+  .f2-orb,
+  .f2-logo-float,
+  .f2-cube-grid,
+  .f2-sso-btn::before,
+  .f2-scan {
+    animation: none !important;
+  }
+  .f2-fade-up,
+  .f2-fade-in {
+    opacity: 1 !important;
+    animation: none !important;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Second-pass login hero.                                          */
+/*                                                                            */
+/* Adds:                                                                     */
+/*   - f2-token-rise: small data tokens drift upward like a pipeline        */
+/*   - f2-cube-orbit: 8 mini cubes rotate slowly around the centre          */
+/*   - f2-orb-pulse-v2: a single huge glow breathing behind the logo         */
+/*   - f2-scan-v2: a horizontal scan line that crosses the hero              */
+/* -------------------------------------------------------------------------- */
+
+@keyframes f2-token-rise {
+  0% {
+    transform: translateY(0) translateX(0);
+    opacity: 0;
+  }
+  10% { opacity: 0.6; }
+  90% { opacity: 0.6; }
+  100% {
+    transform: translateY(-110vh) translateX(20px);
+    opacity: 0;
+  }
+}
+
+@keyframes f2-cube-orbit {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes f2-orb-pulse-v2 {
+  0%, 100% {
+    opacity: 0.85;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.06);
+  }
+}
+
+@keyframes f2-scan-v2 {
+  0% {
+    transform: translateY(-10vh);
+    opacity: 0;
+  }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% {
+    transform: translateY(110vh);
+    opacity: 0;
+  }
+}
+
+.f2-cube-orbit {
+  animation: f2-cube-orbit 60s linear infinite;
+  will-change: transform;
+}
+
+.f2-orb-v2 {
+  animation: f2-orb-pulse-v2 8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.f2-scan-v2 {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(248, 131, 47, 0.7),
+    rgba(255, 234, 204, 0.9),
+    rgba(248, 131, 47, 0.7),
+    transparent
+  );
+  filter: blur(1px);
+  height: 2px !important;
+  animation: f2-scan-v2 9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .f2-cube-orbit,
+  .f2-orb-v2,
+  .f2-scan-v2,
+  .f2-token {
+    animation: none !important;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Conic-gradient ring behind the hero.                             */
+/* -------------------------------------------------------------------------- */
+@keyframes f2-conic-spin {
+  0% { transform: translate(-50%, -50%) rotate(0deg); }
+  100% { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [style*="f2-conic-spin"] {
+    animation: none !important;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* f2dc SPA token bridge — vendored upstream catalog frontend.                */
+/*                                                                            */
+/* The upstream app styles itself exclusively through the custom properties   */
+/* below. This block re-points them at the fast2.dev token kit (20 tones x    */
+/* light/dark on [data-theme]), so layout/structure stays upstream while       */
+/* colours/branding stay ours. Scoped on .f2dc-spa so nothing leaks into the  */
+/* host shell. NOTE: --border / --radius intentionally inherit the host       */
+/* values (same name + semantics — redefining them here would be a cycle).     */
+/* No hex literals in this block (test_no_hex_outside_palette).               */
+/* -------------------------------------------------------------------------- */
+.f2dc-spa {
+  /* core surfaces + text */
+  --bg: var(--background);
+  --bg-soft: var(--muted);
+  --bg-elev: var(--card);
+  --text: var(--foreground);
+  --text-soft: var(--muted-foreground);
+
+  /* sidebar meta block (host markup in #site-footer): it sits on the SPA's
+     --bg-soft rail, NOT the host's always-dark app sidebar — re-point the
+     sidebar tokens at the theme pair so meta text and the divider keep
+     clear contrast in BOTH dims (light themes used to render the
+     sidebar-foreground gray on the light rail). */
+  --sidebar: var(--bg-soft);
+  --sidebar-foreground: var(--text);
+  --sidebar-border: var(--border);
+
+  --accent: var(--primary);
+  --accent-soft: color-mix(in oklab, var(--primary) 14%, transparent);
+  --code-bg: var(--muted);
+  --shadow: 0 1px 3px color-mix(in oklab, var(--foreground) 12%, transparent);
+
+  /* node resource-type colours (upstream palette -> fast2.dev graph tokens) */
+  --model: var(--graph-model);
+  --source: var(--graph-source);
+  --seed: var(--graph-seed);
+  --snapshot: var(--graph-schema-change);
+  --test: var(--muted-foreground);
+  --metric: var(--info);
+  --semantic_model: var(--destructive);
+  --saved_query: var(--warning);
+  --unit_test: var(--graph-anomaly);
+  --exposure: color-mix(in oklab, var(--destructive) 55%, var(--primary));
+  --analysis: var(--muted-foreground);
+  --operation: var(--success);
+
+  /* health-status pills */
+  --status-pass-bg: color-mix(in oklab, var(--success) 16%, var(--background));
+  --status-pass-fg: color-mix(in oklab, var(--success) 82%, var(--foreground));
+  --status-pass-bd: color-mix(in oklab, var(--success) 45%, transparent);
+  --status-warn-bg: color-mix(in oklab, var(--warning) 16%, var(--background));
+  --status-warn-fg: color-mix(in oklab, var(--warning) 82%, var(--foreground));
+  --status-warn-bd: color-mix(in oklab, var(--warning) 45%, transparent);
+  --status-fail-bg: color-mix(in oklab, var(--destructive) 16%, var(--background));
+  --status-fail-fg: color-mix(in oklab, var(--destructive) 82%, var(--foreground));
+  --status-fail-bd: color-mix(in oklab, var(--destructive) 45%, transparent);
+  --status-error-bg: color-mix(in oklab, var(--destructive) 22%, var(--background));
+  --status-error-fg: color-mix(in oklab, var(--destructive) 88%, var(--foreground));
+  --status-error-bd: color-mix(in oklab, var(--destructive) 60%, transparent);
+  --score-good: var(--success);
+  --score-warn: var(--warning);
+  --score-bad: var(--destructive);
+
+  /* ERD card tokens (graph/index.css ships fallbacks; override to the theme) */
+  --erd-node-bg: var(--card);
+  --erd-node-fg: var(--foreground);
+  --erd-border: var(--graph-model);
+  --erd-accent: var(--graph-seed);
+  --erd-fk: var(--graph-model);
+  --erd-header-bg: var(--muted);
+  --erd-hover-bg: color-mix(in oklab, var(--muted) 55%, var(--card));
+  --erd-muted-fg: var(--muted-foreground);
+  --erd-icon: var(--graph-source);
+  --erd-link-fg: var(--primary);
+  --erd-divider: var(--border);
+  --erd-shadow: 0 1px 3px color-mix(in oklab, var(--foreground) 12%, transparent);
+
+  /* React Flow canvas theming (only overrides; upstream defaults stay) */
+  --xy-edge-stroke: color-mix(in oklab, var(--muted-foreground) 65%, transparent);
+  --xy-edge-stroke-selected: var(--primary);
+  --xy-minimap-background-color: var(--card);
+  --xy-minimap-mask-background-color: color-mix(in oklab, var(--background) 55%, transparent);
+  --xy-minimap-node-background-color: color-mix(in oklab, var(--muted-foreground) 55%, transparent);
+  --xy-background-pattern-dots-color: var(--border);
+  --xy-controls-button-background-color: var(--card);
+  --xy-controls-button-background-color-hover: var(--muted);
+  --xy-controls-button-color: var(--foreground);
+  --xy-node-background-color: var(--card);
+  --xy-node-border: 1px solid var(--border);
+}
+
+/* Hosted-shell polish: the topbar keeps only the search box and the upstream
+   site-footer chrome (About / copyright rows) is gone — #site-footer carries
+   the f2dc sidebar meta block (f2dq-style) which brings its own border +
+   padding, so neutralise the wrapper. The upstream phone rules hide the
+   search behind a toggle button the host removed — keep it visible. */
+.f2dc-spa .site-footer:has([data-dev-hint="f2dc-sidebar-meta"]) {
+  padding: 0;
+  border-top: none;
+  gap: 0;
+}
+
+@media (max-width: 480px) {
+  .f2dc-spa .search-wrap {
+    display: block;
+  }
+}
+
+:root {
+  --finops-1: #2a78d6;
+  --finops-2: #eb6834;
+  --finops-3: #1baf7a;
+  --finops-4: #eda100;
+  --finops-5: #e87ba4;
+  --finops-other: #a3a29c;
+  --finops-limit: #d03b3b;
+}
+
+[data-theme$="-dark"] {
+  --finops-1: #3987e5;
+  --finops-2: #d95926;
+  --finops-3: #199e70;
+  --finops-4: #c98500;
+  --finops-5: #d55181;
+  --finops-other: #6f6e69;
+  --finops-limit: #e66767;
+}
+
+@keyframes f2-flow {
+  0% { left: -2%; opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { left: 100%; opacity: 0; }
+}
+@keyframes f2-ping {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--destructive) 55%, transparent); }
+  70% { box-shadow: 0 0 0 10px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes f2-breathe {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+@keyframes f2-shine {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+.f2-dot { position: absolute; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 9999px; animation: f2-flow 2.6s linear infinite; }
+.f2-ping { animation: f2-ping 1.8s ease-out infinite; }
+.f2-breathe { animation: f2-breathe 2.4s ease-in-out infinite; }
+.f2-shine { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--foreground) 5%, transparent), transparent); animation: f2-shine 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .f2-dot, .f2-ping, .f2-breathe, .f2-shine { animation: none; }
+  .f2-dot { left: 50%; }
+}

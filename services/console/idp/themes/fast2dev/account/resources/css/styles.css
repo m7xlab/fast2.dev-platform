@@ -1,0 +1,52 @@
+/* account/resources/css/styles.css — fast2.dev (warm palette, light/dark logos) */
+
+:root {
+    --f2-orange-highlight: #F8832F;
+    --f2-orange-mid: #D85F18;
+    --f2-red-accent: #C92125;
+    --f2-deep-shadow: #3F1402;
+
+    --pf-global--primary-color--100: #D85F18;
+    --pf-v5-global--primary-color--100: #D85F18;
+    --pf-global--primary-color--200: #C92125;
+    --pf-v5-global--primary-color--200: #C92125;
+    --pf-global--active-color--100: #F8832F;
+    --pf-v5-global--active-color--100: #F8832F;
+    --pf-v5-global--link--Color: #D85F18;
+    --pf-v5-global--link--Color--hover: #F8832F;
+}
+
+.pf-v5-theme-dark {
+    --pf-v5-global--primary-color--100: #F8832F;
+    --pf-v5-global--primary-color--200: #D85F18;
+    --pf-v5-global--active-color--100: #F8832F;
+    --pf-v5-global--link--Color: #F8832F;
+    --pf-v5-global--link--Color--hover: #FFEACC;
+}
+
+/* Masthead only — do not paint every .pf-v5-c-brand (doubles the lockup). */
+.pf-v5-c-masthead .pf-v5-c-brand,
+.pf-v5-c-page__header .pf-v5-c-brand {
+    background-color: transparent;
+    background-image: url("../logo-horizontal-light-bg.png");
+    background-repeat: no-repeat;
+    background-position: center left;
+    background-size: contain;
+    height: 40px;
+    width: 156px;
+    min-width: 156px;
+}
+
+.pf-v5-theme-dark .pf-v5-c-masthead .pf-v5-c-brand,
+.pf-v5-theme-dark .pf-v5-c-page__header .pf-v5-c-brand {
+    background-image: url("../logo-horizontal-dark-bg.png");
+}
+
+.pf-v5-c-masthead .pf-v5-c-brand img,
+.pf-v5-c-page__header .pf-v5-c-brand img {
+    opacity: 0;
+    height: 40px;
+    width: auto;
+    max-width: 156px;
+    object-fit: contain;
+}

@@ -1,0 +1,103 @@
+# syntax=docker/dockerfile:1
+# Fast2.Dev data streaming engine: Apache SeaTunnel (Zeta) with the connectors listed in connectors.txt.
+
+ARG SEATUNNEL_VERSION=3.1.0
+
+ARG CONNECTOR_REPO=https://github.com/m7xlab/fast2.dev-data-streaming-seatunnel.git
+ARG CONNECTOR_REF=4c5ec80c9b9bb6ebe38176cbab72ed4b15c4d4a4
+
+FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/maven:3.9-eclipse-temurin-11 AS connectors
+ARG CONNECTOR_REPO
+ARG CONNECTOR_REF
+RUN set -eu; \
+    apt-get update; apt-get install -y --no-install-recommends git; rm -rf /var/lib/apt/lists/*; \
+    git init -q /src; cd /src; \
+    git fetch -q --depth 1 "${CONNECTOR_REPO}" "${CONNECTOR_REF}"; \
+    git checkout -q FETCH_HEAD; \
+    mvn -B -ntp -q -pl seatunnel-connectors-v2/connector-bigquery,seatunnel-engine/seatunnel-engine-server -am -DskipTests -Dspotless.check.skip=true -Dcheckstyle.skip=true package; \
+    mkdir -p /out/connectors /out/engine-classes; \
+    cp "$(ls seatunnel-connectors-v2/connector-bigquery/target/connector-bigquery-*.jar | grep -v -e sources -e tests | head -1)" /out/connectors/connector-bigquery.jar; \
+    cd seatunnel-engine/seatunnel-engine-server/target/classes; \
+    for class in JettyService rest/service/LogService rest/servlet/AllNodeLogServlet; do \
+      cp --parents org/apache/seatunnel/engine/server/"$class"*.class /out/engine-classes/; \
+    done
+
+FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/node:20 AS ui
+COPY --from=connectors /src/seatunnel-engine/seatunnel-engine-ui /ui
+COPY ui/ /ui/
+RUN set -eu; cd /ui; \
+    npm ci --no-audit --no-fund; \
+    npx vue-tsc --build --force; \
+    npx vitest run; \
+    npx vite build --outDir /out/ui --emptyOutDir; \
+    test -f /out/ui/index.html
+
+FROM docker.io/apache/seatunnel:${SEATUNNEL_VERSION} AS dist
+
+FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/maven:3.9-eclipse-temurin-11 AS starter
+COPY --from=dist /opt/seatunnel/starter/seatunnel-starter.jar /work/seatunnel-starter.jar
+COPY --from=connectors /out/engine-classes/ /work/classes/
+COPY --from=ui /out/ui/ /work/ui-root/ui/
+RUN set -eu; cd /work; \
+    apt-get update; apt-get install -y --no-install-recommends zip; rm -rf /var/lib/apt/lists/*; \
+    jar tf seatunnel-starter.jar | grep -q 'org/apache/seatunnel/engine/server/rest/service/LogService.class'; \
+    jar tf seatunnel-starter.jar | grep -q '^ui/index.html$'; \
+    jar uf seatunnel-starter.jar -C classes .; \
+    zip -q -d seatunnel-starter.jar 'ui/*'; \
+    jar uf seatunnel-starter.jar -C ui-root ui; \
+    jar tf seatunnel-starter.jar | grep -q '^ui/index.html$'
+
+FROM dist AS upstream
+COPY connectors.txt /tmp/connectors.txt
+COPY --from=connectors /out/connectors/ /opt/connectors-patched/
+COPY --from=starter /work/seatunnel-starter.jar /opt/seatunnel/starter/seatunnel-starter.jar
+RUN set -eu; \
+    mkdir /opt/connectors-keep; \
+    while read -r name; do \
+      [ -n "$name" ] || continue; \
+      cp /opt/seatunnel/connectors/"$name"-*.jar /opt/connectors-keep/; \
+    done < /tmp/connectors.txt; \
+    cp /opt/seatunnel/connectors/plugin-mapping.properties /opt/connectors-keep/; \
+    rm -rf /opt/seatunnel/connectors; \
+    mv /opt/connectors-keep /opt/seatunnel/connectors; \
+    cp /opt/connectors-patched/connector-bigquery.jar "$(ls /opt/seatunnel/connectors/connector-bigquery-*.jar)"; \
+    rm -rf /opt/connectors-patched; \
+    rm -f /opt/seatunnel/lib/opengauss-jdbc-*.jar /opt/seatunnel/lib/ojdbc8-*.jar; \
+    mkdir -p /opt/seatunnel/logs /opt/seatunnel/config-template
+
+FROM docker.io/library/eclipse-temurin:11-jre AS runtime
+
+ARG SEATUNNEL_VERSION=3.1.0
+ARG VERSION=dev
+ARG REVISION=unknown
+ARG CREATED=unknown
+LABEL org.opencontainers.image.title="fast2dev data-streaming" \
+      org.opencontainers.image.description="Fast2.Dev data streaming engine: Apache SeaTunnel ${SEATUNNEL_VERSION} (Zeta) with CDC and warehouse connectors" \
+      org.opencontainers.image.vendor="m7xlab" \
+      org.opencontainers.image.authors="m7xlab <https://m7xlab.top>" \
+      org.opencontainers.image.url="https://fast2.dev" \
+      org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.created="${CREATED}"
+
+ENV SEATUNNEL_HOME=/opt/seatunnel \
+    TZ=UTC \
+    PATH="/opt/seatunnel/bin:${PATH}"
+
+RUN apt-get update \
+ && apt-get upgrade -y \
+ && apt-get install -y --no-install-recommends tini \
+ && rm -rf /var/lib/apt/lists/* \
+ && (userdel -r ubuntu 2>/dev/null || true) \
+ && useradd -r -u 1000 -m -d /home/seatunnel -s /bin/bash seatunnel
+
+COPY --from=upstream --chown=1000:1000 /opt/seatunnel /opt/seatunnel
+COPY --chown=1000:1000 --chmod=0755 entrypoint.sh /opt/seatunnel/bin/fast2dev-entrypoint.sh
+
+USER 1000
+WORKDIR /opt/seatunnel
+EXPOSE 5801 8080
+
+ENTRYPOINT ["/usr/bin/tini", "--", "/opt/seatunnel/bin/fast2dev-entrypoint.sh"]
+CMD ["master"]

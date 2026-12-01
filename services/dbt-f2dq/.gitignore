@@ -1,0 +1,23 @@
+# dbt build artefacts (root-only — do NOT ignore models/logs/)
+/target/
+/dbt_modules/
+/dbt_packages/
+/logs/
+
+# Local / secrets
+.user.yml
+.env
+.env.*
+*.pem
+*.key
+
+# Python / IDE
+*.pyc
+__pycache__/
+*.egg-info
+.python-version
+venv/
+.venv/
+.idea/
+.vscode/
+.DS_Store

@@ -1,0 +1,360 @@
+/**
+ * F2DQ SPA stylesheet — based on the original SPA's index.css.
+ *
+ * The upstream imports ``@tailwind base/components/utilities`` which
+ * collides with the control-plane's own Tailwind layer (already
+ * loaded by ``src/index.css`` upstream of this entry). We therefore
+ * strip all Tailwind directives and rely on the existing global
+ * layer. The few component-local classes the SPA needs are kept
+ * here, re-themed through CSS custom properties so they pick up
+ * the active 20-tone theme.
+ *
+ * Token pattern (matches control-plane globals.css): values are hex
+ * or rgba, so use ``var(--token)`` directly. Never
+ * ``hsl(var(--token) / …)`` — that form is invalid when the token is
+ * already a complete colour.
+ */
+
+body {
+  margin: 0;
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont,
+    'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans',
+    'Droid Sans', 'Helvetica Neue', sans-serif);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+code {
+  font-family: var(--font-mono, source-code-pro, Menlo, Monaco, Consolas,
+    'Courier New', monospace);
+}
+
+#sidebar {
+  --tw-translate-x: -100%;
+}
+
+.navlink {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  padding: 0.5rem 1rem;
+  transition: background-color 0.2s, color 0.2s;
+  color: var(--sidebar-foreground);
+  opacity: 0.7;
+  border-radius: 0.375rem;
+}
+
+.navlink:hover {
+  background-color: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+  opacity: 1;
+}
+
+.navlink.active {
+  background-color: var(--sidebar-primary);
+  color: var(--sidebar-primary-foreground);
+  opacity: 1;
+}
+
+.navlink.active.disabled {
+  pointer-events: none;
+  color: currentColor;
+  cursor: not-allowed;
+}
+
+.details-cell {
+  color: var(--info);
+  background: var(--muted);
+  border-color: var(--border);
+}
+
+.pass,
+.completed,
+.success {
+  color: var(--primary-foreground);
+  background: var(--success);
+}
+
+.pending {
+  background: var(--warning);
+  color: var(--primary-foreground);
+  font-weight: 600;
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+  width: 80px;
+}
+
+.fail,
+.failed,
+.error {
+  background: var(--destructive);
+  color: var(--primary-foreground);
+}
+
+select {
+  margin: 0 1px;
+}
+
+#menu-close-icon {
+  display: none;
+}
+
+#menu-open:checked ~ #sidebar {
+  --tw-translate-x: 0;
+}
+
+#menu-open:checked ~ * #mobile-menu-button {
+  background-color: var(--sidebar-accent);
+}
+
+#menu-open:checked ~ * #menu-open-icon {
+  display: none;
+}
+
+#menu-open:checked ~ * #menu-close-icon {
+  display: block;
+}
+
+@media (min-width: 768px) {
+  #sidebar {
+    --tw-translate-x: 0;
+  }
+}
+
+.active-tab {
+  /* Theme tokens are hex in globals.css — use var() directly. */
+  border-bottom: 3px solid var(--primary);
+}
+
+/*
+ * Sticky nav geometry (intrinsic height, top: 0, scroll-mt).
+ * Solid ``var(--background)`` (not hsl-wrapped).
+ * Keep solid token background; SPA surfaces use card/muted.
+ */
+.sticky-nav {
+  position: sticky;
+  background: var(--background);
+  padding: 0.5rem 0.75rem;
+  display: flex;
+  align-items: center;
+  top: 0;
+  z-index: 30;
+  border-bottom: 1px solid var(--border);
+  isolation: isolate;
+  color: var(--foreground);
+}
+
+.sticky-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sticky-nav li {
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.sticky-nav li button {
+  display: inline-block;
+  padding: 0.375rem 0.5rem;
+  margin: 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  font: inherit;
+  color: inherit;
+}
+
+/*
+ * Panel mode: one section at a time (no stacked scroll-spy
+ * anchors). Keep a light top gap under sticky-nav; do not reserve
+ * scroll-margin or min-height that invents page desert.
+ */
+.section-panel {
+  padding-top: 1rem;
+  min-height: 0;
+}
+
+.tables-detail {
+  min-height: 0;
+}
+
+.css-26l3qy-menu {
+  z-index: 100 !important;
+}
+
+/* Hierarchical table select — two-line options, no mid-FQN wrap. */
+.f2dq-select-option {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.f2dq-select-option__primary {
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.f2dq-select-option__secondary {
+  font-size: 0.75rem;
+  line-height: 1.2;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.f2dq-select__option--is-selected .f2dq-select-option__secondary {
+  color: color-mix(in srgb, var(--primary-foreground) 80%, transparent);
+}
+
+.f2dq-select-value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.f2dq-select-value__primary {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+  max-width: 55%;
+}
+
+.f2dq-select-value__secondary {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.right-component {
+  height: 32px;
+}
+
+.bg-source {
+  background: var(--graph-source);
+}
+
+.bg-seed {
+  background: var(--graph-seed);
+}
+
+.bg-model {
+  background: var(--graph-model);
+}
+
+.bg-graph-failed-test {
+  background: var(--graph-failed-test);
+}
+
+.bg-graph-anomaly {
+  background: var(--graph-anomaly);
+}
+
+.bg-graph-schema-change {
+  background: var(--graph-schema-change);
+}
+
+.rounded-tooltip {
+  border-radius: 0.2rem;
+}
+
+/*
+ * Tables → Lineage embed. Cap the canvas so the page-level
+ * ``.layoutFlow`` viewport height does not blow out this section.
+ * ``contain`` keeps React Flow transforms from inflating page scrollHeight.
+ */
+.graph-view {
+  display: flex;
+  flex-direction: column;
+  height: max(520px, calc(100vh - 22rem));
+  overflow: hidden;
+}
+
+.graph-view > .grid {
+  flex: 1 1 auto;
+}
+
+.graph-view .layoutFlow {
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  margin-top: 0;
+}
+
+.graph-view .grid {
+  min-height: 0;
+}
+
+.graph-view .grid > div {
+  min-height: 0;
+  height: 100%;
+}
+
+/* Host-shell fix: scope the fork's ``w-80`` utility to the SPA. It used to
+   be global and collided with Tailwind's ``.w-80`` (20rem = 320px): the
+   later-loaded fork rule won, squeezing every host ``w-80`` — including the
+   toast card in components/Toast.tsx — down to 80px. AlertBadge (the only
+   SPA consumer) always renders under the ``.f2dq-spa`` root, so scoping
+   keeps the fork's pixels intact while the host gets its 320px back. */
+.f2dq-spa .w-80 {
+  width: 80px;
+  max-width: 80px;
+}
+
+.w-400 {
+  width: 400px;
+  max-width: 450px;
+}
+
+.copy-icon {
+  outline: none;
+  transition: 0.2s all;
+}
+
+.copy-icon:active {
+  transform: scale(0.8);
+  box-shadow: 3px 2px 22px 1px color-mix(in srgb, var(--foreground) 24%, transparent);
+}
+
+/* Embed root — inherit shell theme for any unstyled text/surfaces. */
+.f2dq-spa {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* React Flow canvas tracks control-plane surfaces. */
+.f2dq-spa .react-flow,
+.layoutFlow .react-flow {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.f2dq-spa .react-flow__edge-path,
+.layoutFlow .react-flow__edge-path {
+  stroke: var(--muted-foreground);
+}
+
+.f2dq-spa .react-flow__attribution,
+.layoutFlow .react-flow__attribution {
+  background: var(--card);
+  color: var(--muted-foreground);
+}
