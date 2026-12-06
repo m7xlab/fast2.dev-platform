@@ -139,12 +139,26 @@ jobs:
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
 
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: inputs.mode == 'release'
+        with:
+          python-version: "3.12"
+
+      - name: Docker Hub overview text
+        id: overview
+        if: inputs.mode == 'release'
+        env:
+          SLUG: ${{ matrix.slug }}
+        run: |
+          pip install pyyaml==6.0.3
+          echo "short=$(python scripts/dockerhub_overview.py "$SLUG" "$RUNNER_TEMP/overview.md")" >> "$GITHUB_OUTPUT"
+
       - name: Docker Hub description
-        if: inputs.mode == 'release' && hashFiles(format('{0}/README.md', matrix.path)) != ''
+        if: inputs.mode == 'release'
         uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5.0.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: m7xlab/${{ matrix.image }}
-          readme-filepath: ${{ matrix.path }}/README.md
-          short-description: "fast2.dev ${{ matrix.slug }} · github.com/m7xlab/fast2.dev-platform"
+          readme-filepath: ${{ runner.temp }}/overview.md
+          short-description: ${{ steps.overview.outputs.short }}

@@ -75,6 +75,10 @@ class _FakeDB:
 @pytest.fixture()
 def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[ProjectManager, Path]:
     """Local bare origin seeded with carbid_faker_sales + its manager."""
+    for var in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"):
+        monkeypatch.setenv(var, "seed")
+    for var in ("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"):
+        monkeypatch.setenv(var, "seed@local")
     bare = tmp_path / "origin.git"
     bare_repo = Repo.init(bare, bare=True)
     # Point the bare repo's HEAD at main (default is master).

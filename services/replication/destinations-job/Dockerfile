@@ -1,6 +1,9 @@
 # Use an official Python runtime as a parent image
 FROM python:3.11.15-slim-bookworm
 LABEL maintainer=support@fast2.dev
+RUN apt-get update \
+ && apt-get upgrade -y \
+ && rm -rf /var/lib/apt/lists/*
 
 # Set the working directory to /app
 WORKDIR /app

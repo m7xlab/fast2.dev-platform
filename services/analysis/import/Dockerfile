@@ -5,6 +5,9 @@ ARG build_for=linux/amd64
 
 FROM --platform=$build_for python:3.11.15-slim-bookworm
 LABEL maintainer=support@fast2.dev
+RUN apt-get update \
+ && apt-get upgrade -y \
+ && rm -rf /var/lib/apt/lists/*
 
 RUN apt-get update \
   && apt-get install -yq --no-install-recommends \

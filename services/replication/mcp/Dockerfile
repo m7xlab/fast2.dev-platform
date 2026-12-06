@@ -1,5 +1,8 @@
 FROM python:3.12-slim-bookworm
 LABEL maintainer=support@fast2.dev
+RUN apt-get update \
+ && apt-get upgrade -y \
+ && rm -rf /var/lib/apt/lists/*
 
 ARG PYAIRBYTE_VERSION=0.71.3
 
