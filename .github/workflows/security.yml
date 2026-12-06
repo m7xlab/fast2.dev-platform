@@ -97,7 +97,7 @@ jobs:
           fail=0
           while read -r img; do
             echo "::group::$img"
-            trivy image --quiet --severity CRITICAL --ignore-unfixed --exit-code 1 "$img" || fail=1
+            trivy image --quiet --severity CRITICAL --ignore-unfixed --ignorefile .trivyignore.yaml --exit-code 1 "$img" || fail=1
             echo "::endgroup::"
           done < images.txt
           exit $fail

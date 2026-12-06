@@ -13,6 +13,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DO_NOT_TRACK=1
 
 RUN pip install "airbyte==${PYAIRBYTE_VERSION}" \
+  && pip install --no-deps "nltk==3.10.4" \
   && useradd --create-home --home-dir /home/fast2dev --uid 10001 fast2dev
 
 COPY entrypoint.py /opt/fast2dev/entrypoint.py

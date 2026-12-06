@@ -1,0 +1,5 @@
+vulnerabilities:
+  - id: CVE-2025-68121
+    paths:
+      - usr/local/bin/gosu
+    statement: gosu ships inside the official postgres image and does not use crypto/tls

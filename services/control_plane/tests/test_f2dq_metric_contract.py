@@ -29,14 +29,37 @@ Run:
 """
 from __future__ import annotations
 
+import io
 import re
+import tarfile
+import tempfile
+import urllib.request
 from pathlib import Path
 
 import pytest
 import yaml
 
-SERVICES = Path(__file__).resolve().parents[2]
-PKG = SERVICES / "dbt-f2dq"
+TEMPLATE = (
+    Path(__file__).resolve().parents[1]
+    / "app" / "services" / "dbt_init" / "templates" / "dbt_packages.yml.j2"
+)
+
+
+def _pinned_package() -> Path:
+    """Unpack the dbt-f2dq release that new dbt projects are pinned to."""
+    url = re.search(r"tarball: (\S+dbt-f2dq\S+\.tar\.gz)", TEMPLATE.read_text()).group(1)
+    target = Path(tempfile.gettempdir()) / ("f2dq-" + re.sub(r"\W", "_", url.rsplit("/", 1)[-1]))
+    if not (target / "dbt_project.yml").exists():
+        with urllib.request.urlopen(url, timeout=60) as resp:
+            data = resp.read()
+        with tarfile.open(fileobj=io.BytesIO(data)) as tar:
+            root = tar.getnames()[0].split("/")[0]
+            tar.extractall(target.parent / (target.name + ".tmp"), filter="data")
+        (target.parent / (target.name + ".tmp") / root).rename(target)
+    return target
+
+
+PKG = _pinned_package()
 PROJECT_YML = PKG / "dbt_project.yml"
 QUERIES_SQL = PKG / "macros" / "metrics" / "base" / "queries.sql"
 TIME_MACROS_SQL = PKG / "macros" / "utils" / "time_macros.sql"
