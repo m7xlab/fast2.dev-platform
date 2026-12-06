@@ -74,11 +74,11 @@ dependencies = [
   # queryable alongside metrics. The exporter is optional — if the
   # OTel collector is down the CP still logs to stdout (see
   # ``app/logging_/config.py:_attach_otel_log_exporter``).
-  # Pinned to 1.45.1 because dbt-core 1.12.1 requires
+  # Pinned to 1.46.1 because dbt-core 1.12.1 requires
   # protobuf>=6,<8, and OTel < 1.39 still pins protobuf<6.
-  "opentelemetry-api==1.45.1",
-  "opentelemetry-sdk==1.45.1",
-  "opentelemetry-exporter-otlp-proto-http==1.45.1",
+  "opentelemetry-api==1.46.1",
+  "opentelemetry-sdk==1.46.1",
+  "opentelemetry-exporter-otlp-proto-http==1.46.1",
 
   # --- Scheduling ---
   "apscheduler[sqlalchemy]==3.10.4",

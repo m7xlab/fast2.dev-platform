@@ -11,6 +11,7 @@
   "services/dbt/api-server": "1.0.0",
   "services/dbt/service-controller": "1.0.0",
   "services/dbt/workflow-core": "1.0.0",
+  "services/dbt/workflow-runner": "1.0.0",
   "services/governance/hub-job": "1.0.0",
   "services/modeling/code-server": "1.0.0",
   "services/modeling/jupyterlab": "1.0.0",

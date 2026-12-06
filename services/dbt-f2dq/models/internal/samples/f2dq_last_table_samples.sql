@@ -1,1 +1,0 @@
-{{ f2dq_last_table_samples() }}

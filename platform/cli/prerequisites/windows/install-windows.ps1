@@ -458,8 +458,8 @@ function Install-Terragrunt {
     }
     
     # Install specific Terragrunt version for consistency
-    Write-Log "Installing Terragrunt v0.88.1..." $Blue
-    $terragruntVersion = "v0.88.1"
+    Write-Log "Installing Terragrunt v1.2.4..." $Blue
+    $terragruntVersion = "v1.2.4"
     $terragruntUrl = "https://github.com/gruntwork-io/terragrunt/releases/download/$terragruntVersion/terragrunt_windows_amd64.exe"
     $terragruntPath = "$env:TEMP\terragrunt.exe"
     

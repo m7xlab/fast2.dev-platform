@@ -4,7 +4,7 @@
 
 tools:
   terragrunt:
-    version: "v0.88.1"
+    version: "v1.2.4"
     description: "Terragrunt version for consistent behavior across all platforms"
     
   terraform:
@@ -22,16 +22,16 @@ tools:
 # Platform-specific download URLs for Terragrunt
 terragrunt_downloads:
   windows:
-    url: "https://github.com/gruntwork-io/terragrunt/releases/download/v0.88.1/terragrunt_windows_amd64.exe"
+    url: "https://github.com/gruntwork-io/terragrunt/releases/download/v1.2.4/terragrunt_windows_amd64.exe"
     filename: "terragrunt_windows_amd64.exe"
   linux:
-    url: "https://github.com/gruntwork-io/terragrunt/releases/download/v0.88.1/terragrunt_linux_amd64"
+    url: "https://github.com/gruntwork-io/terragrunt/releases/download/v1.2.4/terragrunt_linux_amd64"
     filename: "terragrunt_linux_amd64"
   macos:
-    url: "https://github.com/gruntwork-io/terragrunt/releases/download/v0.88.1/terragrunt_darwin_amd64"
+    url: "https://github.com/gruntwork-io/terragrunt/releases/download/v1.2.4/terragrunt_darwin_amd64"
     filename: "terragrunt_darwin_amd64"
   docker:
-    url: "https://github.com/gruntwork-io/terragrunt/releases/download/v0.88.1/terragrunt_linux_amd64"
+    url: "https://github.com/gruntwork-io/terragrunt/releases/download/v1.2.4/terragrunt_linux_amd64"
     filename: "terragrunt_linux_amd64"
 
 # Version compatibility notes

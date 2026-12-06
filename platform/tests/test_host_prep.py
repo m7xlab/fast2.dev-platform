@@ -255,6 +255,17 @@ class TestExternalTools(unittest.TestCase):
 
 
 class TestRunPrecheck(unittest.TestCase):
+    def setUp(self) -> None:
+        patcher = mock.patch.object(
+            host_prep, "ensure_gke_auth_plugin",
+            return_value=PrereqStatus(
+                tool="gke-gcloud-auth-plugin", category="tool",
+                installed=True, version_ok=True,
+            ),
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_fast_path_all_green(self) -> None:
         # Force check_python_runtime to ok, packages ok, tools ok.
         with mock.patch.object(host_prep, "check_python_runtime",

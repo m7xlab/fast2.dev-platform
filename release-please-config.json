@@ -21,7 +21,6 @@
         "services/cicd/runner",
         "services/console/idp",
         "services/control_plane",
-        "services/dbt-f2dq",
         "services/dbt/api-server",
         "services/dbt/service-controller",
         "services/dbt/workflow-core",
@@ -108,6 +107,11 @@
     },
     "services/governance/hub-job": {
       "component": "data-governance-hub"
+    },
+    "services/dbt/workflow-runner": {
+      "component": "dbt-runner",
+      "release-type": "python",
+      "package-name": "fast2dev-dbt-runner"
     }
   }
 }
