@@ -97,11 +97,11 @@ RUN uv pip install --system \
         # these deps live in the runtime stage. The OTel collector is
         # already running in the cluster under
         # data-orchestration-otel-collector:4318.
-        # Pinned to 1.45.1 because dbt-core 1.12.1 requires
+        # Pinned to 1.46.1 because dbt-core 1.12.1 requires
         # protobuf>=6,<8, and OTel < 1.39 still pins protobuf<6.
-        "opentelemetry-api==1.45.1" \
-        "opentelemetry-sdk==1.45.1" \
-        "opentelemetry-exporter-otlp-proto-http==1.45.1" \
+        "opentelemetry-api==1.46.1" \
+        "opentelemetry-sdk==1.46.1" \
+        "opentelemetry-exporter-otlp-proto-http==1.46.1" \
         "apscheduler[sqlalchemy]==3.10.4" \
         tzdata==2024.2 \
         croniter==5.0.1 \

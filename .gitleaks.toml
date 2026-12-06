@@ -1,0 +1,21 @@
+title = "fast2.dev"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Reviewed false positives: placeholders, field names and dry-run fixtures"
+paths = [
+  '''platform/utils/templates/dry_run/.*''',
+  '''platform/charts/data_services_charts/data_governance/template_opensearch_values\.yaml''',
+  '''platform/charts/data_services_charts/data_orchestration/template_values\.yaml''',
+  '''platform/cli/service_gates\.py''',
+  '''platform/cli/dns_providers\.py''',
+  '''services/control_plane/app/f2dq_engine/command_line\.py''',
+  '''services/control_plane/app/f2dq_engine/notifications/slack\.py''',
+  '''services/control_plane/frontend/src/components/IframePill\.tsx''',
+  '''services/control_plane/frontend/src/routes/stats/(charts|tabs)\.tsx''',
+  '''services/dbt/service-controller/README\.md''',
+  '''services/dbt/workflow-runner/docs/operators\.md''',
+  '''terraform-modules/google_cloud/deploy_sa/main\.tf''',
+]

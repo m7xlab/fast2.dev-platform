@@ -21,7 +21,6 @@ For larger changes, open an issue or a discussion first so we can agree on the a
 | `platform/` | Installer: CLI, deployers, Helm charts, Terragrunt templates | Python, Helm, Terraform |
 | `services/control_plane/` | Console: API and web interface | FastAPI, React, TypeScript |
 | `services/<domain>/<service>/` | One image per service | Python, Docker |
-| `services/dbt-f2dq/` | f2dq data quality package | dbt, SQL |
 | `terraform-modules/` | Terraform modules used by the installer | Terraform |
 | `services.yaml` | Image manifest read by CI and the installer | YAML |
 

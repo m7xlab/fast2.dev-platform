@@ -24,6 +24,8 @@ jobs:
       paths_released: ${{ steps.rp.outputs.paths_released }}
       platform_released: ${{ steps.rp.outputs.release_created }}
       platform_tag: ${{ steps.rp.outputs.tag_name }}
+      runner_released: ${{ steps.rp.outputs['services/dbt/workflow-runner--release_created'] }}
+      runner_tag: ${{ steps.rp.outputs['services/dbt/workflow-runner--tag_name'] }}
       pr: ${{ steps.rp.outputs.pr }}
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -135,3 +137,43 @@ jobs:
           TAG: ${{ needs.release-please.outputs.platform_tag }}
         run: gh release upload "$TAG" dist/* --clobber
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  pypi-dbt-runner:
+    name: fast2dev-dbt-runner on PyPI
+    needs: release-please
+    if: needs.release-please.outputs.runner_released == 'true'
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi-dbt-runner
+      url: https://pypi.org/project/fast2dev-dbt-runner/
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    defaults:
+      run:
+        working-directory: services/dbt/workflow-runner
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.runner_tag }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Build
+        run: |
+          rm -rf dist build *.egg-info
+          uv build -o dist
+          uvx twine check --strict dist/*
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: services/dbt/workflow-runner/dist/*
+      - name: Attach to the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.release-please.outputs.runner_tag }}
+        run: gh release upload "$TAG" dist/* --clobber
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: services/dbt/workflow-runner/dist

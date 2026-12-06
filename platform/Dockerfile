@@ -10,6 +10,9 @@ ARG build_for=linux/amd64
 ##
 FROM --platform=$build_for python:3.11.15-slim-bookworm AS base
 LABEL maintainer=M7XLab(c)
+RUN apt-get update \
+ && apt-get upgrade -y \
+ && rm -rf /var/lib/apt/lists/*
 
 RUN mkdir -p /usr/src/fast2dev_tenant
 
@@ -59,7 +62,7 @@ RUN echo "deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] http
 RUN apt-get update && apt-get install -y terraform
 
 # Setup Terragrunt
-RUN wget https://github.com/gruntwork-io/terragrunt/releases/download/v0.88.1/terragrunt_linux_amd64
+RUN wget https://github.com/gruntwork-io/terragrunt/releases/download/v1.2.4/terragrunt_linux_amd64
 RUN mv terragrunt_linux_amd64 terragrunt
 RUN chmod u+x terragrunt
 RUN mv terragrunt /usr/local/bin/terragrunt

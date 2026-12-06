@@ -1,1 +1,0 @@
-select * from {{ ref('f2dq_base_metrics') }}

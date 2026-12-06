@@ -13,11 +13,15 @@
 #   build:     false for libraries without an image
 #   context:   build context when it is not `path` (the installer needs terraform-modules)
 #   platforms: optional, defaults to linux/amd64,linux/arm64
+#   description: Docker Hub short description (max 100 characters)
+#   area:      platform area shown in the Docker Hub overview
 
 services:
   - slug: platform
     path: platform
     image: docker.io/m7xlab/fast2dev-platform
+    description: "fast2.dev installer: deploys the whole data platform to Kubernetes in one run."
+    area: installer
     context: .
     version: v1.0.0
     chart: null
@@ -28,6 +32,8 @@ services:
   - slug: control-plane
     path: services/control_plane
     image: docker.io/m7xlab/fast2dev-control-plane
+    description: "fast2.dev console: one web app for the catalog, data quality, lineage, stats and access."
+    area: console
     version: v1.0.1
     chart: platform/charts/data_services_charts/data_control_plane
     domain: console
@@ -37,6 +43,8 @@ services:
   - slug: console-idp
     path: services/console/idp
     image: docker.io/m7xlab/fast2dev-console-idp
+    description: "Keycloak identity provider with fast2.dev themes: single sign-on for every platform service."
+    area: identity
     version: v26.8.2-1.0.0
     upstream: "26.8.2"
     chart: platform/charts/infra_services_charts/idp_sso_manager
@@ -47,6 +55,8 @@ services:
   - slug: dbt-api-server
     path: services/dbt/api-server
     image: docker.io/m7xlab/fast2dev-dbt-api-server
+    description: "Serves a pre-warmed dbt project as a concurrent, multi-tenant HTTP API for Airflow."
+    area: dbt
     version: v1.0.0
     chart: platform/charts/data_services_charts/data_dbt_server
     domain: dbt
@@ -56,6 +66,8 @@ services:
   - slug: dbt-controller
     path: services/dbt/service-controller
     image: docker.io/m7xlab/fast2dev-dbt-controller
+    description: "Creates and manages per-project dbt API server deployments in Kubernetes."
+    area: dbt
     version: v1.0.0
     chart: platform/charts/data_services_charts/data_dbt_server
     domain: dbt
@@ -65,6 +77,8 @@ services:
   - slug: dbt-workflow-core
     path: services/dbt/workflow-core
     image: docker.io/m7xlab/fast2dev-dbt-workflow-core
+    description: "dbt execution image for Kubernetes: runs dbt workloads for BigQuery, Snowflake, Redshift and more."
+    area: dbt
     version: v1.0.0
     chart: platform/charts/data_services_charts/argo_workflows/workflow_templates
     domain: dbt
@@ -78,16 +92,11 @@ services:
     deps: []
     build: false
 
-  - slug: dbt-f2dq
-    path: services/dbt-f2dq
-    chart: null
-    domain: dbt
-    deps: []
-    build: false
-
   - slug: k8s-toolbox
     path: services/platform/k8s-toolbox
     image: docker.io/m7xlab/fast2dev-k8s-toolbox
+    description: "kubectl with bash, jq, openssl and curl for the platform's helper jobs."
+    area: platform
     version: v1.0.0
     domain: platform
     deps: []
@@ -96,6 +105,8 @@ services:
   - slug: cicd-runner
     path: services/cicd/runner
     image: docker.io/m7xlab/fast2dev-cicd-runner
+    description: "One image for every step of the fast2.dev dbt CI/CD pipelines (branch, pull request, main)."
+    area: ci/cd
     version: v1.0.0
     chart: platform/charts/data_services_charts/argo_workflows/workflow_templates
     domain: cicd
@@ -105,6 +116,8 @@ services:
   - slug: replication-monitoring
     path: services/replication/monitoring
     image: docker.io/m7xlab/fast2dev-replication-monitoring
+    description: "Creates monitoring schemas and metrics for Airbyte replication jobs in Postgres."
+    area: replication
     version: v1.0.0
     chart: platform/charts/data_services_charts/data_replication
     domain: replication
@@ -114,6 +127,8 @@ services:
   - slug: replication-destinations
     path: services/replication/destinations-job
     image: docker.io/m7xlab/fast2dev-replication-destinations
+    description: "Configures warehouse destinations (BigQuery, Snowflake, Redshift) in Airbyte at deploy time."
+    area: replication
     version: v1.0.0
     chart: platform/charts/data_services_charts/data_replication
     domain: replication
@@ -123,6 +138,8 @@ services:
   - slug: airbyte-metrics-fast2dev-ddp
     path: services/replication/airbyte-metrics-fast2dev-ddp
     image: docker.io/m7xlab/fast2dev-airbyte-metrics-fast2dev-ddp
+    description: "OpenMetrics exporter for Airbyte OSS: sync, job and connection metrics for Prometheus."
+    area: replication
     version: v1.0.0
     chart: platform/charts/data_services_charts/data_replication/airbyte_chart/airbyte-metrics-fast2dev-ddp
     domain: replication
@@ -132,6 +149,8 @@ services:
   - slug: airbyte-cdk-versions
     path: services/replication/airbyte-cdk-versions
     image: docker.io/m7xlab/fast2dev-airbyte-cdk-versions
+    description: "Lists the Airbyte CDK versions used by installed connectors, for upgrade planning."
+    area: replication
     version: v1.0.0
     chart: platform/charts/data_services_charts/data_replication
     domain: replication
@@ -141,6 +160,8 @@ services:
   - slug: airbyte-cleanup
     path: platform/charts/data_services_charts/data_replication/airbyte-cleanup
     image: docker.io/m7xlab/fast2dev-airbyte-cleanup
+    description: "Housekeeping job that removes stale Airbyte job pods and workloads."
+    area: replication
     version: v1.0.0
     chart: platform/charts/data_services_charts/data_replication
     domain: replication
@@ -150,6 +171,8 @@ services:
   - slug: airbyte-mcp
     path: services/replication/mcp
     image: docker.io/m7xlab/fast2dev-airbyte-mcp
+    description: "Airbyte MCP server over streamable HTTP, reached through the fast2.dev MCP hub."
+    area: replication
     version: v1.0.0
     chart: platform/charts/data_services_charts/mcp_hub
     domain: replication
@@ -159,6 +182,8 @@ services:
   - slug: data-streaming
     path: services/streaming
     image: docker.io/m7xlab/fast2dev-data-streaming
+    description: "Apache SeaTunnel (Zeta) streaming and CDC engine with the fast2.dev connector set."
+    area: streaming
     version: v3.1.0-1.0.0
     upstream: "3.1.0"
     chart: platform/charts/data_services_charts/data_streaming
@@ -169,6 +194,8 @@ services:
   - slug: orchestration-airflow
     path: services/orchestration/airflow-3
     image: docker.io/m7xlab/fast2dev-orchestration-airflow
+    description: "Apache Airflow 3 image for fast2.dev data orchestration, with dbt and DataHub built in."
+    area: orchestration
     version: v3.4.0-1.0.0
     upstream: "3.4.0"
     chart: platform/charts/data_services_charts/data_orchestration
@@ -179,6 +206,8 @@ services:
   - slug: airflow-cleanup
     path: platform/charts/data_services_charts/data_orchestration/airflow-cleanup
     image: docker.io/m7xlab/fast2dev-airflow-cleanup
+    description: "Housekeeping job that removes stale Airflow pods, logs and database rows."
+    area: orchestration
     version: v1.0.0
     chart: platform/charts/data_services_charts/data_orchestration
     domain: orchestration
@@ -188,6 +217,8 @@ services:
   - slug: orchestrator
     path: services/orchestration/orchestrator
     image: docker.io/m7xlab/fast2dev-orchestrator
+    description: "Airflow DAG templates and helpers that run dbt projects on Kubernetes, GKE, API or bash."
+    area: orchestration
     version: v1.0.0
     chart: null
     domain: orchestration
@@ -197,6 +228,8 @@ services:
   - slug: modeling-code-server
     path: services/modeling/code-server
     image: docker.io/m7xlab/fast2dev-modeling-code-server
+    description: "Browser VS Code (code-server) for dbt development, with dbt and tooling preinstalled."
+    area: modeling
     version: v4.145.2-1.0.0
     upstream: "4.145.2"
     chart: platform/charts/data_services_charts/data_modeling
@@ -207,6 +240,8 @@ services:
   - slug: modeling-jupyterlab
     path: services/modeling/jupyterlab
     image: docker.io/m7xlab/fast2dev-modeling-jupyterlab
+    description: "JupyterLab for data modeling and analysis, with warehouse clients preinstalled."
+    area: modeling
     version: v2026-11-16-1.0.0
     upstream: "2026-11-16"
     chart: platform/charts/data_services_charts/data_modeling
@@ -217,6 +252,8 @@ services:
   - slug: analysis-import
     path: services/analysis/import
     image: docker.io/m7xlab/fast2dev-analysis-import
+    description: "Syncs dbt models into BI tools (Lightdash, Metabase) for the fast2.dev BI sync workflow."
+    area: analysis
     version: v1.0.0
     chart: platform/charts/data_services_charts/argo_workflows/workflow_templates
     domain: analysis
@@ -226,6 +263,8 @@ services:
   - slug: analysis-superset
     path: services/analysis/superset
     image: docker.io/m7xlab/fast2dev-analysis-superset
+    description: "Apache Superset with database drivers and fast2.dev extras preinstalled for fast startup."
+    area: analysis
     version: v6.1.0-1.0.0
     upstream: "6.1.0"
     chart: platform/charts/data_services_charts/data_analysis
@@ -236,6 +275,8 @@ services:
   - slug: lightdash-init-job
     path: services/analysis/lightdash-init-job
     image: docker.io/m7xlab/fast2dev-lightdash-init-job
+    description: "Bootstraps Lightdash: first organization, allowed email domain and SSO setup."
+    area: analysis
     version: v1.0.0
     chart: platform/charts/data_services_charts/data_analysis
     domain: analysis
@@ -245,6 +286,8 @@ services:
   - slug: data-governance-hub
     path: services/governance/hub-job
     image: docker.io/m7xlab/fast2dev-data-governance-hub
+    description: "Configures DataHub after deployment: users, ingestion sources and metadata integrations."
+    area: governance
     version: v1.0.0
     chart: platform/charts/data_services_charts/data_governance
     domain: governance

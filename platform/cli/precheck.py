@@ -248,7 +248,7 @@ class ToolSpec:
     # Path of the binary inside the archive. Defaults to ``name``.
     download_member: str | None = None
     # Pinned version for download_url templating. Used when the tool
-    # has no package-manager version (e.g. terragrunt pins to 0.84.x).
+    # has no package-manager version (e.g. terragrunt pins to 1.2.x).
     download_version: str | None = None
     # If True, the installer prefers direct download over package
     # managers even when an apt/brew/choco package exists. Set for
@@ -311,12 +311,12 @@ REQUIRED_TOOLS: tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="terragrunt",
-        min_version="0.84.0",
+        min_version="1.2.0",
         download_url=(
             "https://github.com/gruntwork-io/terragrunt/releases/download/"
             "v{version}/terragrunt_{os}_{arch}"
         ),
-        download_version="0.84.6",
+        download_version="1.2.4",
         prefer_download=True,
         install_hint=(
             "https://terragrunt.gruntwork.io/docs/getting-started/install/"
