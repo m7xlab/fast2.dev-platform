@@ -631,7 +631,7 @@ manifests:
               memory: 32Mi
         containers:
         - name: data-governance-post-deploy
-          image: docker.io/m7xlab/fast2dev-data-governance-hub:v1.0.0
+          image: docker.io/m7xlab/fast2dev-data-governance-hub:v1.0.1
           imagePullPolicy: IfNotPresent
           env:
           # DataHub URL Configuration

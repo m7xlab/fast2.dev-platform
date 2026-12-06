@@ -799,7 +799,7 @@ extraObjects:
         serviceAccountName: airbyte-admin
         containers:
         - name: airbyte-default-destination
-          image: docker.io/m7xlab/fast2dev-replication-destinations:v1.0.0
+          image: docker.io/m7xlab/fast2dev-replication-destinations:v1.0.1
           imagePullPolicy: IfNotPresent
           env:
           - name: DATA_SYNC_BASE_API_URL
@@ -849,7 +849,7 @@ extraObjects:
               sleep 10
             done
         - name: db-operations
-          image: docker.io/m7xlab/fast2dev-replication-monitoring:v1.0.0
+          image: docker.io/m7xlab/fast2dev-replication-monitoring:v1.0.1
           imagePullPolicy: IfNotPresent
           command: ["/bin/bash", "-c"]
           args:
@@ -981,7 +981,7 @@ extraObjects:
                 done
             containers:
             - name: refresh-materialized-views
-              image: docker.io/m7xlab/fast2dev-replication-monitoring:v1.0.0
+              image: docker.io/m7xlab/fast2dev-replication-monitoring:v1.0.1
               imagePullPolicy: IfNotPresent
               command: ["/fast2dev/monitoring_schema/run_refresh.sh"]
               env:
