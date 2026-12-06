@@ -1,0 +1,49 @@
+name: Docker Hub overviews
+
+on:
+  workflow_dispatch:
+    inputs:
+      slugs:
+        description: Space-separated service slugs from services.yaml (empty = all image services)
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  overviews:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Update overviews
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          SLUGS: ${{ inputs.slugs }}
+        run: |
+          set -euo pipefail
+          pip install pyyaml==6.0.3
+          if [ -z "$SLUGS" ]; then
+            SLUGS=$(python -c "import yaml;print(' '.join(s['slug'] for s in yaml.safe_load(open('services.yaml'))['services'] if s.get('image') and s.get('description')))")
+          fi
+          jwt=$(jq -n --arg u "$DOCKERHUB_USERNAME" --arg p "$DOCKERHUB_TOKEN" '{username:$u,password:$p}' \
+            | curl -sSf -H 'Content-Type: application/json' -d @- https://hub.docker.com/v2/users/login | jq -r .token)
+          echo "::add-mask::$jwt"
+          fail=0
+          for slug in $SLUGS; do
+            short=$(python scripts/dockerhub_overview.py "$slug" "$RUNNER_TEMP/overview.md")
+            repo=$(python -c "import yaml,sys;print(next(s['image'] for s in yaml.safe_load(open('services.yaml'))['services'] if s['slug']==sys.argv[1]).split('/')[-1])" "$slug")
+            code=$(jq -n --arg d "$short" --rawfile f "$RUNNER_TEMP/overview.md" '{description:$d,full_description:$f}' \
+              | curl -s -o /dev/null -w '%{http_code}' -X PATCH -H "Authorization: Bearer $jwt" -H 'Content-Type: application/json' \
+                  -d @- "https://hub.docker.com/v2/repositories/m7xlab/${repo}/")
+            echo "$code m7xlab/$repo"
+            [ "$code" = 200 ] || fail=1
+          done
+          exit $fail

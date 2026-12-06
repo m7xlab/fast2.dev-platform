@@ -42,4 +42,4 @@ jobs:
           git push origin "origin/main:refs/heads/${branch}"
           gh pr create --base development --head "$branch" \
             --title "chore: sync main into development" \
-            --body "Brings the latest main into development. Merge with a merge commit."
+            --body "$(printf '## Summary\n\nBrings the latest main (releases and hotfixes) back into development. Merge with a merge commit; if it conflicts, take main.\n\n## Type of change\n\n- [x] Refactoring or maintenance\n')"
