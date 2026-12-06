@@ -142,8 +142,6 @@ class GoogleCloudManager:
     def render_terragrunt_hcl(self):
         # Get GitLab access token from environment variables
         gitlab_access_token = os.environ.get('PUBLIC_ACCESS_TOKEN', '')
-        if not gitlab_access_token:
-            self.logger.warning("PUBLIC_ACCESS_TOKEN environment variable not set. GitLab module downloads may fail.")
         
         context = {
             'customer': self.customer,

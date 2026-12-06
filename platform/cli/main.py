@@ -4930,15 +4930,14 @@ def deploy_environment(config: str | None, interactive: bool | None, phase: int 
             else:
                 click.echo("\n📋 No existing deployment found")
         
-            # Ask user what they want to do
-            choice = safe_select(
-                "What would you like to do?",
-                [
-                    "Start new deployment",
-                    "Continue existing deployment",
-                    "Exit"
-                ]
-            )
+            # Ask user what they want to do; resuming is the default when a deployment exists
+            has_deployment = bool(state.config) and any([
+                state.infrastructure_deployed, state.secrets_generated, state.repositories_configured,
+                state.infra_services_deployed, state.data_services_deployed, state.deployment_finalized])
+            options = ["Start new deployment", "Continue existing deployment", "Exit"]
+            if has_deployment:
+                options = ["Continue existing deployment", "Start new deployment", "Exit"]
+            choice = safe_select("What would you like to do?", options)
         
             if choice == "Exit":
                 click.echo("👋 Goodbye!")
