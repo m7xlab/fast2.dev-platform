@@ -4,6 +4,16 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.1](https://github.com/m7xlab/fast2.dev-platform/compare/v1.0.0...v1.0.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **ci:** green CI and security checks, runner release job, Docker Hub overviews ([12884f9](https://github.com/m7xlab/fast2.dev-platform/commit/12884f9fc65ffebcbfa04e36632fa5de38059318))
+* **ci:** green CI and security checks, runner release job, Docker Hub overviews ([9bf0489](https://github.com/m7xlab/fast2.dev-platform/commit/9bf04892dffee38e8d45044c5ba23b52298cd1f3))
+* **platform:** terragrunt 1.2.4 ([3199a5e](https://github.com/m7xlab/fast2.dev-platform/commit/3199a5e2ccae079653aeed9f61589691a29ade0c))
+* **security:** clear dependency and image findings ([092fe67](https://github.com/m7xlab/fast2.dev-platform/commit/092fe67cb2da246b7df7050ac1613300a395fe18))
+
 ## [Unreleased]
 
 ## [v1.0.0] - 2026-12-01
