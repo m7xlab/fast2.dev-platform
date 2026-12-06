@@ -7,17 +7,17 @@
   "images": {
     "platform": {
       "repository": "docker.io/m7xlab/fast2dev-platform",
-      "tag": "v1.0.0",
+      "tag": "v1.0.1",
       "path": "platform"
     },
     "control-plane": {
       "repository": "docker.io/m7xlab/fast2dev-control-plane",
-      "tag": "v1.0.1",
+      "tag": "v1.0.2",
       "path": "services/control_plane"
     },
     "console-idp": {
       "repository": "docker.io/m7xlab/fast2dev-console-idp",
-      "tag": "v26.8.2-1.0.0",
+      "tag": "v26.8.2-1.0.1",
       "path": "services/console/idp"
     },
     "dbt-api-server": {
@@ -47,12 +47,12 @@
     },
     "replication-monitoring": {
       "repository": "docker.io/m7xlab/fast2dev-replication-monitoring",
-      "tag": "v1.0.0",
+      "tag": "v1.0.1",
       "path": "services/replication/monitoring"
     },
     "replication-destinations": {
       "repository": "docker.io/m7xlab/fast2dev-replication-destinations",
-      "tag": "v1.0.0",
+      "tag": "v1.0.1",
       "path": "services/replication/destinations-job"
     },
     "airbyte-metrics-fast2dev-ddp": {
@@ -72,7 +72,7 @@
     },
     "airbyte-mcp": {
       "repository": "docker.io/m7xlab/fast2dev-airbyte-mcp",
-      "tag": "v1.0.0",
+      "tag": "v1.0.1",
       "path": "services/replication/mcp"
     },
     "data-streaming": {
@@ -107,7 +107,7 @@
     },
     "analysis-import": {
       "repository": "docker.io/m7xlab/fast2dev-analysis-import",
-      "tag": "v1.0.0",
+      "tag": "v1.0.1",
       "path": "services/analysis/import"
     },
     "analysis-superset": {
@@ -117,12 +117,12 @@
     },
     "lightdash-init-job": {
       "repository": "docker.io/m7xlab/fast2dev-lightdash-init-job",
-      "tag": "v1.0.0",
+      "tag": "v1.0.1",
       "path": "services/analysis/lightdash-init-job"
     },
     "data-governance-hub": {
       "repository": "docker.io/m7xlab/fast2dev-data-governance-hub",
-      "tag": "v1.0.0",
+      "tag": "v1.0.1",
       "path": "services/governance/hub-job"
     }
   }

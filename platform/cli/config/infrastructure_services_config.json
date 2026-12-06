@@ -113,7 +113,7 @@
     "9.0_idp_sso_manager": {
       "name": "IDP SSO Manager",
       "chart_version": "0.22.4",
-      "image_tag": "v26.8.2-1.0.0",
+      "image_tag": "v26.8.2-1.0.1",
       "namespace": "sso-keycloak",
       "required_params": [
         "customer",

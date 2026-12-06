@@ -1,8 +1,7 @@
 name: Sync development from main
 
 # After every push to main (a merged release PR or a hotfix), bring development up to date.
-# Fast-forwards when development has no extra commits, otherwise merges main into it.
-# A conflict opens a pull request instead of rewriting anyone's work.
+# development is protected, so this opens a pull request from main into it.
 
 on:
   push:
@@ -36,17 +35,11 @@ jobs:
             git push origin HEAD:refs/heads/development; exit 0
           fi
           git fetch origin development
-          git checkout -B development origin/development
-          if git merge-base --is-ancestor origin/main development; then
+          if git merge-base --is-ancestor origin/main origin/development; then
             echo "development already contains main."; exit 0
           fi
-          if git merge --ff-only origin/main 2>/dev/null || git merge --no-edit origin/main; then
-            git push origin development
-          else
-            git merge --abort
-            branch="sync/main-to-development-${GITHUB_SHA::7}"
-            git push origin "origin/main:refs/heads/${branch}"
-            gh pr create --base development --head "$branch" \
-              --title "chore: sync main into development" \
-              --body "Automatic sync hit a merge conflict. Resolve it here."
-          fi
+          branch="sync/main-to-development-${GITHUB_SHA::7}"
+          git push origin "origin/main:refs/heads/${branch}"
+          gh pr create --base development --head "$branch" \
+            --title "chore: sync main into development" \
+            --body "Brings the latest main into development. Merge with a merge commit."
