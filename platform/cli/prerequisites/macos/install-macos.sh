@@ -296,13 +296,13 @@ install_terraform() {
 
 # Function to install Terragrunt
 install_terragrunt() {
-    log "Installing Terragrunt >= 0.84.0 (latest 0.84.x if install/upgrade needed)..."
+    log "Installing Terragrunt >= 1.2.0 (latest 1.2.x if install/upgrade needed)..."
     
     if command_exists terragrunt; then
         local current_version=$(terragrunt --version | head -n1)
         # Extract semantic version like X.Y.Z
         local current_semver=$(echo "$current_version" | sed -E 's/.*v?([0-9]+)\.([0-9]+)\.([0-9]+).*/\1.\2.\3/')
-        local required_min="0.84.0"
+        local required_min="1.2.0"
         # Compare versions: return 0 if $1 >= $2
         version_ge() {
             local IFS=.
@@ -326,8 +326,8 @@ install_terragrunt() {
         fi
     fi
     
-    # Determine latest 0.84.x version from GitHub tags without jq
-    local minor_track="0.84"
+    # Determine latest 1.2.x version from GitHub tags without jq
+    local minor_track="1.2"
     local latest_patch=$(curl -s "https://api.github.com/repos/gruntwork-io/terragrunt/tags?per_page=100" \
         | grep -o '"name":"v[0-9]\+\.[0-9]\+\.[0-9]\+"' \
         | sed -E 's/\"name\":\"v([0-9]+\.[0-9]+\.[0-9]+)\"/\1/' \
@@ -362,7 +362,7 @@ install_terragrunt() {
     if command_exists terragrunt; then
         local version_line=$(terragrunt --version | head -n1)
         local installed_semver=$(echo "$version_line" | sed -E 's/.*v?([0-9]+)\.([0-9]+)\.([0-9]+).*/\1.\2.\3/')
-        local required_min="0.84.0"
+        local required_min="1.2.0"
         version_ge() {
             local IFS=.
             local a=($1) b=($2)

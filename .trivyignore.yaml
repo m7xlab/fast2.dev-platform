@@ -3,3 +3,9 @@ vulnerabilities:
     paths:
       - usr/local/bin/gosu
     statement: gosu ships inside the official postgres image and does not use crypto/tls
+secrets:
+  - id: gcp-service-account
+    paths:
+      - /usr/src/fast2dev_tenant/utils/templates/dry_run/gcp_sa.json
+      - platform/utils/templates/dry_run/gcp_sa.json
+    statement: dry-run fixture with placeholder values only
