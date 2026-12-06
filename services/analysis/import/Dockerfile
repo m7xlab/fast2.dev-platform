@@ -22,7 +22,10 @@ RUN apt-get update \
   && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
   && apt-get install -yq --no-install-recommends nodejs \
   && npm install -g npm @lightdash/cli \
-  && (cd "$(npm root -g)/@lightdash/cli" && npm install --no-save --omit=dev "handlebars@>=4.7.10") \
+  && LD="$(npm root -g)/@lightdash/cli" \
+  && (cd "$LD" && npm install --no-save --omit=dev "handlebars@>=4.7.10") \
+  && for d in $(find "$LD/node_modules" -mindepth 2 -type d -path "*/node_modules/handlebars"); do \
+       rm -rf "$d" && cp -r "$LD/node_modules/handlebars" "$d"; done \
   && echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" \
     | tee /etc/apt/sources.list.d/google-cloud-sdk.list \
   && curl -fsSL https://packages.cloud.google.com/apt/doc/apt-key.gpg \
@@ -55,7 +58,7 @@ RUN python -m pip install --no-cache-dir /opt/fast2dev-bi \
     dbt-fabric==1.9.8 \
     dbt-metabase==1.6.1 \
     google-auth>=2.29.0 \
-    "certifi>=2026.10.18" \
+  && python -m pip install --no-cache-dir --no-deps "certifi==2026.11.20" \
   && fast2dev-bi --version
 
 RUN mkdir -p /tmp/f2d-secrets \
