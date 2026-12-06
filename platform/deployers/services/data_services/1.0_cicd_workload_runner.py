@@ -1,5 +1,6 @@
 
 import subprocess
+import time
 import os
 from datetime import datetime
 import json
@@ -380,15 +381,25 @@ class Platformk8sGitRunner:
                     timeout_seconds=180,
                 )
                 logger.info("Deploying CICD workload runner extra resources")
-                self.deploy_service(
-                    chart_repo_name=self.extra_chart_repo_name,
-                    chart_repo=self.extra_chart_repo,
-                    deployment_name=self.extra_deployment_name,
-                    chart_name=self.extra_chart_name,
-                    chart_version=self.extra_chart_version,
-                    namespace=self.namespace,
-                    values_path=self.values_extra_path
-                )
+                # A ready endpoint still does not mean the webhook server listens on 9443,
+                # so retry while the admission webhook refuses connections.
+                for attempt in range(1, 13):
+                    try:
+                        self.deploy_service(
+                            chart_repo_name=self.extra_chart_repo_name,
+                            chart_repo=self.extra_chart_repo,
+                            deployment_name=self.extra_deployment_name,
+                            chart_name=self.extra_chart_name,
+                            chart_version=self.extra_chart_version,
+                            namespace=self.namespace,
+                            values_path=self.values_extra_path
+                        )
+                        break
+                    except Exception as e:
+                        if "failed calling webhook" not in str(e) or attempt == 12:
+                            raise
+                        logger.info("Runner webhook not serving yet (attempt %s/12); retrying in 10s", attempt)
+                        time.sleep(10)
 
             # Metadata Collection
             app_version = self.get_deployed_app_version(self.deployment_name, self.namespace)
