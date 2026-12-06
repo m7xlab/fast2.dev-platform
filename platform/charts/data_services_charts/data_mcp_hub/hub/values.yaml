@@ -71,7 +71,7 @@ airbyte:
   enabled: false
   image:
     repository: docker.io/m7xlab/fast2dev-airbyte-mcp
-    tag: v1.0.0
+    tag: v1.0.1
     pullPolicy: IfNotPresent
   port: 8080
   apiUrl: ""

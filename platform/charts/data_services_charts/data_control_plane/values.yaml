@@ -29,7 +29,7 @@ image:
   repository: docker.io/m7xlab/fast2dev-control-plane
   pullPolicy: Always
   digest: ""
-  tag: "v1.0.1"
+  tag: "v1.0.2"
 
 imagePullSecrets: []
 

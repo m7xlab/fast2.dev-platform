@@ -23,7 +23,7 @@ services:
     description: "fast2.dev installer: deploys the whole data platform to Kubernetes in one run."
     area: installer
     context: .
-    version: v1.0.0
+    version: v1.0.1
     chart: null
     domain: installer
     deps: []
@@ -34,7 +34,7 @@ services:
     image: docker.io/m7xlab/fast2dev-control-plane
     description: "fast2.dev console: one web app for the catalog, data quality, lineage, stats and access."
     area: console
-    version: v1.0.1
+    version: v1.0.2
     chart: platform/charts/data_services_charts/data_control_plane
     domain: console
     deps: []
@@ -45,7 +45,7 @@ services:
     image: docker.io/m7xlab/fast2dev-console-idp
     description: "Keycloak identity provider with fast2.dev themes: single sign-on for every platform service."
     area: identity
-    version: v26.8.2-1.0.0
+    version: v26.8.2-1.0.1
     upstream: "26.8.2"
     chart: platform/charts/infra_services_charts/idp_sso_manager
     domain: console
@@ -118,7 +118,7 @@ services:
     image: docker.io/m7xlab/fast2dev-replication-monitoring
     description: "Creates monitoring schemas and metrics for Airbyte replication jobs in Postgres."
     area: replication
-    version: v1.0.0
+    version: v1.0.1
     chart: platform/charts/data_services_charts/data_replication
     domain: replication
     deps: []
@@ -129,7 +129,7 @@ services:
     image: docker.io/m7xlab/fast2dev-replication-destinations
     description: "Configures warehouse destinations (BigQuery, Snowflake, Redshift) in Airbyte at deploy time."
     area: replication
-    version: v1.0.0
+    version: v1.0.1
     chart: platform/charts/data_services_charts/data_replication
     domain: replication
     deps: []
@@ -173,7 +173,7 @@ services:
     image: docker.io/m7xlab/fast2dev-airbyte-mcp
     description: "Airbyte MCP server over streamable HTTP, reached through the fast2.dev MCP hub."
     area: replication
-    version: v1.0.0
+    version: v1.0.1
     chart: platform/charts/data_services_charts/mcp_hub
     domain: replication
     deps: []
@@ -254,7 +254,7 @@ services:
     image: docker.io/m7xlab/fast2dev-analysis-import
     description: "Syncs dbt models into BI tools (Lightdash, Metabase) for the fast2.dev BI sync workflow."
     area: analysis
-    version: v1.0.0
+    version: v1.0.1
     chart: platform/charts/data_services_charts/argo_workflows/workflow_templates
     domain: analysis
     deps: []
@@ -277,7 +277,7 @@ services:
     image: docker.io/m7xlab/fast2dev-lightdash-init-job
     description: "Bootstraps Lightdash: first organization, allowed email domain and SSO setup."
     area: analysis
-    version: v1.0.0
+    version: v1.0.1
     chart: platform/charts/data_services_charts/data_analysis
     domain: analysis
     deps: []
@@ -288,7 +288,7 @@ services:
     image: docker.io/m7xlab/fast2dev-data-governance-hub
     description: "Configures DataHub after deployment: users, ingestion sources and metadata integrations."
     area: governance
-    version: v1.0.0
+    version: v1.0.1
     chart: platform/charts/data_services_charts/data_governance
     domain: governance
     deps: []

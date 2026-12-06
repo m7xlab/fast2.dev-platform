@@ -37,6 +37,7 @@ jobs:
           token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+          target-branch: main
 
   # Release-please bumps .release-please-manifest.json; this writes the new tags into
   # services.yaml, platform/cli/config/images.json and every pinned image reference,
