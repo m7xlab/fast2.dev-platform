@@ -24,7 +24,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-F8832F?style=flat-square" alt="License: Apache 2.0"></a>
   <a href="https://github.com/m7xlab/fast2.dev-platform/releases"><img src="https://img.shields.io/github/v/release/m7xlab/fast2.dev-platform?style=flat-square&color=F8832F" alt="Release"></a>
-  <a href="https://github.com/m7xlab/fast2.dev-platform/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/m7xlab/fast2.dev-platform/ci.yml?branch=development&label=CI&style=flat-square" alt="CI"></a>
+  <a href="https://github.com/m7xlab/fast2.dev-platform/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/m7xlab/fast2.dev-platform/ci.yml?branch=main&label=CI&style=flat-square" alt="CI"></a>
   <a href="https://github.com/m7xlab/fast2.dev-platform/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/m7xlab/fast2.dev-platform/release.yml?branch=main&label=release&style=flat-square" alt="Release"></a>
   <a href="https://pypi.org/project/fast2dev/"><img src="https://img.shields.io/pypi/v/fast2dev?style=flat-square&color=F8832F" alt="PyPI"></a>
   <a href="https://hub.docker.com/u/m7xlab"><img src="https://img.shields.io/docker/pulls/m7xlab/fast2dev-platform?style=flat-square" alt="Docker pulls"></a>

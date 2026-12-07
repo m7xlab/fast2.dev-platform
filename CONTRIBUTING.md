@@ -63,12 +63,12 @@ docker build -t fast2dev-<service>:dev services/<domain>/<service>
 
 ## Making a change
 
-1. Fork the repository and create a branch from `development`, for example `fix/airflow-sso-redirect`.
+1. Fork the repository and create a branch from `main`, for example `fix/airflow-sso-redirect`.
 2. Keep changes focused. One pull request should solve one problem.
 3. Add or update tests. Changes to the installer and console need passing tests.
 4. Update documentation when behaviour changes.
 5. Do not edit image versions by hand. Release automation handles them (see below).
-6. Open a pull request against `development` and complete the template.
+6. Open a pull request against `main` and complete the template.
 
 ### Commit messages
 
@@ -103,8 +103,7 @@ git commit -s -m "fix(installer): handle empty kubeconfig context"
 
 | Branch | Purpose |
 |---|---|
-| `development` | Default branch. All pull requests go here. Every merge builds the changed images as `:dev` and `:dev-<sha>` for testing in the lab. |
-| `main` | Released code. Maintainers merge `development` into `main` when the lab tests pass. |
+| `main` | The only long-lived branch. All pull requests go here. Every merge builds the changed images as `:dev` and `:dev-<sha>` for testing in the lab. Nothing is released until a maintainer merges the Release PR. |
 
 How a change becomes a release:
 

@@ -4,7 +4,7 @@ on:
   schedule:
     - cron: "0 4 * * 1"
   pull_request:
-    branches: [development, main]
+    branches: [main]
     paths:
       - "platform/requirements*.txt"
       - "services/control_plane/pyproject.toml"

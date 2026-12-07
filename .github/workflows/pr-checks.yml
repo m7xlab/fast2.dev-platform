@@ -2,7 +2,7 @@ name: PR checks
 
 on:
   pull_request:
-    branches: [development, main]
+    branches: [main]
     types: [opened, edited, synchronize, reopened]
 
 permissions:
