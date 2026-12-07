@@ -112,6 +112,12 @@ ARGO_SUBMITTER_TOKEN_SECRET = "fast2dev-cicd-submitter.service-account-token"
 UPGRADE = False
 
 
+
+def needs_phase6_restore(state, base=Path(".")):
+    cloud_dir = {"gcp": "google_cloud", "aws": "aws_cloud"}.get(state.config.get("cloud_provider", ""))
+    return bool(state.deployment_finalized and cloud_dir
+                and not (base / f"terraform/{cloud_dir}/terragrunt/bi-platform/root.hcl").exists())
+
 def set_upgrade(enabled: bool = True) -> None:
     """Phases 4 and 5 deploy every service again, including the ones already on the cluster."""
     global UPGRADE
@@ -4788,9 +4794,7 @@ def deploy_environment(config: str | None, interactive: bool | None, phase: int 
                 # Phase 6 moves the rendered Terraform files into the deployment-files
                 # repository, so a finalized environment cannot be destroyed from the local
                 # copy alone. Restore it first, as --all does.
-                cloud_dir = {"gcp": "google_cloud", "aws": "aws_cloud"}.get(state.config.get("cloud_provider", ""))
-                if (not destroy_all and state.deployment_finalized and cloud_dir
-                        and not Path(f"terraform/{cloud_dir}/terragrunt/bi-platform/root.hcl").exists()):
+                if not destroy_all and needs_phase6_restore(state):
                     click.echo("ℹ️  Deployment files were moved to the deployment-files repository in phase 6; restoring them first.")
                     destroy_all = True
                 if destroy_all:

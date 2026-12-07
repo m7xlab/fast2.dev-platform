@@ -24,6 +24,25 @@ logging.basicConfig(
 )
 logger = logging.getLogger('cicd_workload_runner_deployer')
 
+
+WEBHOOK_NOT_READY_MARKERS = ("failed calling webhook", "failed to call webhook", "connection refused")
+
+
+def is_webhook_not_ready(error):
+    text = str(error)
+    return any(marker in text for marker in WEBHOOK_NOT_READY_MARKERS)
+
+
+def deploy_with_webhook_retry(deploy, attempts=12, delay=10, sleep=time.sleep):
+    for attempt in range(1, attempts + 1):
+        try:
+            return deploy()
+        except Exception as e:
+            if not is_webhook_not_ready(e) or attempt == attempts:
+                raise
+            logger.info("Runner webhook not serving yet (attempt %s/%s); retrying in %ss", attempt, attempts, delay)
+            sleep(delay)
+
 class Platformk8sGitRunner:
     def __init__(self, chart_version, customer, metadata_collector, cloud_provider, domain_name, git_provider=None,
                  git_runner_access_token=None, git_runner_private_key=None, git_repo=None,
@@ -383,23 +402,15 @@ class Platformk8sGitRunner:
                 logger.info("Deploying CICD workload runner extra resources")
                 # A ready endpoint still does not mean the webhook server listens on 9443,
                 # so retry while the admission webhook refuses connections.
-                for attempt in range(1, 13):
-                    try:
-                        self.deploy_service(
-                            chart_repo_name=self.extra_chart_repo_name,
-                            chart_repo=self.extra_chart_repo,
-                            deployment_name=self.extra_deployment_name,
-                            chart_name=self.extra_chart_name,
-                            chart_version=self.extra_chart_version,
-                            namespace=self.namespace,
-                            values_path=self.values_extra_path
-                        )
-                        break
-                    except Exception as e:
-                        if "failed calling webhook" not in str(e) or attempt == 12:
-                            raise
-                        logger.info("Runner webhook not serving yet (attempt %s/12); retrying in 10s", attempt)
-                        time.sleep(10)
+                deploy_with_webhook_retry(lambda: self.deploy_service(
+                    chart_repo_name=self.extra_chart_repo_name,
+                    chart_repo=self.extra_chart_repo,
+                    deployment_name=self.extra_deployment_name,
+                    chart_name=self.extra_chart_name,
+                    chart_version=self.extra_chart_version,
+                    namespace=self.namespace,
+                    values_path=self.values_extra_path
+                ))
 
             # Metadata Collection
             app_version = self.get_deployed_app_version(self.deployment_name, self.namespace)
