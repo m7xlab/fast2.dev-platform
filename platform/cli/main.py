@@ -4785,6 +4785,14 @@ def deploy_environment(config: str | None, interactive: bool | None, phase: int 
                 # --destroy --all: rebuild local deployment state from the encrypted
                 # deployment-files repository (phase 6) before tearing anything down.
                 restored_plan = None
+                # Phase 6 moves the rendered Terraform files into the deployment-files
+                # repository, so a finalized environment cannot be destroyed from the local
+                # copy alone. Restore it first, as --all does.
+                cloud_dir = {"gcp": "google_cloud", "aws": "aws_cloud"}.get(state.config.get("cloud_provider", ""))
+                if (not destroy_all and state.deployment_finalized and cloud_dir
+                        and not Path(f"terraform/{cloud_dir}/terragrunt/bi-platform/root.hcl").exists()):
+                    click.echo("ℹ️  Deployment files were moved to the deployment-files repository in phase 6; restoring them first.")
+                    destroy_all = True
                 if destroy_all:
                     # The config file is normally merged into state.config well after this
                     # point; load it now so the restore can read the finalization repo/token
