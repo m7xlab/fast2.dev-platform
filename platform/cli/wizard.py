@@ -176,7 +176,7 @@ def safe_input(prompt: str, default: str = "", validate=None, required: bool = F
     if _NON_INTERACTIVE:
         return prompt_text(prompt, default, required=required)
     try:
-        value = click.prompt(prompt, default=default or "", show_default=bool(default))
+        value = click.prompt(prompt.rstrip().rstrip(":"), default=default or "", show_default=bool(default))
     except (EOFError, KeyboardInterrupt):
         value = default or ""
     return value

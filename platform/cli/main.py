@@ -112,6 +112,12 @@ ARGO_SUBMITTER_TOKEN_SECRET = "fast2dev-cicd-submitter.service-account-token"
 UPGRADE = False
 
 
+
+def needs_phase6_restore(state, base=Path(".")):
+    cloud_dir = {"gcp": "google_cloud", "aws": "aws_cloud"}.get(state.config.get("cloud_provider", ""))
+    return bool(state.deployment_finalized and cloud_dir
+                and not (base / f"terraform/{cloud_dir}/terragrunt/bi-platform/root.hcl").exists())
+
 def set_upgrade(enabled: bool = True) -> None:
     """Phases 4 and 5 deploy every service again, including the ones already on the cluster."""
     global UPGRADE
@@ -4785,6 +4791,12 @@ def deploy_environment(config: str | None, interactive: bool | None, phase: int 
                 # --destroy --all: rebuild local deployment state from the encrypted
                 # deployment-files repository (phase 6) before tearing anything down.
                 restored_plan = None
+                # Phase 6 moves the rendered Terraform files into the deployment-files
+                # repository, so a finalized environment cannot be destroyed from the local
+                # copy alone. Restore it first, as --all does.
+                if not destroy_all and needs_phase6_restore(state):
+                    click.echo("ℹ️  Deployment files were moved to the deployment-files repository in phase 6; restoring them first.")
+                    destroy_all = True
                 if destroy_all:
                     # The config file is normally merged into state.config well after this
                     # point; load it now so the restore can read the finalization repo/token
@@ -4930,15 +4942,14 @@ def deploy_environment(config: str | None, interactive: bool | None, phase: int 
             else:
                 click.echo("\n📋 No existing deployment found")
         
-            # Ask user what they want to do
-            choice = safe_select(
-                "What would you like to do?",
-                [
-                    "Start new deployment",
-                    "Continue existing deployment",
-                    "Exit"
-                ]
-            )
+            # Ask user what they want to do; resuming is the default when a deployment exists
+            has_deployment = bool(state.config) and any([
+                state.infrastructure_deployed, state.secrets_generated, state.repositories_configured,
+                state.infra_services_deployed, state.data_services_deployed, state.deployment_finalized])
+            options = ["Start new deployment", "Continue existing deployment", "Exit"]
+            if has_deployment:
+                options = ["Continue existing deployment", "Start new deployment", "Exit"]
+            choice = safe_select("What would you like to do?", options)
         
             if choice == "Exit":
                 click.echo("👋 Goodbye!")

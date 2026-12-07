@@ -1,5 +1,6 @@
 
 import subprocess
+import time
 import os
 from datetime import datetime
 import json
@@ -22,6 +23,25 @@ logging.basicConfig(
     ]
 )
 logger = logging.getLogger('cicd_workload_runner_deployer')
+
+
+WEBHOOK_NOT_READY_MARKERS = ("failed calling webhook", "failed to call webhook", "connection refused")
+
+
+def is_webhook_not_ready(error):
+    text = str(error)
+    return any(marker in text for marker in WEBHOOK_NOT_READY_MARKERS)
+
+
+def deploy_with_webhook_retry(deploy, attempts=12, delay=10, sleep=time.sleep):
+    for attempt in range(1, attempts + 1):
+        try:
+            return deploy()
+        except Exception as e:
+            if not is_webhook_not_ready(e) or attempt == attempts:
+                raise
+            logger.info("Runner webhook not serving yet (attempt %s/%s); retrying in %ss", attempt, attempts, delay)
+            sleep(delay)
 
 class Platformk8sGitRunner:
     def __init__(self, chart_version, customer, metadata_collector, cloud_provider, domain_name, git_provider=None,
@@ -380,7 +400,9 @@ class Platformk8sGitRunner:
                     timeout_seconds=180,
                 )
                 logger.info("Deploying CICD workload runner extra resources")
-                self.deploy_service(
+                # A ready endpoint still does not mean the webhook server listens on 9443,
+                # so retry while the admission webhook refuses connections.
+                deploy_with_webhook_retry(lambda: self.deploy_service(
                     chart_repo_name=self.extra_chart_repo_name,
                     chart_repo=self.extra_chart_repo,
                     deployment_name=self.extra_deployment_name,
@@ -388,7 +410,7 @@ class Platformk8sGitRunner:
                     chart_version=self.extra_chart_version,
                     namespace=self.namespace,
                     values_path=self.values_extra_path
-                )
+                ))
 
             # Metadata Collection
             app_version = self.get_deployed_app_version(self.deployment_name, self.namespace)

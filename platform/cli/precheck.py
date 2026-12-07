@@ -176,7 +176,7 @@ class PrereqStatus:
             mark = "⚠️ "
         else:
             mark = "❌"
-        ver = self.detected_version or "not found"
+        ver = self.detected_version or ("installed" if self.installed else "not found")
         req = f" (need {self.required_version})" if self.required_version else ""
         where = f" [{self.path}]" if self.path else ""
         return f"  {mark} {self.tool:<18} {ver}{req}{where}"
