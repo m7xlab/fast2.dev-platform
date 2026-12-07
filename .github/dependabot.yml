@@ -2,7 +2,7 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
-    target-branch: development
+    target-branch: main
     schedule: { interval: weekly, day: monday }
     commit-message: { prefix: "ci(deps)" }
     labels: [dependencies]
@@ -11,7 +11,7 @@ updates:
 
   - package-ecosystem: pip
     directories: [/platform, /services/control_plane]
-    target-branch: development
+    target-branch: main
     schedule: { interval: monthly }
     commit-message: { prefix: "chore(deps)" }
     labels: [dependencies]
@@ -23,7 +23,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /services/control_plane/frontend
-    target-branch: development
+    target-branch: main
     schedule: { interval: monthly }
     commit-message: { prefix: "chore(deps)" }
     labels: [dependencies]
@@ -35,7 +35,7 @@ updates:
 
   - package-ecosystem: docker
     directories: ["/platform", "/services/**"]
-    target-branch: development
+    target-branch: main
     schedule: { interval: monthly }
     commit-message: { prefix: "build(deps)" }
     labels: [dependencies]
@@ -44,7 +44,7 @@ updates:
 
   - package-ecosystem: terraform
     directories: ["/terraform-modules/**"]
-    target-branch: development
+    target-branch: main
     schedule: { interval: monthly }
     commit-message: { prefix: "chore(deps)" }
     labels: [dependencies]
