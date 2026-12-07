@@ -9,7 +9,6 @@
   "bump-minor-pre-major": false,
   "packages": {
     ".": {
-      "component": "platform",
       "include-component-in-tag": false,
       "changelog-path": "CHANGELOG.md",
       "exclude-paths": [
