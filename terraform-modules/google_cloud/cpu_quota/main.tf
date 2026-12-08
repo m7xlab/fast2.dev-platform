@@ -17,3 +17,10 @@ resource "google_cloud_quotas_quota_preference" "cpus_all_regions" {
     preferred_value = local.cpus
   }
 }
+
+removed {
+  from = google_cloud_quotas_quota_preference.cpus_region
+  lifecycle {
+    destroy = false
+  }
+}
