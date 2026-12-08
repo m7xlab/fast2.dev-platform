@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "fast2dev"
-version = "1.0.4"
+version = "1.0.5"
 description = "fast2.dev installer: deploy the open-source data platform to Kubernetes on GKE, EKS or your own cluster."
 dynamic = ["readme"]
 license = "Apache-2.0"
