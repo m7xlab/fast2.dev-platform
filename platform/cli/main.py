@@ -391,6 +391,16 @@ class DeploymentManager:
             
             if "successfully" in result.lower():
                 self.log_and_echo("✅ GCP infrastructure deployed successfully")
+                if not self.dry_run:
+                    from cli.gcp_quota import cpu_quota_shortfall, quota_message, read_cpu_limits
+                    try:
+                        shortfall = cpu_quota_shortfall(read_cpu_limits(gcp_config['project_id'], self.state.config['project_region']))
+                    except Exception as e:
+                        self.logger.warning(f"Could not read the CPU quota: {e}")
+                        shortfall = {}
+                    if shortfall:
+                        self.log_and_echo(quota_message(gcp_config.get('project_id'), shortfall), "error")
+                        return False
                 
                 if self.dry_run:
                     self.state.kubeconfig_path = str(PLACEHOLDER_KUBECONFIG)

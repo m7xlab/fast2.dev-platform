@@ -329,7 +329,7 @@ class CertManager:
         # written by the controller.
         try:
             wait_for_pods_ready(
-                label_selector="app.kubernetes.io/name=cert-manager,app.kubernetes.io/component=webhook",
+                label_selector="app.kubernetes.io/instance=cert-manager,app.kubernetes.io/component=webhook",
                 namespace="cert-manager",
                 kubeconfig=self.kube_config,
                 timeout_seconds=180,

@@ -63,8 +63,9 @@ locals {
   project = "{{ project_id }}"
   project_role = "roles/owner"
   project_member = "user:{{ admin_email }}"
+  quota_contact_email = "{{ admin_email }}"
 #02-enable-apis
-  enable_services = ["compute.googleapis.com","container.googleapis.com","cloudkms.googleapis.com","servicenetworking.googleapis.com","cloudresourcemanager.googleapis.com"]
+  enable_services = ["compute.googleapis.com","container.googleapis.com","cloudkms.googleapis.com","servicenetworking.googleapis.com","cloudresourcemanager.googleapis.com","cloudquotas.googleapis.com"]
 #03-0-apps-vpc
   vpc_name_prefix = "{{ project_id }}"
   cidr_block = "{{ cidr_block }}"

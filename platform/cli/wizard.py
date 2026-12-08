@@ -154,6 +154,7 @@ def prompt_text(question: str, default: str = "", *, choices: list | None = None
         if required and not default:
             raise MissingAnswer(f"Non-interactive run needs an answer for: {question.strip()} (set it in the config file)")
         return _auto(question, default or "")
+    question = question.rstrip().rstrip(":")
     if choices:
         return click.prompt(question, default=default, type=click.Choice(choices), show_choices=False)
     return click.prompt(question, default=default or "", show_default=bool(default))
