@@ -1,0 +1,32 @@
+# Asks Google for enough CPU quota to let the GKE cluster scale to its maximum.
+# New projects start at 12 CPUs. Google approves or refuses the request; it never blocks the apply.
+
+locals {
+  vcpus_per_node = tonumber(regex("-(\\d+)$", var.machine_type)[0])
+  cpus           = var.max_node_count * local.vcpus_per_node
+}
+
+resource "google_cloud_quotas_quota_preference" "cpus_all_regions" {
+  parent        = "projects/${var.project}"
+  name          = "compute_googleapis_com-cpus-all-regions"
+  service       = "compute.googleapis.com"
+  quota_id      = "CPUS-ALL-REGIONS-per-project"
+  contact_email = var.contact_email
+  justification = "fast2.dev data platform: GKE cluster autoscaling up to ${var.max_node_count} x ${var.machine_type}"
+  quota_config {
+    preferred_value = local.cpus
+  }
+}
+
+resource "google_cloud_quotas_quota_preference" "cpus_region" {
+  parent        = "projects/${var.project}"
+  name          = "compute_googleapis_com-cpus-${var.region}"
+  service       = "compute.googleapis.com"
+  quota_id      = "CPUS-per-project-region"
+  dimensions    = { region = var.region }
+  contact_email = var.contact_email
+  justification = "fast2.dev data platform: GKE cluster autoscaling up to ${var.max_node_count} x ${var.machine_type}"
+  quota_config {
+    preferred_value = local.cpus
+  }
+}

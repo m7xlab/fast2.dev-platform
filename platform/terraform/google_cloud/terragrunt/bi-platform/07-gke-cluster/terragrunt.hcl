@@ -7,7 +7,7 @@ include "root" {
   expose = true
 }
 dependencies {
-  paths = ["../01-create-project", "../02-enable-apis","../05-create-dns-zone"]
+  paths = ["../01-create-project", "../02-enable-apis", "../02-1-cpu-quota", "../05-create-dns-zone"]
 }
 
 dependency "vpc" {
