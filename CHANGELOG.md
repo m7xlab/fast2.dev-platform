@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.4](https://github.com/m7xlab/fast2.dev-platform/compare/v1.0.3...v1.0.4) (2026-12-08)
+
+
+### Bug Fixes
+
+* **platform:** request CPU quota for new GCP projects, stop early when it is too low, fix cert-manager webhook wait ([#19](https://github.com/m7xlab/fast2.dev-platform/issues/19)) ([f98e66c](https://github.com/m7xlab/fast2.dev-platform/commit/f98e66c25c9d3682f8f778fb1d02f83856c888a0))
+
 ## [1.0.3](https://github.com/m7xlab/fast2.dev-platform/compare/v1.0.2...v1.0.3) (2026-12-07)
 
 
