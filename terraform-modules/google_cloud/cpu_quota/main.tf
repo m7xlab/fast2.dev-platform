@@ -25,13 +25,14 @@ data "google_cloud_quotas_quota_info" "cpus_region" {
 }
 
 locals {
-  region_cpus_now = coalesce(try(tonumber(one([
+  region_cpus_now = try(tonumber(one([
     for d in data.google_cloud_quotas_quota_info.cpus_region.dimensions_infos :
     d.details[0].value if lookup(d.dimensions, "region", "") == var.region
-  ])), null), 0)
+  ])), null)
 }
 
 resource "google_cloud_quotas_quota_preference" "cpus_region" {
+  count         = local.region_cpus_now == null ? 0 : 1
   parent        = "projects/${var.project}"
   name          = "compute_googleapis_com-cpus-${var.region}"
   service       = "compute.googleapis.com"
@@ -42,4 +43,9 @@ resource "google_cloud_quotas_quota_preference" "cpus_region" {
   quota_config {
     preferred_value = max(local.cpus, local.region_cpus_now)
   }
+}
+
+moved {
+  from = google_cloud_quotas_quota_preference.cpus_region
+  to   = google_cloud_quotas_quota_preference.cpus_region[0]
 }
