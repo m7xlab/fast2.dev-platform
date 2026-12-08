@@ -7,7 +7,7 @@
   "images": {
     "platform": {
       "repository": "docker.io/m7xlab/fast2dev-platform",
-      "tag": "v1.0.3",
+      "tag": "v1.0.4",
       "path": "platform"
     },
     "control-plane": {
