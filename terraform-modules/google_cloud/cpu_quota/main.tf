@@ -17,16 +17,3 @@ resource "google_cloud_quotas_quota_preference" "cpus_all_regions" {
     preferred_value = local.cpus
   }
 }
-
-resource "google_cloud_quotas_quota_preference" "cpus_region" {
-  parent        = "projects/${var.project}"
-  name          = "compute_googleapis_com-cpus-${var.region}"
-  service       = "compute.googleapis.com"
-  quota_id      = "CPUS-per-project-region"
-  dimensions    = { region = var.region }
-  contact_email = var.contact_email
-  justification = "fast2.dev data platform: GKE cluster autoscaling up to ${var.max_node_count} x ${var.machine_type}"
-  quota_config {
-    preferred_value = local.cpus
-  }
-}
