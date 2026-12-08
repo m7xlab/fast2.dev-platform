@@ -25,10 +25,10 @@ data "google_cloud_quotas_quota_info" "cpus_region" {
 }
 
 locals {
-  region_cpus_now = try(tonumber(one([
+  region_cpus_now = coalesce(try(tonumber(one([
     for d in data.google_cloud_quotas_quota_info.cpus_region.dimensions_infos :
     d.details[0].value if lookup(d.dimensions, "region", "") == var.region
-  ])), 0)
+  ])), null), 0)
 }
 
 resource "google_cloud_quotas_quota_preference" "cpus_region" {
@@ -41,8 +41,5 @@ resource "google_cloud_quotas_quota_preference" "cpus_region" {
   justification = "fast2.dev data platform: GKE cluster autoscaling up to ${var.max_node_count} x ${var.machine_type}"
   quota_config {
     preferred_value = max(local.cpus, local.region_cpus_now)
-  }
-  lifecycle {
-    ignore_changes = [quota_config[0].preferred_value]
   }
 }
