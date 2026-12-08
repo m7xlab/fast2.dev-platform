@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.5](https://github.com/m7xlab/fast2.dev-platform/compare/v1.0.4...v1.0.5) (2026-12-08)
+
+
+### Bug Fixes
+
+* **terraform:** CPU quota request works with local gcloud login ([#21](https://github.com/m7xlab/fast2.dev-platform/issues/21)) ([cc8b810](https://github.com/m7xlab/fast2.dev-platform/commit/cc8b8104a4330448a85126bdffcd1356d20b7e22))
+
 ## [1.0.4](https://github.com/m7xlab/fast2.dev-platform/compare/v1.0.3...v1.0.4) (2026-12-08)
 
 
