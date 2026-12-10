@@ -7,7 +7,7 @@ def test_is_quality_package_hub_and_git():
     assert is_quality_package({"package": "f2dq"})
     assert is_quality_package({"git": "https://gitea.example/fast2dev/dbt-f2dq.git", "revision": "v1.0.0"})
     assert is_quality_package({"local": "../dbt-f2dq"})
-    assert is_quality_package({"tarball": "https://github.com/m7xlab/dbt-f2dq/archive/refs/tags/v1.0.0.tar.gz", "name": "f2dq"})
+    assert is_quality_package({"tarball": "https://github.com/m7xlab/dbt-f2dq/archive/refs/tags/v1.1.0.tar.gz", "name": "f2dq"})
     assert not is_quality_package({"package": "dbt-labs/dbt_utils", "version": "1.4.1"})
     assert not is_quality_package({"git": "https://github.com/dbt-labs/dbt-utils.git"})
 
