@@ -43,6 +43,14 @@
     {{ run_query(query) }}
 {% endmacro %}
 
+{% macro create_dataset_duckdb(project_id, dataset_name) %}
+    {% set query %}
+    CREATE SCHEMA IF NOT EXISTS "{{ project_id }}"."{{ dataset_name }}";
+    {% endset %}
+    {{ log("Creating schema in DuckDB: " ~ dataset_name, info=True) }}
+    {{ run_query(query) }}
+{% endmacro %}
+
 {% macro set_data_tablesample(project_id, source_project_id, source_dataset, sample_dataset, table_name, percent_sample) -%}
     {% set engine = target.type -%}
     {% if engine == 'bigquery' -%}
@@ -83,6 +91,13 @@
     FROM {{ source_dataset }}.{{ table_name }}
     TABLESAMPLE ({{ percent_sample }});
     {% endset %}
+    {% elif engine == 'duckdb' -%}
+    {% set query %}
+    CREATE OR REPLACE TABLE "{{ project_id }}"."{{ sample_dataset }}"."{{ table_name }}" AS
+    SELECT *
+    FROM "{{ source_project_id }}"."{{ source_dataset }}"."{{ table_name }}"
+    USING SAMPLE {{ percent_sample }} PERCENT (system);
+    {% endset %}
     {% else -%}
     -- Default behavior, no limit applied
     {{ log("Default behavior, no limit applied", info=True) }}
@@ -118,6 +133,9 @@
             -- need to provide correct sample_dataset
             {% set sample_dataset = target.schema +"_"+ source_name %}
                 {{ create_dataset_fabric(sample_database, sample_dataset) }}
+            {%elif engine == 'duckdb' %}
+            {% set sample_dataset = target.schema +"_"+ source_name %}
+                {{ create_dataset_duckdb(sample_database, sample_dataset) }}
             {% endif %}
             -- Check if table has identifier then take table.identifier otherwise take table.name
             {% set table_name = node_value.get('identifier', node_value.get('name')) %}
@@ -146,6 +164,10 @@
     {% elif engine == 'postgres' %}
         {% set query %}
             DROP SCHEMA IF EXISTS "{{ dataset_name }}" CASCADE;
+        {% endset %}
+    {% elif engine == 'duckdb' %}
+        {% set query %}
+            DROP SCHEMA IF EXISTS "{{ project_id }}"."{{ dataset_name }}" CASCADE;
         {% endset %}
     {% elif target.type in ['redshift', 'snowflake', 'fabric'] %}
     {% set query %}

@@ -53,3 +53,22 @@ def test_missing_warehouse_env(monkeypatch):
     monkeypatch.setenv("DATA_WAREHOUSE_PLATFORM", "redshift")
     with pytest.raises(BIError, match="Redshift"):
         details(["public"])
+
+
+def test_motherduck_payload(monkeypatch):
+    monkeypatch.setenv("DATA_WAREHOUSE_PLATFORM", "motherduck")
+    monkeypatch.setenv("MOTHERDUCK_TOKEN", "tok")
+    monkeypatch.setenv("MOTHERDUCK_DATABASE", "analytics")
+    payload = details(["marts"])
+    assert payload["engine"] == "duckdb"
+    assert payload["details"] == {"database_file": "md:analytics", "motherduck_token": "tok"}
+
+
+@pytest.mark.parametrize("missing", ["MOTHERDUCK_TOKEN", "MOTHERDUCK_DATABASE"])
+def test_motherduck_missing_env(monkeypatch, missing):
+    monkeypatch.setenv("DATA_WAREHOUSE_PLATFORM", "motherduck")
+    monkeypatch.setenv("MOTHERDUCK_TOKEN", "tok")
+    monkeypatch.setenv("MOTHERDUCK_DATABASE", "analytics")
+    monkeypatch.delenv(missing)
+    with pytest.raises(BIError, match=missing):
+        details(["marts"])

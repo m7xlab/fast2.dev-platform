@@ -33,6 +33,12 @@ from app.services.quality.waiting import (
         ('relation "dq.f2dq_alerts" does not exist', "dq.f2dq_alerts"),
         ('schema "prod_data_quality" does not exist', "prod_data_quality"),
         ("Invalid object name 'dq.f2dq_alerts'.", "dq.f2dq_alerts"),
+        ("Catalog Error: Table with name f2dq_alerts does not exist!", "f2dq_alerts"),
+        ("Catalog Error: Schema with name prod_data_quality does not exist!", "prod_data_quality"),
+        (
+            'Catalog Error: Table with name "dq.f2dq_alerts" does not exist because schema "dq" does not exist.',
+            "dq.f2dq_alerts",
+        ),
     ],
 )
 def test_detects_missing_objects(text, expected):

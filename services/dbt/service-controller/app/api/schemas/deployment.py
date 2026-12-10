@@ -88,7 +88,7 @@ class DeploymentCreateSchema(Schema):
     )
     datawarehouse_type = fields.String(
         required=False,
-        validate=validate.OneOf(['', 'bigquery', 'snowflake', 'redshift', 'fabric']),
+        validate=validate.OneOf(['', 'bigquery', 'snowflake', 'redshift', 'fabric', 'motherduck']),
         load_default='',
         metadata={
             'title': 'Data Warehouse Type',
@@ -366,7 +366,7 @@ class DeploymentCreateSchema(Schema):
     # Data warehouse configuration
     data_warehouse_platform = fields.String(
         required=False,
-        validate=validate.OneOf(['', 'bigquery', 'snowflake', 'redshift', 'fabric']),
+        validate=validate.OneOf(['', 'bigquery', 'snowflake', 'redshift', 'fabric', 'motherduck']),
         load_default='',
         metadata={
             'title': 'Data Warehouse Platform',

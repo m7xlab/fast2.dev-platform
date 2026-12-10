@@ -25,9 +25,10 @@ logger = logging.getLogger('data_analysis_deployer')
 class DataAnalysisDeployer:
     def __init__(self, chart_version, customer, metadata_collector, cloud_provider, domain_name,
                  project_id=None, cluster_name=None, kube_config_path=None,
-                 namespace="data-analysis", app_version=None, bi_system="lightdash", dry_run=False, platform_environment=None):
+                 namespace="data-analysis", app_version=None, bi_system="lightdash", dry_run=False, platform_environment=None, dwh_type=None):
         self.deployment_environment = "data-services"
         self.cloud_provider = cloud_provider
+        self.dwh_type = (dwh_type or '').lower()
         self.domain_name = domain_name
         self.namespace = namespace
         self.customer = customer
@@ -270,6 +271,7 @@ class DataAnalysisDeployer:
                 'customer_root_domain': self.customer_root_domain,
                 'domain_name': self.domain_name,
                 'cloud_provider': self.cloud_provider,
+                'dwh_type': self.dwh_type,
                 'chart_name': chart_name,
                 'chart_repo': chart_repo,
                 'chart_version': chart_version,

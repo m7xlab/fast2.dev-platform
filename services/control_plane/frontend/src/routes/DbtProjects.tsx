@@ -132,6 +132,8 @@ function InitForm({ existingNames }: { existingNames: string[] }) {
     gcp_project_id: "",
     gcp_project_region: "",
     gcp_project_sa_email: "",
+    motherduck_database: "",
+    motherduck_schema: "",
     project_level: "DEV",
     workload_platform: "Airflow",
     branch_name: generateBranchName(5),
@@ -169,7 +171,9 @@ function InitForm({ existingNames }: { existingNames: string[] }) {
           ? "Redshift"
           : dwh === "fabric"
             ? "Fabric"
-            : "BigQuery";
+            : dwh === "motherduck"
+              ? "MotherDuck"
+              : "BigQuery";
     setManualDwh(label);
   }, [defaults.data]);
 
@@ -351,6 +355,7 @@ function InitForm({ existingNames }: { existingNames: string[] }) {
   }
 
   const showBq = destinationType === "bigquery" || !destinationType;
+  const showMotherDuck = destinationType === "motherduck";
   const connectionCount = connectionEntries.filter(([n]) => n !== NONE_LABEL).length;
 
   return (
@@ -500,7 +505,7 @@ function InitForm({ existingNames }: { existingNames: string[] }) {
               <SelectField
                 label="DWH destination"
                 value={manualDwh}
-                options={["BigQuery", "Snowflake", "Redshift", "Fabric"]}
+                options={["BigQuery", "Snowflake", "Redshift", "Fabric", "MotherDuck"]}
                 onChange={setManualDwh}
               />
             ) : (
@@ -553,6 +558,28 @@ function InitForm({ existingNames }: { existingNames: string[] }) {
                   onChange={(v) => update("gcp_project_sa_email", v)}
                   placeholder="dbt-sa@project.iam.gserviceaccount.com"
                   required
+                />
+              </div>
+            </section>
+          )}
+
+          {showMotherDuck && (
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold tracking-tight">
+                Data warehouse profile (MotherDuck)
+              </h3>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <Field
+                  label="Database"
+                  value={form.motherduck_database}
+                  onChange={(v) => update("motherduck_database", v)}
+                  placeholder="Platform default"
+                />
+                <Field
+                  label="Schema"
+                  value={form.motherduck_schema}
+                  onChange={(v) => update("motherduck_schema", v)}
+                  placeholder="main"
                 />
               </div>
             </section>

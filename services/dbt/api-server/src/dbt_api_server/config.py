@@ -19,6 +19,7 @@ class Warehouse(StrEnum):
     REDSHIFT = "redshift"
     FABRIC = "fabric"
     POSTGRES = "postgres"
+    MOTHERDUCK = "motherduck"
 
 
 class LogFormat(StrEnum):
@@ -36,6 +37,7 @@ _WAREHOUSE_CODES = {
     "3": Warehouse.REDSHIFT,
     "4": Warehouse.FABRIC,
     "5": Warehouse.POSTGRES,
+    "6": Warehouse.MOTHERDUCK,
 }
 
 

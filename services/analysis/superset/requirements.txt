@@ -8,6 +8,8 @@ sqlalchemy-redshift==0.8.14
 snowflake-sqlalchemy==1.11.1
 google-cloud-bigquery-storage==2.41.0
 pymssql==2.4.1
+duckdb==1.5.5
+duckdb-engine==0.17.0
 fastmcp==3.4.7
 sqlalchemy==1.4.54
 greenlet==3.1.1

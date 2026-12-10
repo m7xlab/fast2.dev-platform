@@ -21,7 +21,7 @@ project:
 # --- dbt adapter -----------------------------------------------------------
 # Set exactly one. The image's adapter is selected at build time; this
 # value is for the dbt profile + DATA_WAREHOUSE_PLATFORM env.
-warehouse: ""        # bigquery | snowflake | redshift | fabric | postgres
+warehouse: ""        # bigquery | snowflake | redshift | fabric | postgres | motherduck
 warehouseCode: "1"  # legacy numeric code; the chart maps it for the env
 
 # --- Broker: Valkey (BSD-licensed Redis fork) -------------------------------

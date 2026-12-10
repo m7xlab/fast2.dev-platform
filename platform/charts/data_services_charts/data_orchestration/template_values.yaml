@@ -512,6 +512,8 @@ extraConfigMaps:
         dbt-core==1.12.7
         dbt-bigquery==1.12.4
         dbt-snowflake==1.12.5
+        dbt-duckdb==1.11.1
+        duckdb==1.5.5
         dbt-redshift==1.11.2
         fast2dev-dbt-runner==1.0.0
         acryl-datahub[dbt,datahub-rest]==1.9.0.2
@@ -1749,6 +1751,8 @@ workers:
         emptyDir: {}
       - name: fabric
         emptyDir: {}
+      - name: motherduck
+        emptyDir: {}
       - name: data-warehouse-bigquery-secrets
         secret:
           secretName: data-warehouse-bigquery-secrets
@@ -1761,6 +1765,9 @@ workers:
       - name: data-warehouse-snowflake-secrets
         secret:
           secretName: data-warehouse-snowflake-secrets
+      - name: data-warehouse-motherduck-secrets
+        secret:
+          secretName: data-warehouse-motherduck-secrets
     # Mount additional volumes into workers pods. It can be templated like in the following example:
     #  extraVolumes:
     #    - name: my-templated-extra-volume
@@ -1795,6 +1802,10 @@ workers:
         mountPath: /fabric
         subPath: ""
         readOnly: false
+      - name: motherduck
+        mountPath: /motherduck
+        subPath: ""
+        readOnly: false
       - name: data-warehouse-bigquery-secrets
         mountPath: /fast2dev/secrets/bigquery
       - name: data-warehouse-fabric-secrets
@@ -1803,6 +1814,8 @@ workers:
         mountPath: /fast2dev/secrets/redshift
       - name: data-warehouse-snowflake-secrets
         mountPath: /fast2dev/secrets/snowflake
+      - name: data-warehouse-motherduck-secrets
+        mountPath: /fast2dev/secrets/motherduck
     # Mount additional volumes into workers pods. It can be templated like in the following example:
     #  extraVolumeMounts:
     #    - name: my-templated-extra-volume

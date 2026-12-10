@@ -30,6 +30,8 @@ def _env(monkeypatch):
         "GCP_PROJECT_NAME",
         "PROJECT_ID",
         "REDSHIFT_HOST",
+        "MOTHERDUCK_TOKEN",
+        "MOTHERDUCK_DATABASE",
     ):
         monkeypatch.delenv(name, raising=False)
     from fast2dev_bi import warehouse

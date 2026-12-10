@@ -15,6 +15,12 @@ find /home/coder/.ssh -maxdepth 1 -type f ! -name '*.pub' ! -name known_hosts -e
 create_directory "/home/coder/.local/share/code-server/extensions"
 create_directory "/home/coder/.local/share/code-server/User"
 
+for src in /opt/duckdb/extensions/*/; do
+    [ -d "$src" ] || continue
+    dest="/home/coder/.duckdb/extensions/$(basename "$src")"
+    [ -d "$dest" ] || { create_directory "/home/coder/.duckdb/extensions" && cp -r "$src" "$dest"; }
+done
+
 # Check if initial setup has been completed
 SETUP_FLAG_FILE="/home/coder/.local/share/code-server/.initial_setup_complete_v1.1.1"
 

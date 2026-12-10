@@ -94,4 +94,19 @@ def details(datasets: list[str]) -> dict[str, Any]:
                 "schema-filters-patterns": joined,
             },
         }
+    if dwh == "motherduck":
+        required = {
+            "MOTHERDUCK_TOKEN": os.getenv("MOTHERDUCK_TOKEN"),
+            "MOTHERDUCK_DATABASE": os.getenv("MOTHERDUCK_DATABASE"),
+        }
+        missing = [k for k, v in required.items() if not v]
+        if missing:
+            raise BIError("missing required MotherDuck environment variables: " + ", ".join(missing))
+        return {
+            "engine": "duckdb",
+            "details": {
+                "database_file": f"md:{required['MOTHERDUCK_DATABASE']}",
+                "motherduck_token": required["MOTHERDUCK_TOKEN"],
+            },
+        }
     raise BIError(f"unsupported warehouse type: {dwh}")

@@ -101,6 +101,16 @@ RUN curl -fsSLO https://sfc-repo.snowflakecomputing.com/snowsql/bootstrap/1.5/li
      bash snowsql-${SNOWSQL_VERSION}-linux_x86_64.bash \
   && rm snowsql-${SNOWSQL_VERSION}-linux_x86_64.bash
 
+ARG DUCKDB_VERSION=1.5.5
+ARG TARGETARCH=amd64
+RUN curl -fsSL -o /tmp/duckdb_cli.zip https://github.com/duckdb/duckdb/releases/download/v${DUCKDB_VERSION}/duckdb_cli-linux-${TARGETARCH}.zip \
+  && unzip -o /tmp/duckdb_cli.zip -d /usr/local/bin \
+  && chmod 755 /usr/local/bin/duckdb \
+  && rm /tmp/duckdb_cli.zip \
+  && duckdb --version | grep -q "v${DUCKDB_VERSION}" \
+  && duckdb -c "SET extension_directory='/opt/duckdb/extensions'; INSTALL motherduck; LOAD motherduck;" \
+  && chmod -R a+rX /opt/duckdb
+
 ARG DBT_WIZARD_VERSION=0.1.1-beta.176.3
 RUN curl -fsSL https://public.cdn.getdbt.com/dbt-wizard/install/install-wizard.sh \
     | sh -s -- --to /usr/local/bin --version "${DBT_WIZARD_VERSION}" \

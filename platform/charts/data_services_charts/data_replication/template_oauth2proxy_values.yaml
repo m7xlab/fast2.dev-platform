@@ -675,6 +675,23 @@ extraObjects:
     dataFrom:
       - extract:
           key: "data-replication/sso-cache-secrets"
+{% if data_replication_default_destination_type == "motherduck" %}
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-warehouse-motherduck-secrets
+    namespace: "{{ namespace }}"
+  spec:
+    refreshInterval: 24h
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-warehouse-motherduck-secrets
+    dataFrom:
+      - extract:
+          key: "data-platform-runner/motherduck-cloud-dwh-service-accounts/"
+{% endif %}
 # Service Account
 - apiVersion: v1
   kind: ServiceAccount
@@ -817,6 +834,18 @@ extraObjects:
             value: "{{ gcp_project_id }}"
           - name: GCP_DATA_REPLICATION_SA_NAME
             value: "{{ data_replication_k8s_sa }}"
+{% endif %}
+{% if data_replication_default_destination_type == "motherduck" %}
+          - name: MOTHERDUCK_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: data-warehouse-motherduck-secrets
+                key: MOTHERDUCK_TOKEN
+          - name: MOTHERDUCK_DATABASE
+            valueFrom:
+              secretKeyRef:
+                name: data-warehouse-motherduck-secrets
+                key: MOTHERDUCK_DATABASE
 {% endif %}
         initContainers:
         - name: wait-for-airbyte

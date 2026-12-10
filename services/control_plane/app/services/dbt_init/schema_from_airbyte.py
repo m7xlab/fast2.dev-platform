@@ -43,6 +43,11 @@ def quote_value_with_dot(val: str, warehouse: str) -> str:
             json_column, json_key = val.split(".", 1)
             return f"json_extract_path_text(json_serialize({json_column}), '{json_key}')"
         return val
+    if warehouse == "motherduck":
+        if "." in val:
+            json_column, json_key = val.split(".", 1)
+            return f"json_extract_string(\"{json_column}\", '$.{json_key}')"
+        return f'"{val}"'
     return ".".join(f"`{part}`" for part in val.split("."))
 
 
@@ -99,6 +104,10 @@ def _create_model(
     if warehouse in ("snowflake", "redshift"):
         formatted_columns = ",\n               ".join(
             f"{quote_value_with_dot(c, warehouse)} as {alias}" for c, alias in columns
+        )
+    elif warehouse == "motherduck":
+        formatted_columns = ",\n               ".join(
+            f'{quote_value_with_dot(c, warehouse)} as "{alias}"' for c, alias in columns
         )
     else:
         formatted_columns = ",\n               ".join(
@@ -308,6 +317,10 @@ async def generate_schemas_from_airbyte(
 
                 if warehouse in ("bigquery", "", None):
                     database = dest.get("connectionConfiguration", {}).get("project_id")
+                elif warehouse == "motherduck":
+                    database = (
+                        dest.get("connectionConfiguration", {}).get("destination_path") or ""
+                    ).removeprefix("md:")
                 else:
                     database = dest.get("connectionConfiguration", {}).get("database")
 
@@ -320,6 +333,8 @@ async def generate_schemas_from_airbyte(
                         )
                     elif "namespaceFormat" in conn:
                         dataset = conn["namespaceFormat"]
+                    elif warehouse == "motherduck":
+                        dataset = dest.get("connectionConfiguration", {}).get("schema")
                     else:
                         dataset = dest.get("connectionConfiguration", {}).get("dataset_id")
 

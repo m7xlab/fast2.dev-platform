@@ -63,6 +63,9 @@ class DbtOperatorBase(_Base):
     fabric_database: Optional[str] = Field(default=None, max_length=255)
     fabric_schema: Optional[str] = Field(default=None, max_length=255)
 
+    motherduck_database: Optional[str] = Field(default=None, max_length=255)
+    motherduck_schema: Optional[str] = Field(default=None, max_length=255)
+
     project_level: str = Field(..., max_length=32)
     workload_platform: str = Field(..., max_length=32)
 

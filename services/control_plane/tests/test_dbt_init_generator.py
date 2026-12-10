@@ -101,3 +101,74 @@ def test_refresh_new_source_goes_to_its_own_file(tmp_path):
     summary = prune_generated(gen_dir, proj)
     assert summary.added == ["raw_src.a"]
     assert (gen_dir / "models" / "sources" / "_raw_src__sources.yml").exists()
+
+
+def test_motherduck_model_sql_quotes_identifiers_and_reads_json(tmp_path):
+    _, model = gen.create_source_yml_dict(STARGAZERS, "stg_stargazers", "stargazers")
+    pairs = [(c["identifier"], c["name"]) for c in model["columns"]]
+    gen._create_model(tmp_path, "motherduck", "raw_src", "stargazers", "stg_stargazers", pairs)
+    sql = (tmp_path / "models" / "staging" / "raw_src" / "stg_stargazers.sql").read_text()
+    assert '"user_id" as "user_id"' in sql
+    assert "json_extract_string(\"user\", '$.id') as \"user__id\"" in sql
+    assert "`" not in sql
+
+
+def _render_motherduck(**extra) -> dict[str, str]:
+    from app.services.dbt_init import renderer
+
+    env = renderer._env()
+    ctx = renderer._safe_context(
+        {"dbt_project_name": "sales", "data_warehouse_platform": "motherduck", **extra}
+    )
+    return {
+        "profiles.yml": env.get_template("dbt_profiles.yml.j2").render(**ctx),
+        ".sqlfluff": env.get_template(".sqlfluff.j2").render(**ctx),
+    }
+
+
+def test_motherduck_profile_renders_three_duckdb_outputs():
+    rendered = _render_motherduck(motherduck_database="analytics", motherduck_schema="prod")
+    raw = rendered["profiles.yml"]
+    assert "MOTHERDUCK_TOKEN" not in raw and "token" not in raw
+    outputs = yaml.safe_load(raw)["sales"]["outputs"]
+    assert set(outputs) == {"sa", "test", "dev"}
+    for out in outputs.values():
+        assert out["type"] == "duckdb"
+        assert out["path"] == "md:analytics"
+    assert outputs["sa"]["schema"] == "prod"
+    assert "e2e_test_" in outputs["test"]["schema"]
+    assert "dev_" in outputs["dev"]["schema"]
+    assert "dialect = duckdb" in rendered[".sqlfluff"]
+
+
+def test_motherduck_profile_schema_defaults_to_main():
+    rendered = _render_motherduck(motherduck_database="analytics")
+    assert yaml.safe_load(rendered["profiles.yml"])["sales"]["outputs"]["sa"]["schema"] == "main"
+
+
+def test_motherduck_secrets_fill_database_but_never_the_token():
+    from app.services.dbt_init.secrets import merge_template_safe_secrets
+
+    data: dict = {}
+    merge_template_safe_secrets(
+        data, {"motherduck_database": "analytics", "motherduck_token": "x"}, "motherduck"
+    )
+    assert data == {"motherduck_database": "analytics"}
+
+    data = {"motherduck_database": "chosen"}
+    merge_template_safe_secrets(data, {"motherduck_database": "analytics"}, "motherduck")
+    assert data["motherduck_database"] == "chosen"
+
+
+def test_motherduck_secrets_load_reads_database_file_only(tmp_path, monkeypatch):
+    import asyncio
+
+    from app.services.dbt_init.secrets import WarehouseSecrets
+
+    base = tmp_path / "motherduck"
+    base.mkdir()
+    (base / "MOTHERDUCK_DATABASE").write_text("analytics\n")
+    (base / "MOTHERDUCK_TOKEN").write_text("secret\n")
+    monkeypatch.setenv("WAREHOUSE_SECRETS_DIR", str(tmp_path))
+    monkeypatch.setattr(WarehouseSecrets, "_cache", {})
+    assert asyncio.run(WarehouseSecrets.load("motherduck")) == {"motherduck_database": "analytics"}

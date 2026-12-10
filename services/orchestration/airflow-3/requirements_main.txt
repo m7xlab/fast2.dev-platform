@@ -26,6 +26,8 @@ kubernetes>=35.0.0,<37.0.0,!=36.0.0
 # so the image ships a usable base for downstream dags that pull dbt deps at runtime.
 dbt-core==1.12.7
 dbt-bigquery==1.12.4
+dbt-duckdb==1.11.1
+duckdb==1.5.5
 
 # Security overrides: force patched transitive dependencies (Trivy CRITICAL remediation).
 # litellm CVE caps and the ray / redshift-connector overrides are Airflow-version-agnostic

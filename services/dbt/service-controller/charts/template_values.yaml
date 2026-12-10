@@ -293,6 +293,11 @@ manifests:
               secret:
                 secretName: data-warehouse-fabric-secrets
 {%- endif %}
+{%- if datawarehouse_type == 'motherduck' %}
+            - name: dw-secrets-{{ k8s_name }}
+              secret:
+                secretName: data-warehouse-motherduck-secrets
+{%- endif %}
       volumeClaimTemplates:
         - metadata:
             name: dbt-server-{{ k8s_name }}

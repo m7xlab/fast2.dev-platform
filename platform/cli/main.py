@@ -989,7 +989,7 @@ class DeploymentManager:
         if 'secrets_data_warehouse_platform' not in self.state.config:
             secrets_config['data_warehouse_platform'] = safe_select(
                 "Select data warehouse platform:",
-                ['bigquery', 'snowflake', 'redshift']
+                ['bigquery', 'snowflake', 'redshift', 'motherduck']
             )
             self.state.config['secrets_data_warehouse_platform'] = secrets_config['data_warehouse_platform']
         else:
@@ -1222,6 +1222,10 @@ class DeploymentManager:
                 else:
                     secrets_config['data_platform_sa_json'] = self.state.config['secrets_data_platform_sa_json']
                     secrets_config['data_analysis_sa_json'] = self.state.config['secrets_data_analysis_sa_json']
+            elif secrets_config['data_warehouse_platform'] == 'motherduck':
+                click.echo("ℹ️ AWS credentials not required (MotherDuck uses a token)")
+                secrets_config['data_platform_sa_json'] = ""
+                secrets_config['data_analysis_sa_json'] = ""
             else:
                 # Unknown data warehouse
                 click.echo(f"⚠️ Unknown data warehouse: {secrets_config['data_warehouse_platform']}")
@@ -2290,7 +2294,15 @@ class DeploymentManager:
         """Answers for install-only secrets: config file first, then the fresh-install prompts."""
         answers = {}
         interactive = not getattr(self, 'non_interactive', False)
+        warehouse = self.state.config.get('secrets_data_warehouse_platform')
+        other_warehouse_keys = {
+            name
+            for platform, fields in self.WAREHOUSE_CONNECTION_FIELDS.items() if platform != warehouse
+            for name, *_ in fields
+        }
         for key in keys:
+            if key in other_warehouse_keys:
+                continue
             state_key = f"secrets_{key}"
             value = self.state.config.get(state_key)
             if not value and interactive:
@@ -2896,10 +2908,14 @@ class DeploymentManager:
             ('redshift_user', "Enter Redshift user:", "", False),
             ('redshift_password', "Enter Redshift password (input hidden):", "", True),
         ),
+        'motherduck': (
+            ('motherduck_database', "Enter MotherDuck database:", "", False),
+            ('motherduck_token', "Enter MotherDuck token (input hidden):", "", True),
+        ),
     }
 
     def _collect_warehouse_connection(self, secrets_config: dict) -> None:
-        """Connection settings for a Snowflake or Redshift warehouse. BigQuery is collected with the GCP settings."""
+        """Connection settings for a Snowflake, Redshift or MotherDuck warehouse. BigQuery is collected with the GCP settings."""
         fields = self.WAREHOUSE_CONNECTION_FIELDS.get(secrets_config.get('data_warehouse_platform'), ())
         for key, prompt, default, hidden in fields:
             state_key = f"secrets_{key}"
@@ -4151,7 +4167,7 @@ class DeploymentManager:
             else:
                 data_config['data_replication_default_destination_type'] = safe_select(
                     "Select default data replication destination:",
-                    ['bigquery', 'snowflake', 'redshift']
+                    ['bigquery', 'snowflake', 'redshift', 'motherduck']
                 )
                 self.state.config['data_replication_destination_type'] = data_config['data_replication_default_destination_type']
         else:
@@ -4519,6 +4535,7 @@ class DeploymentManager:
         
         if service_file == "8.0_data_analysis":
             params['bi_system'] = data_config.get('bi_system', 'superset')
+            params['dwh_type'] = self.state.config.get('secrets_data_warehouse_platform', '')
         
         if service_file == "7.0_data_governance":
             params['opensearch_chart_version'] = service_config.get('opensearch_chart_version', '3.10.0')

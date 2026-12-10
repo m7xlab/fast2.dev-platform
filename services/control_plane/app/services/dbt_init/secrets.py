@@ -44,6 +44,10 @@ SECRET_MAPPINGS: dict[str, list[str]] = {
         "FABRIC_AUTHENTICATION",
         # FABRIC_PASSWORD / client_secret — env_var only
     ],
+    "motherduck": [
+        "MOTHERDUCK_DATABASE",
+        # MOTHERDUCK_TOKEN — read by the DuckDB extension from env; never load into Jinja context
+    ],
     # BigQuery uses the mounted SA JSON path (and env BQ_*); no per-key files required.
     "bigquery": [],
 }
@@ -148,6 +152,7 @@ _TEMPLATE_SAFE_KEYS: dict[str, tuple[str, ...]] = {
         "fabric_port",
         "fabric_authentication",
     ),
+    "motherduck": ("motherduck_database",),
     "bigquery": ("gcp_sa_keyfile_path",),
 }
 
@@ -189,6 +194,10 @@ def merge_template_safe_secrets(
         if key == "redshift_database":
             if not data.get("redshift_database"):
                 data["redshift_database"] = value
+            continue
+        if key == "motherduck_database":
+            if not data.get("motherduck_database"):
+                data["motherduck_database"] = value
             continue
         if not data.get(key):
             data[key] = value

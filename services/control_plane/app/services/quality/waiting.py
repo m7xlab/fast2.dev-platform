@@ -24,6 +24,11 @@ MISSING_OBJECT_PATTERNS: tuple[re.Pattern[str], ...] = (
         re.IGNORECASE,
     ),
     re.compile(r"does not exist or not authorized", re.IGNORECASE),
+    # DuckDB / MotherDuck
+    re.compile(
+        r"(?:Table|View|Schema|Catalog) with name (?P<obj>[\w.\"]+) does not exist",
+        re.IGNORECASE,
+    ),
     # Postgres / Redshift
     re.compile(r'relation "(?P<obj>[^"]+)" does not exist', re.IGNORECASE),
     re.compile(r'schema "(?P<obj>[^"]+)" does not exist', re.IGNORECASE),

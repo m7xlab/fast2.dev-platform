@@ -251,7 +251,7 @@ keycloak:
 ## --- DWH / BigQuery FinOps -------------------------------------------------
 
 dwh:
-  type: "bigquery"   # one of: bigquery, snowflake, redshift, fabric
+  type: "bigquery"   # one of: bigquery, snowflake, redshift, fabric, motherduck
 
 bq:
   auditEnabled: "false"
@@ -792,6 +792,22 @@ extraObjects:
       dataFrom:
         - extract:
             key: data-platform-runner/snowflake-cloud-dwh-service-accounts/
+  - |
+    apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: hashicorp-data-warehouse-motherduck-secrets
+      namespace: "{{ .Release.Namespace }}"
+    spec:
+      refreshInterval: 24h
+      secretStoreRef:
+        name: vault-backend
+        kind: ClusterSecretStore
+      target:
+        name: data-warehouse-motherduck-secrets
+      dataFrom:
+        - extract:
+            key: data-platform-runner/motherduck-cloud-dwh-service-accounts/
   # Redshift credentials — volume data-warehouse-redshift-secrets.
   - |
     apiVersion: external-secrets.io/v1

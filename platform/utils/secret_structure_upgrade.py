@@ -55,6 +55,8 @@ INSTALL_INPUTS = {
     "fabric_database": "fabric_database",
     "fabric_user": "fabric_user",
     "fabric_password": "fabric_password",
+    "motherduck_token": "motherduck_token",
+    "motherduck_database": "motherduck_database",
     "aws_access_key_id": "aws_access_key_id",
     "aws_secret_access_key": "aws_secret_access_key",
     "runner_registration_token": "runner_registration_token",

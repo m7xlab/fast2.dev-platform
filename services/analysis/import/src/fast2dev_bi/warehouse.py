@@ -6,12 +6,13 @@ from pathlib import Path
 
 from .util import BIError, decode_secret, info, require_env, run
 
-PLATFORMS = ("bigquery", "snowflake", "redshift", "fabric")
+PLATFORMS = ("bigquery", "snowflake", "redshift", "fabric", "motherduck")
 _REQUIRED = {
     "bigquery": ("GCP_SA_SECRET",),
     "snowflake": ("SNOWFLAKE_PRIVATE_KEY",),
     "redshift": ("REDSHIFT_HOST", "REDSHIFT_PORT", "REDSHIFT_USER", "REDSHIFT_PASSWORD", "REDSHIFT_DATABASE"),
     "fabric": ("FABRIC_SERVER", "FABRIC_DATABASE", "FABRIC_PORT", "FABRIC_USER", "FABRIC_PASSWORD"),
+    "motherduck": ("MOTHERDUCK_TOKEN", "MOTHERDUCK_DATABASE"),
 }
 
 _prepared: str | None = None

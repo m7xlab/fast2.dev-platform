@@ -10,7 +10,7 @@ This Docker image provides a complete dbt execution environment for Kubernetes-b
 
 ### Core Components
 
-**DBT Execution Engine**: Provides a complete dbt runtime environment with support for multiple data warehouse adapters including BigQuery, Snowflake, Redshift, and Fabric.
+**DBT Execution Engine**: Provides a complete dbt runtime environment with support for multiple data warehouse adapters including BigQuery, Snowflake, Redshift, Fabric, and MotherDuck.
 
 **Kubernetes Operator**: Designed to run as a Kubernetes pod with proper resource management, secret handling, and lifecycle management for dbt workloads.
 
@@ -49,7 +49,7 @@ The container expects the following environment variables:
 - `GIT_BRANCH` - Git branch to clone (optional, defaults to main)
 - `DBT_PROJECT_DIRECTORY` - Directory within the repository containing the dbt project
 - `PROFILES_DIR_PATH` - Path to dbt profiles (default, repo, or custom)
-- `DATA_WAREHOUSE_PLATFORM` - Target data warehouse platform (bigquery, snowflake, redshift, fabric)
+- `DATA_WAREHOUSE_PLATFORM` - Target data warehouse platform (bigquery, snowflake, redshift, fabric, motherduck)
 - `DBT_COMMAND` - dbt command to execute (run, test, seed, etc.)
 - `MODEL` - Specific model or selection criteria for dbt execution
 - `GIT_URL` - Git repository URL for DNS resolution testing
@@ -82,6 +82,7 @@ The image orchestrates a complete dbt workflow execution process:
 **Snowflake**: Complete dbt integration with Snowflake-specific optimizations
 **Redshift**: AWS Redshift support with proper connection management
 **Fabric**: Microsoft Fabric data warehouse integration
+**MotherDuck**: dbt-duckdb on `md:<database>`, authenticated with `MOTHERDUCK_TOKEN`
 
 ### CI/CD Integration Features
 

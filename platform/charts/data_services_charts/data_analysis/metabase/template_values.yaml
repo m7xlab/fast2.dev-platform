@@ -113,7 +113,11 @@ timeZone: UTC
 emojiLogging: true
 colorLogging: true
 # javaOpts:
-# pluginsDirectory: /plugins
+{%- endraw %}
+{%- if dwh_type == 'motherduck' %}
+pluginsDirectory: /plugins
+{%- endif %}
+{%- raw %}
 # siteUrl:
 
 session:
@@ -123,7 +127,26 @@ session:
   # cookieSameSite:
 
 # specify init containers, e.g. for module download
+{%- endraw %}
+{%- if dwh_type == 'motherduck' %}
+extraInitContainers:
+  - name: download-duckdb-driver
+    image: "curlimages/curl:8.11.1"
+    imagePullPolicy: "IfNotPresent"
+    volumeMounts:
+      - name: plugins
+        mountPath: /plugins
+    workingDir: /plugins
+    command:
+      - "/bin/sh"
+      - "-ec"
+      - |
+        curl -fsSL --retry 5 --retry-delay 5 -o /plugins/duckdb.metabase-driver.jar \
+          https://github.com/motherduckdb/metabase_duckdb_driver/releases/download/1.5.5.0/duckdb.metabase-driver.jar
+{%- else %}
 extraInitContainers: []
+{%- endif %}
+{%- raw %}
 #  - name: download-modules
 #    image: "curlimages/curl:7.70.0"
 #    imagePullPolicy: "IfNotPresent"
@@ -152,19 +175,24 @@ extraVolumes:
         #csi.cert-manager.io/fs-group: "1000"
         # Important: This enables trust mode specifically
         csi.cert-manager.io/mount-as: trusted-ca
+  - name: plugins
+    emptyDir: {}
 extraVolumeMounts:
   - name: ca-certs
     mountPath: /etc/ssl/certs
     readOnly: false
+  - name: plugins
+    mountPath: /plugins
+    readOnly: false
 {%- else %}
-extraVolumeMounts: []
-#  - name: plugins
-#    mountPath: /plugins
-#    readOnly: false
+extraVolumeMounts:
+  - name: plugins
+    mountPath: /plugins
+    readOnly: false
 
-extraVolumes: []
-#  - name: plugins
-#    emptyDir: {}
+extraVolumes:
+  - name: plugins
+    emptyDir: {}
 {%- endif %}
 {%- raw %}
 

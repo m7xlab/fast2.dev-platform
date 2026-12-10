@@ -178,6 +178,8 @@ class CustomerSecretManager(SingletonBase):
             'fabric_user': None,
             'fabric_password': None,
             'fabric_authentication': None,
+            'motherduck_token': None,
+            'motherduck_database': None,
             'data_analysis_gcp_sa_email': None,
             'data_analysis_gcp_sa_secret': None,
             'data_platform_gcp_sa_email': None,
@@ -259,6 +261,9 @@ class CustomerSecretManager(SingletonBase):
             if not all([self.fabric_server, self.fabric_database, self.fabric_port, 
                        self.fabric_user, self.fabric_password, self.fabric_authentication]):
                 logger.warning("MS Fabric selected but some required parameters are missing")
+        elif self.data_warehouse_platform == 'motherduck':
+            if not all([self.motherduck_token, self.motherduck_database]):
+                logger.warning("MotherDuck selected but some required parameters are missing")
 
     def create_repo_push_url(self, repo_url, git_provider_access_token, customer):
         # Check the repository method and construct the URL accordingly
@@ -447,6 +452,10 @@ class CustomerSecretManager(SingletonBase):
                         secret_value = self.fabric_password if self.fabric_password is not None else 'EMPTY'
                     elif secret_value == "fabric_authentication":
                         secret_value = "activeDirectory"
+                    elif secret_value == "motherduck_token":
+                        secret_value = self.motherduck_token if self.motherduck_token is not None else 'EMPTY'
+                    elif secret_value == "motherduck_database":
+                        secret_value = self.motherduck_database if self.motherduck_database is not None else 'EMPTY'
                     elif secret_value == "airflow_conn_aws":
                         access_key_path = "global-object-storage/root-buckets-secrets/airflow-fast2dev-bucket-admin/CONSOLE_ACCESS_KEY"
                         secret_key_path = "global-object-storage/root-buckets-secrets/airflow-fast2dev-bucket-admin/CONSOLE_SECRET_KEY"
@@ -1191,6 +1200,15 @@ class CustomerSecretManager(SingletonBase):
                     if not kwargs.get(field):
                         errors.append(f"{description} is required when using MS Fabric")
 
+            elif data_warehouse_platform == 'motherduck':
+                required_fields = {
+                    'motherduck_token': 'MotherDuck token',
+                    'motherduck_database': 'MotherDuck database'
+                }
+                for field, description in required_fields.items():
+                    if not kwargs.get(field):
+                        errors.append(f"{description} is required when using MotherDuck")
+
         # Git provider validation
         git_provider = kwargs.get('git_provider')
         if git_provider:
@@ -1280,6 +1298,8 @@ class CustomerSecretManager(SingletonBase):
             'fabric_user': args.fabric_user,
             'fabric_password': args.fabric_password,
             'fabric_authentication': args.fabric_authentication,
+            'motherduck_token': args.motherduck_token,
+            'motherduck_database': args.motherduck_database,
             #Platform Auth
             'aws_access_key_id': args.aws_access_key_id,
             'aws_secret_access_key': args.aws_secret_access_key,
@@ -1325,7 +1345,7 @@ if __name__ == "__main__":
     )
     required_args.add_argument(
         '--data_warehouse_platform',
-        choices=['bigquery', 'snowflake', 'redshift', 'fabric'],
+        choices=['bigquery', 'snowflake', 'redshift', 'fabric', 'motherduck'],
         required=True,
         help='Data warehouse platform to use'
     )
@@ -1533,6 +1553,16 @@ if __name__ == "__main__":
     fabric_group.add_argument(
         '--fabric_authentication',
         help='MS Fabric authentication method (required if data_warehouse_platform is fabric)'
+    )
+
+    motherduck_group = parser.add_argument_group('motherduck configuration')
+    motherduck_group.add_argument(
+        '--motherduck_token',
+        help='MotherDuck token (required if data_warehouse_platform is motherduck)'
+    )
+    motherduck_group.add_argument(
+        '--motherduck_database',
+        help='MotherDuck database name (required if data_warehouse_platform is motherduck)'
     )
 
     # AWS configuration

@@ -24,3 +24,8 @@ def test_skips_when_disabled_or_wrong_command(tmp_path):
 
 def test_skips_without_artifacts(tmp_path):
     assert dr.send_dbt_results("test", str(tmp_path), ENV) is False
+
+
+def test_recipe_maps_motherduck_to_duckdb_platform():
+    r = dr.build_recipe("/tmp/target", {**ENV, "DATA_WAREHOUSE_PLATFORM": "MotherDuck"})
+    assert r["source"]["config"]["target_platform"] == "duckdb"

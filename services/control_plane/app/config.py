@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     keycloak_data_platform_group: str = "Data Platform Services/Data_Platform"
 
     # --- Platform DWH ---
-    platform_dwh: Literal["bigquery", "snowflake", "redshift", "fabric"] = "bigquery"
+    platform_dwh: Literal["bigquery", "snowflake", "redshift", "fabric", "motherduck"] = "bigquery"
 
     # --- BigQuery FinOps audit ---
     bq_audit_enabled: bool = False

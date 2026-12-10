@@ -56,6 +56,22 @@ def test_snowflake_exports(tmp_path):
     assert os.environ["SNOWFLAKE_ROLE"] == "RL"
 
 
+def test_motherduck_exports(tmp_path):
+    path = make_project(
+        tmp_path,
+        profiles={
+            "p": {
+                "target": "prod",
+                "outputs": {"prod": {"type": "duckdb", "path": "md:analytics", "schema": "marts"}},
+            }
+        },
+    )
+    Project(path).export_motherduck_from_profile()
+    import os
+
+    assert os.environ["MOTHERDUCK_DATABASE"] == "analytics"
+
+
 def _write_artifacts(path, models, existing):
     import json
 

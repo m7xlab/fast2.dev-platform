@@ -31,7 +31,7 @@ to the same v2 service internally.
 
 ## Supported adapters
 
-dbt-core 1.12.3 plus, on the standard image, all five adapters:
+dbt-core 1.12.3 plus, on the standard image, all six adapters:
 
 | Adapter    | Version  |
 |------------|----------|
@@ -40,6 +40,7 @@ dbt-core 1.12.3 plus, on the standard image, all five adapters:
 | Redshift   | 1.11.1   |
 | Fabric     | 1.11.1   |
 | Postgres   | 1.11.0   |
+| DuckDB (MotherDuck) | 1.11.1 |
 
 Build a slim image carrying only the adapters a tenant actually needs:
 
@@ -81,7 +82,7 @@ place; the most important variables:
 | `DBT_API_GLOBAL_MAX_CONCURRENCY` | `16` | fleet-wide; size to your warehouse |
 | `DBT_API_WORKER_CONCURRENCY` | cores-1 | per-pod slots |
 | `DBT_API_MAX_QUEUE_DEPTH` | `5000` | reject with 429 past this |
-| `DATA_WAREHOUSE_PLATFORM` | (none) | `bigquery`/`snowflake`/`redshift`/`fabric`/`postgres` |
+| `DATA_WAREHOUSE_PLATFORM` | (none) | `bigquery`/`snowflake`/`redshift`/`fabric`/`postgres`/`motherduck` |
 | `GITLINK_SECRET` | (none) | git URL the parse Job clones |
 
 Legacy env vars (e.g. `BASIC_AUTH_USER`, `CELERY_BROKER_URL`,

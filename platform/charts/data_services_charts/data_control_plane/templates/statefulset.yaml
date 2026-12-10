@@ -136,6 +136,9 @@ spec:
             - name: data-warehouse-snowflake-secrets
               mountPath: /fast2dev/secrets/snowflake
               readOnly: true
+            - name: data-warehouse-motherduck-secrets
+              mountPath: /fast2dev/secrets/motherduck
+              readOnly: true
             - name: data-warehouse-redshift-secrets
               mountPath: /fast2dev/secrets/redshift
               readOnly: true
@@ -206,6 +209,9 @@ spec:
         - name: data-warehouse-snowflake-secrets
           secret:
             secretName: data-warehouse-snowflake-secrets
+        - name: data-warehouse-motherduck-secrets
+          secret:
+            secretName: data-warehouse-motherduck-secrets
         - name: data-warehouse-redshift-secrets
           secret:
             secretName: data-warehouse-redshift-secrets

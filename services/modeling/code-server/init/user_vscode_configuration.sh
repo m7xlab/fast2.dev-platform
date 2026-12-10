@@ -58,6 +58,8 @@ if [ -f "$current_path/dbt_project.yml" ]; then
         /usr/local/bin/yqs eval -i '.[].outputs.dev.schema = "dev_" + env(GIT_BRANCH)' .dbt/profiles.yml
     elif [ "$type" = "fabric" ]; then
         /usr/local/bin/yqs eval -i '.[].outputs.dev.schema = "dev_" + env(GIT_BRANCH)' .dbt/profiles.yml
+    elif [ "$type" = "duckdb" ]; then
+        /usr/local/bin/yqs eval -i '.[].outputs.dev.schema = "dev_" + env(GIT_BRANCH)' .dbt/profiles.yml
     else
         /usr/local/bin/yqs eval -i '.[].outputs.dev.schema = "dev_" + env(GIT_BRANCH)' .dbt/profiles.yml
     fi
@@ -77,6 +79,8 @@ if [ -f "$current_path/dbt_project.yml" ]; then
     elif [ "$type" = "redshift" ]; then
         /usr/local/bin/yqs eval -i '.[].outputs.dev.schema = "dev_" + env(GIT_BRANCH)' .lightdash/profiles.yml
     elif [ "$type" = "fabric" ]; then
+        /usr/local/bin/yqs eval -i '.[].outputs.dev.schema = "dev_" + env(GIT_BRANCH)' .lightdash/profiles.yml
+    elif [ "$type" = "duckdb" ]; then
         /usr/local/bin/yqs eval -i '.[].outputs.dev.schema = "dev_" + env(GIT_BRANCH)' .lightdash/profiles.yml
     else
         /usr/local/bin/yqs eval -i '.[].outputs.dev.schema = "dev_" + env(GIT_BRANCH)' .lightdash/profiles.yml
@@ -205,6 +209,17 @@ if [ "$GOOGLE_CLOUD" = "True" ]; then
     esac
 else
     echo "Google Cloud integration is disabled. Skipping Google Cloud authentication checks."
+fi
+
+if [ "$type" = "duckdb" ]; then
+    echo "\n "
+    if [ -z "$MOTHERDUCK_TOKEN" ]; then
+        echo "🛠️  MotherDuck token not found for user ${JUPYTERHUB_USER%%@*}"
+        echo "✨ Please create a MotherDuck access token and export it in your terminal:"
+        echo "   👉 Run: export MOTHERDUCK_TOKEN=<TOKEN>"
+    else
+        echo "✅ MotherDuck token found for user ${JUPYTERHUB_USER%%@*}"
+    fi
 fi
 echo "\n "
 # Set env variable GIT_BRANCH for the user if not set.
