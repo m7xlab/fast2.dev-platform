@@ -2299,7 +2299,7 @@ class DeploymentManager:
             name
             for platform, fields in self.WAREHOUSE_CONNECTION_FIELDS.items() if platform != warehouse
             for name, *_ in fields
-        }
+        } if warehouse else set()
         for key in keys:
             if key in other_warehouse_keys:
                 continue

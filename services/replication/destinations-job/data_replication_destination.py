@@ -4,6 +4,7 @@ from google.cloud.exceptions import NotFound
 import os
 import re
 import json
+import sys
 
 # Function to create a GCS bucket with HMAC key
 def create_prereq_bigquery_destination(project_id, region, hmac_sa_account, gcs_bucket_name):
@@ -91,23 +92,24 @@ def create_bigquery_destination(base_url, workspace_id, name, project_id, region
 
 
 # Function to check if the MotherDuck destination exists
-def get_existing_data_replication_motherduck_destinations(base_url, workspace_id, database, name):
-    url = f"{base_url}/v1/destinations?workspaceIds={workspace_id}&includeDeleted=false&limit=20&offset=0"
+def get_existing_data_replication_motherduck_destinations(base_url, workspace_id, database):
     headers = {"accept": "application/json"}
-    response = requests.get(url, headers=headers)
-    if response.status_code == 200:
+    offset, limit = 0, 100
+    while True:
+        url = f"{base_url}/v1/destinations?workspaceIds={workspace_id}&includeDeleted=false&limit={limit}&offset={offset}"
+        response = requests.get(url, headers=headers)
+        if response.status_code != 200:
+            print(f"Failed to retrieve destinations: HTTP {response.status_code}")
+            return None
         destinations = response.json().get('data', [])
         for destination in destinations:
-            if destination.get('destinationType') == 'motherduck':
-                config = destination.get('configuration', {})
-                if config.get('destination_path') == f"md:{database}" or destination.get('name') == name:
-                    print("Matching MotherDuck destination found.")
-                    return True
-        print("No matching MotherDuck destination found.")
-        return False
-    else:
-        print(f"Failed to retrieve destinations: HTTP {response.status_code}")
-        return None
+            if destination.get('destinationType') == 'motherduck' and destination.get('configuration', {}).get('destination_path') == f"md:{database}":
+                print("Matching MotherDuck destination found.")
+                return True
+        if len(destinations) < limit:
+            print("No matching MotherDuck destination found.")
+            return False
+        offset += limit
 
 # Function to create a MotherDuck destination
 def create_motherduck_destination(base_url, workspace_id, name, database, schema, motherduck_token):
@@ -196,12 +198,12 @@ def main():
     elif destination_type == 'motherduck':
         if not all([motherduck_token, motherduck_database]):
             print("Missing one or more required MotherDuck environment variables: MOTHERDUCK_TOKEN or MOTHERDUCK_DATABASE.")
-            return
+            sys.exit(1)
 
         destination_name = f"MotherDuck_{customer[0].upper() + customer[1:]}_Destination"
-        existing = get_existing_data_replication_motherduck_destinations(base_url, workspace_id, motherduck_database, destination_name)
+        existing = get_existing_data_replication_motherduck_destinations(base_url, workspace_id, motherduck_database)
         if existing is None:
-            return
+            sys.exit(1)
         if existing:
             print("MotherDuck destination already exists. No action needed.")
             return
@@ -211,6 +213,7 @@ def main():
             print("MotherDuck destination created successfully.")
         else:
             print(f"Failed to create MotherDuck destination: HTTP {status}")
+            sys.exit(1)
     elif destination_type == 'snowflake':
         # Add specific checks for Snowflake environment variables
         # Example: if not all([snowflake_user, snowflake_password]):

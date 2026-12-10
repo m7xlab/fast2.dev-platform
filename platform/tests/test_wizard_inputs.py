@@ -129,6 +129,14 @@ def test_upgrade_does_not_ask_for_other_warehouses(monkeypatch):
     assert answers == {"motherduck_token": "md-token"}
 
 
+def test_upgrade_without_a_known_warehouse_asks_for_every_key(monkeypatch):
+    manager = _manager({})
+    manager.non_interactive = False
+    _answers(monkeypatch, {"Enter MotherDuck token (input hidden):": "md-token"})
+    answers = manager._collect_upgrade_answers(["motherduck_token"])
+    assert answers == {"motherduck_token": "md-token"}
+
+
 @pytest.mark.parametrize("platform", ["snowflake", "redshift", "motherduck"])
 def test_collected_fields_are_known_to_the_generator_and_the_config_file(platform):
     known = CustomerSecretManager.__new__(CustomerSecretManager)

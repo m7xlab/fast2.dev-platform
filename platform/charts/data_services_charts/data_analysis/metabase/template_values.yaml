@@ -131,7 +131,7 @@ session:
 {%- if dwh_type == 'motherduck' %}
 extraInitContainers:
   - name: download-duckdb-driver
-    image: "curlimages/curl:8.11.1"
+    image: "curlimages/curl:8.11.1@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69"
     imagePullPolicy: "IfNotPresent"
     volumeMounts:
       - name: plugins
@@ -141,8 +141,10 @@ extraInitContainers:
       - "/bin/sh"
       - "-ec"
       - |
-        curl -fsSL --retry 5 --retry-delay 5 -o /plugins/duckdb.metabase-driver.jar \
+        curl -fsSL --retry 5 --retry-delay 5 -o /plugins/duckdb.metabase-driver.jar.part \
           https://github.com/motherduckdb/metabase_duckdb_driver/releases/download/1.5.5.0/duckdb.metabase-driver.jar
+        echo "47a0d41ca52ff82a6ce78b0c52b2bdb58b32094405e446734cefc44eb1ddbd07  /plugins/duckdb.metabase-driver.jar.part" | sha256sum -c -
+        mv /plugins/duckdb.metabase-driver.jar.part /plugins/duckdb.metabase-driver.jar
 {%- else %}
 extraInitContainers: []
 {%- endif %}
@@ -353,6 +355,13 @@ awsEKS:
 extraEnv:
  - name: MB_CHECK_FOR_UPDATES
    value: "false"
+{%- if dwh_type == 'motherduck' %}
+ - name: MOTHERDUCK_TOKEN
+   valueFrom:
+     secretKeyRef:
+       name: data-warehouse-motherduck-secrets
+       key: MOTHERDUCK_TOKEN
+{%- endif %}
  - name: MB_ADMIN_EMAIL
    value: "{{ bi_admin_email }}"
  - name: MAX_SESSION_AGE

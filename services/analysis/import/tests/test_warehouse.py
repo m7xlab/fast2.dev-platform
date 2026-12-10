@@ -70,13 +70,14 @@ def test_superset_motherduck_payload(monkeypatch):
     monkeypatch.setenv("MOTHERDUCK_DATABASE", "fallback")
     payload = connection_payload("analytics")
     assert payload["engine"] == "motherduck"
-    assert payload["sqlalchemy_uri"] == "duckdb:///md:analytics?motherduck_token=a.b%2Fc"
-    assert connection_payload("")["sqlalchemy_uri"].startswith("duckdb:///md:fallback?")
+    assert payload["sqlalchemy_uri"] == "duckdb:///md:analytics"
+    assert connection_payload("")["sqlalchemy_uri"] == "duckdb:///md:fallback"
 
 
-def test_superset_motherduck_missing_token(monkeypatch):
+def test_superset_motherduck_missing_database(monkeypatch):
     from fast2dev_bi.superset.warehouse import connection_payload
 
     monkeypatch.setenv("DATA_WAREHOUSE_PLATFORM", "motherduck")
-    with pytest.raises(BIError, match="MOTHERDUCK_TOKEN"):
-        connection_payload("analytics")
+    monkeypatch.delenv("MOTHERDUCK_DATABASE", raising=False)
+    with pytest.raises(BIError, match="MOTHERDUCK_DATABASE"):
+        connection_payload("")

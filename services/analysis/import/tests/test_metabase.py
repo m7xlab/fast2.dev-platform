@@ -61,14 +61,11 @@ def test_motherduck_payload(monkeypatch):
     monkeypatch.setenv("MOTHERDUCK_DATABASE", "analytics")
     payload = details(["marts"])
     assert payload["engine"] == "duckdb"
-    assert payload["details"] == {"database_file": "md:analytics", "motherduck_token": "tok"}
+    assert payload["details"] == {"database_file": "md:analytics"}
 
 
-@pytest.mark.parametrize("missing", ["MOTHERDUCK_TOKEN", "MOTHERDUCK_DATABASE"])
-def test_motherduck_missing_env(monkeypatch, missing):
+def test_motherduck_missing_database(monkeypatch):
     monkeypatch.setenv("DATA_WAREHOUSE_PLATFORM", "motherduck")
-    monkeypatch.setenv("MOTHERDUCK_TOKEN", "tok")
-    monkeypatch.setenv("MOTHERDUCK_DATABASE", "analytics")
-    monkeypatch.delenv(missing)
-    with pytest.raises(BIError, match=missing):
+    monkeypatch.delenv("MOTHERDUCK_DATABASE", raising=False)
+    with pytest.raises(BIError, match="MOTHERDUCK_DATABASE"):
         details(["marts"])

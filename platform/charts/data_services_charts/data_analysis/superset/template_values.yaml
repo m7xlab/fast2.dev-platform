@@ -153,9 +153,18 @@ extraEnv:
   # # If a whitelist is not set, any address that can use your OAuth2 endpoint will be able to login.
   # #   this includes any random Gmail address if your OAuth2 Web App is set to External.
   # OAUTH_WHITELIST_REGEX: ...
-{%- raw %}
 # -- Extra environment variables in RAW format that will be passed into pods
+{%- if dwh_type == 'motherduck' %}
+extraEnvRaw:
+  - name: MOTHERDUCK_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: data-warehouse-motherduck-secrets
+        key: MOTHERDUCK_TOKEN
+{%- else %}
 extraEnvRaw: []
+{%- endif %}
+{%- raw %}
   # Load DB password from other secret (e.g. for zalando operator)
   # - name: DB_PASS
   #   valueFrom:

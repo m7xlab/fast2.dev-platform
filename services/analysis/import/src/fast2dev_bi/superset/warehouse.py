@@ -88,13 +88,11 @@ def connection_payload(database_name: str, *, location: str | None = None) -> di
             "configuration_method": "sqlalchemy_form",
         }
     if dwh == "motherduck":
-        token = os.getenv("MOTHERDUCK_TOKEN")
         db_name = (database_name or "").strip() or os.getenv("MOTHERDUCK_DATABASE")
-        missing = [n for n, v in {"MOTHERDUCK_TOKEN": token, "MOTHERDUCK_DATABASE": db_name}.items() if not v]
-        if missing:
-            raise BIError("missing required MotherDuck environment variables: " + ", ".join(missing))
+        if not db_name:
+            raise BIError("missing required MotherDuck environment variables: MOTHERDUCK_DATABASE")
         return {
-            "sqlalchemy_uri": f"duckdb:///md:{db_name}?motherduck_token={urllib.parse.quote(token or '', safe='')}",
+            "sqlalchemy_uri": f"duckdb:///md:{db_name}",
             "engine": "motherduck",
             "configuration_method": "sqlalchemy_form",
         }

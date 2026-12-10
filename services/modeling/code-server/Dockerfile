@@ -121,7 +121,7 @@ RUN curl -fsSL https://public.cdn.getdbt.com/fs/install/install.sh \
     | sh -s -- --version "${DBT_V2_VERSION}" --prefix /opt/dbt-v2 \
   && ln -s /opt/dbt-v2/bin/dbt /usr/local/bin/dbtf \
   && dbtf --version \
-  && dbt --version | grep -q "installed: 1\."
+  && dbt --version | grep "installed: 1\." >/dev/null
 
 ENV PATH="/usr/local/go/bin:${PATH}"
 ENV GOPATH="/go"

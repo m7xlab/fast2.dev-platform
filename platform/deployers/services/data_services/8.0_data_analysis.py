@@ -337,6 +337,7 @@ class DataAnalysisDeployer:
                 'customer_root_domain': self.customer_root_domain,
                 'bi_psql_host': bi_psql_host,
                 'bi_psql_port': bi_psql_port,
+                'dwh_type': self.dwh_type,
             }
             
             # Ensure output directory exists

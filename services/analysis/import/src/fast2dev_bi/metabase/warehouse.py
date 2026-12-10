@@ -95,18 +95,11 @@ def details(datasets: list[str]) -> dict[str, Any]:
             },
         }
     if dwh == "motherduck":
-        required = {
-            "MOTHERDUCK_TOKEN": os.getenv("MOTHERDUCK_TOKEN"),
-            "MOTHERDUCK_DATABASE": os.getenv("MOTHERDUCK_DATABASE"),
-        }
-        missing = [k for k, v in required.items() if not v]
-        if missing:
-            raise BIError("missing required MotherDuck environment variables: " + ", ".join(missing))
+        database = os.getenv("MOTHERDUCK_DATABASE")
+        if not database:
+            raise BIError("missing required MotherDuck environment variables: MOTHERDUCK_DATABASE")
         return {
             "engine": "duckdb",
-            "details": {
-                "database_file": f"md:{required['MOTHERDUCK_DATABASE']}",
-                "motherduck_token": required["MOTHERDUCK_TOKEN"],
-            },
+            "details": {"database_file": f"md:{database}"},
         }
     raise BIError(f"unsupported warehouse type: {dwh}")
