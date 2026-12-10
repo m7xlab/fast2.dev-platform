@@ -725,10 +725,7 @@ class CertManager:
                 values_path=self.values_path
             )
             
-            if self.cloud_provider == "self-managed" and (
-                self.state is None
-                or self.state.config.get("secrets_dns_provider") == "coredns"
-            ):
+            if self.cloud_provider == "self-managed" and self.cert_provider == "selfsigned":
                 logger.info("Deploying cert-manager csi driver")
                 self.deploy_service(
                     chart_repo_name=self.chart_repo_name,
