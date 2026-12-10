@@ -41,7 +41,7 @@ jobs:
         env:
           BODY: ${{ github.event.pull_request.body }}
         run: |
-          clean=$(printf '%s' "$BODY" | sed 's/<!--.*-->//g')
+          clean=$(printf '%s' "$BODY" | perl -0pe 's/<!--.*?-->//gs')
           summary=$(printf '%s\n' "$clean" | awk '/^## Summary/{f=1;next}/^## /{f=0}f' | tr -d '[:space:]')
           checked=$(printf '%s\n' "$clean" | awk '/^## Type of change/{f=1;next}/^## /{f=0}f' | grep -c '\[[xX]\]' || true)
           if [ "${#summary}" -lt 20 ]; then
