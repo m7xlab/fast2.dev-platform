@@ -8,7 +8,7 @@ from fast2dev_bi.project import Project, load
 def test_drop_f2dq(tmp_path):
     path = make_project(
         tmp_path,
-        packages={"packages": [{"tarball": "https://github.com/m7xlab/dbt-f2dq/archive/refs/tags/v1.0.0.tar.gz", "name": "f2dq"}, {"package": "dbt-labs/dbt_utils", "version": "1.0.0"}]},
+        packages={"packages": [{"tarball": "https://github.com/m7xlab/dbt-f2dq/archive/refs/tags/v1.1.0.tar.gz", "name": "f2dq"}, {"package": "dbt-labs/dbt_utils", "version": "1.0.0"}]},
     )
     project = Project(path)
     project.drop_quality_packages()
