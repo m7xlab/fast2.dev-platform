@@ -108,11 +108,45 @@ jobs:
             org.opencontainers.image.vendor=M7XLab
           sbom: ${{ inputs.mode != 'pr' }}
           provenance: ${{ inputs.mode != 'pr' && 'mode=max' || 'false' }}
+          no-cache: ${{ inputs.mode != 'pr' }}
           cache-from: type=gha,scope=${{ matrix.slug }}
           cache-to: type=gha,scope=${{ matrix.slug }},mode=max
 
       - name: Trivy scan (fail on fixable CRITICAL)
+        id: scan
         if: inputs.mode == 'pr'
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.tags.outputs.tags }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: .trivyignore.yaml
+
+      - name: Rebuild without cache
+        if: inputs.mode == 'pr' && steps.scan.outcome == 'failure'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: ${{ steps.tags.outputs.tags }}
+          labels: |
+            org.opencontainers.image.title=${{ matrix.image }}
+            org.opencontainers.image.version=${{ matrix.version }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=Apache-2.0
+            org.opencontainers.image.vendor=M7XLab
+          provenance: false
+          no-cache: true
+          cache-to: type=gha,scope=${{ matrix.slug }},mode=max
+
+      - name: Trivy scan after rebuild (fail on fixable CRITICAL)
+        if: inputs.mode == 'pr' && steps.scan.outcome == 'failure'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ steps.tags.outputs.tags }}
