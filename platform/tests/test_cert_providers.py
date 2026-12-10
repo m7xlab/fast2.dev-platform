@@ -205,7 +205,9 @@ def test_selfsigned_creates_the_ca_issuer_the_charts_reference():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     source = (root / "charts/infra_services_charts/cert_manager/template_values_extra.yaml").read_text()
-    rendered = yaml.safe_load(jinja2.Environment(undefined=jinja2.ChainableUndefined).from_string(source).render(
+    rendered = yaml.safe_load(jinja2.Environment(
+        undefined=jinja2.ChainableUndefined, autoescape=jinja2.select_autoescape(default_for_string=False, default=False),
+    ).from_string(source).render(
         cert_provider="selfsigned", customer="acme", raw_namespace="cert-manager"))
     by = {(m["kind"], m["metadata"]["name"]): m for m in rendered["manifests"]}
     ca = by[("Certificate", "acme-root-ca")]
