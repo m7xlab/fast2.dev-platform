@@ -197,3 +197,18 @@ def test_self_managed_installs_the_csi_driver_for_selfsigned_certs(provider, exp
         deployer.run()
     names = [c.kwargs["deployment_name"] for c in deploy.call_args_list]
     assert ("cert-manager-csi-driver" in names) is expected
+
+
+def test_selfsigned_creates_the_ca_issuer_the_charts_reference():
+    import jinja2
+    import yaml
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "charts/infra_services_charts/cert_manager/template_values_extra.yaml").read_text()
+    rendered = yaml.safe_load(jinja2.Environment(undefined=jinja2.ChainableUndefined).from_string(source).render(
+        cert_provider="selfsigned", customer="acme", raw_namespace="cert-manager"))
+    by = {(m["kind"], m["metadata"]["name"]): m for m in rendered["manifests"]}
+    ca = by[("Certificate", "acme-root-ca")]
+    assert ca["spec"]["isCA"] is True and ca["metadata"]["namespace"] == "cert-manager"
+    assert ca["spec"]["issuerRef"]["name"] == "acme-selfsigned-issuer"
+    assert by[("ClusterIssuer", "acme-ca-issuer")]["spec"]["ca"]["secretName"] == "acme-root-ca"

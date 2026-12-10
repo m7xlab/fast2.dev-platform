@@ -1378,7 +1378,7 @@ extraObjects:
   spec:
     secretName: "wildcard-data-fast2dev-tls"
     issuerRef:
-      name: "{{ customer }}-selfsigned-issuer"
+      name: "{{ customer }}-ca-issuer"
       kind: ClusterIssuer
     commonName: "*.{{ customer_main_domain }}"
     dnsNames:

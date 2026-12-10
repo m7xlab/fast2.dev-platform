@@ -164,7 +164,7 @@ extraInitContainers: []
 #                  https://github.com/dacort/metabase-athena-driver/releases/download/v1.1.0/athena.metabase-driver.jar
 
 {%- endraw %}
-{%- if cloud_provider == "self-managed" %}
+{%- if cloud_provider == "self-managed" and dns_provider == "coredns" %}
 extraVolumes:
   - name: ca-certs
     csi:

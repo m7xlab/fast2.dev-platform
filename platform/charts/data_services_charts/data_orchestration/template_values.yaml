@@ -3076,7 +3076,7 @@ webserver:
     - name: airflow-config-pypi
       configMap:
         name: airflow-config-pypi
-{%- if cloud_provider == "self-managed" %}
+{%- if cloud_provider == "self-managed" and dns_provider == "coredns" %}
     - name: ca-certs
       csi:
         driver: csi.cert-manager.io
@@ -3091,7 +3091,7 @@ webserver:
       mountPath: "/opt/airflow/requirements.txt"
       subPath: requirements.txt
       readOnly: true
-{%- if cloud_provider == "self-managed" %}
+{%- if cloud_provider == "self-managed" and dns_provider == "coredns" %}
     - name: ca-certs
       mountPath: /etc/ssl/certs
       readOnly: false
