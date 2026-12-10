@@ -1199,6 +1199,9 @@ service:
   # Cannot contain selector or ports entries.
   spec:
     type: LoadBalancer
+{%- if cloud_provider == "self-managed" and loadBalancerIP %}
+    loadBalancerIP: "{{ loadBalancerIP }}"
+{%- endif %}
 {%- if loadBalancerSourceRanges %}
     loadBalancerSourceRanges: {{ loadBalancerSourceRanges | tojson }}
 {%- endif %}
