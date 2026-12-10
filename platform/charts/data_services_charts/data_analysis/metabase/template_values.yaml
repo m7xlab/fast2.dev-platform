@@ -25,9 +25,14 @@ podLabels:
   fast2dev: data-analysis-hub
 {%- endraw %}
 image:
+{%- if dwh_type == 'motherduck' %}
+  repository: docker.io/m7xlab/fast2dev-analysis-metabase
+  tag: "v0.65.6-1.0.0"
+{%- else %}
   repository: metabase/metabase
   # Overrides the image tag whose default is the chart appVersion.
   tag: "{{ bi_app_version | default('') }}"
+{%- endif %}
   command: []
   pullPolicy: IfNotPresent
   pullSecrets: []
@@ -128,26 +133,7 @@ session:
 
 # specify init containers, e.g. for module download
 {%- endraw %}
-{%- if dwh_type == 'motherduck' %}
-extraInitContainers:
-  - name: download-duckdb-driver
-    image: "curlimages/curl:8.11.1@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69"
-    imagePullPolicy: "IfNotPresent"
-    volumeMounts:
-      - name: plugins
-        mountPath: /plugins
-    workingDir: /plugins
-    command:
-      - "/bin/sh"
-      - "-ec"
-      - |
-        curl -fsSL --retry 5 --retry-delay 5 -o /plugins/duckdb.metabase-driver.jar.part \
-          https://github.com/motherduckdb/metabase_duckdb_driver/releases/download/1.5.5.0/duckdb.metabase-driver.jar
-        echo "47a0d41ca52ff82a6ce78b0c52b2bdb58b32094405e446734cefc44eb1ddbd07  /plugins/duckdb.metabase-driver.jar.part" | sha256sum -c -
-        mv /plugins/duckdb.metabase-driver.jar.part /plugins/duckdb.metabase-driver.jar
-{%- else %}
 extraInitContainers: []
-{%- endif %}
 {%- raw %}
 #  - name: download-modules
 #    image: "curlimages/curl:7.70.0"
