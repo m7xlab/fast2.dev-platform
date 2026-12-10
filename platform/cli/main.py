@@ -2655,6 +2655,8 @@ class DeploymentManager:
                 if reason:
                     click.echo(f"\n⛔ {service_name} not deployed: {reason}")
                     failed_services.add(service_file)
+                    self.state.mark_service_failed("infrastructure_services", service_file, reason)
+                    self.state.save_state()
                     failed_count += 1
                     continue
 
@@ -2775,16 +2777,22 @@ class DeploymentManager:
                     else:
                         click.echo(f"❌ {service_name} deployment failed")
                         failed_services.add(service_file)
+                        self.state.mark_service_failed("infrastructure_services", service_file, "deployment failed")
+                        self.state.save_state()
                         failed_count += 1
 
                 except GateError as e:
                     click.echo(f"❌ {service_name} is not ready: {e}")
                     failed_services.add(service_file)
+                    self.state.mark_service_failed("infrastructure_services", service_file, str(e))
+                    self.state.save_state()
                     failed_count += 1
                     continue
                 except Exception as e:
                     click.echo(f"❌ Error deploying {service_name}: {str(e)}")
                     failed_services.add(service_file)
+                    self.state.mark_service_failed("infrastructure_services", service_file, str(e))
+                    self.state.save_state()
                     failed_count += 1
                     continue
 
@@ -3186,6 +3194,8 @@ class DeploymentManager:
                 if reason:
                     click.echo(f"⛔ {service_name} not deployed: {reason}")
                     failed_services.add(service_file)
+                    self.state.mark_service_failed("data_services", service_file, reason)
+                    self.state.save_state()
                     failed_count += 1
                     continue
 
@@ -3307,16 +3317,22 @@ class DeploymentManager:
                     else:
                         click.echo(f"❌ {service_name} deployment failed")
                         failed_services.add(service_file)
+                        self.state.mark_service_failed("data_services", service_file, "deployment failed")
+                        self.state.save_state()
                         failed_count += 1
 
                 except GateError as e:
                     click.echo(f"❌ {service_name} is not ready: {e}")
                     failed_services.add(service_file)
+                    self.state.mark_service_failed("data_services", service_file, str(e))
+                    self.state.save_state()
                     failed_count += 1
                     continue
                 except Exception as e:
                     click.echo(f"❌ Error deploying {service_name}: {str(e)}")
                     failed_services.add(service_file)
+                    self.state.mark_service_failed("data_services", service_file, str(e))
+                    self.state.save_state()
                     failed_count += 1
                     continue
             
@@ -3944,7 +3960,8 @@ class DeploymentManager:
             group, service_file = "infrastructure_services", self._INFRA_RELEASES.get(name)
             if not service_file:
                 group, service_file = "data_services", self._data_release_service(name)
-            if not service_file or self.state.is_service_deployed(group, service_file):
+            if (not service_file or self.state.is_service_deployed(group, service_file)
+                    or self.state.is_service_failed(group, service_file)):
                 continue
             self.state.mark_service_deployed(group, service_file, {
                 "deployment_result": f"Reconciled from existing cluster release {rel.get('namespace')}/{rel.get('name')}",
