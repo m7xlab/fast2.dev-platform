@@ -107,7 +107,7 @@ services:
     image: docker.io/m7xlab/fast2dev-cicd-runner
     description: "One image for every step of the fast2.dev dbt CI/CD pipelines (branch, pull request, main)."
     area: ci/cd
-    version: v1.0.0
+    version: v1.0.1
     chart: platform/charts/data_services_charts/argo_workflows/workflow_templates
     domain: cicd
     deps: []
