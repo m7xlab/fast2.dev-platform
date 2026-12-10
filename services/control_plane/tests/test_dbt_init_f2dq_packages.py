@@ -20,7 +20,7 @@ def test_packages_template_uses_f2dq_tarball_when_dq_enabled():
     tarballs = [p for p in packages["packages"] if "tarball" in p]
     assert tarballs, packages
     assert tarballs[0]["name"] == "f2dq"
-    assert "dbt-f2dq/archive/refs/tags/v1.1.0.tar.gz" in tarballs[0]["tarball"]
+    assert "dbt-f2dq/archive/refs/tags/v1.2.0.tar.gz" in tarballs[0]["tarball"]
 
 
 def test_patch_dbt_project_yml_sets_f2dq_models(tmp_path: Path):
