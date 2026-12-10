@@ -109,3 +109,9 @@ def test_external_dns_no_dns_uses_the_inmemory_provider():
     tpl = "charts/infra_services_charts/external_dns/template_values.yaml"
     assert _render(tpl, dns_provider="none")["provider"]["name"] == "inmemory"
     assert _render(tpl, dns_provider="cloudflare")["provider"]["name"] == "cloudflare"
+
+
+def test_stackgres_init_script_keeps_a_fixed_id_so_reapplies_do_not_rerun_it():
+    manifests = _render(f"{SG}/template_values_extra.yaml")["manifests"]
+    script = next(m for m in manifests if m["kind"] == "SGScript")
+    assert [(s["id"], s["name"]) for s in script["spec"]["scripts"]] == [(0, "init-databases")]

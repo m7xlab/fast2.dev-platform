@@ -480,7 +480,8 @@ manifests:
       namespace: "{{ namespace }}"
     spec:
       scripts:
-      - name: init-databases
+      - id: 0
+        name: init-databases
         scriptFrom:
           secretKeyRef:
             name: database-init-script
