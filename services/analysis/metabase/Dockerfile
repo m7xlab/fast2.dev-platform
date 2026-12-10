@@ -28,4 +28,5 @@ COPY --chmod=0755 entrypoint.sh /app/fast2dev-entrypoint.sh
 WORKDIR /home/metabase
 USER 2000:2000
 EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=180s CMD curl -fs http://localhost:3000/api/health || exit 1
 ENTRYPOINT ["/app/fast2dev-entrypoint.sh"]
