@@ -91,6 +91,25 @@ def create_bigquery_destination(base_url, workspace_id, name, project_id, region
     return response.status_code
 
 
+# MotherDuck databases are not created on first write; create the configured one if it is missing
+def ensure_motherduck_database(database, motherduck_token):
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", database or ""):
+        print(f"Invalid MotherDuck database name: {database!r}")
+        return False
+    try:
+        import duckdb
+        with duckdb.connect("md:", config={"motherduck_token": motherduck_token, "home_directory": "/tmp"}) as con:
+            existed = con.execute(
+                "select count(*) from md_information_schema.databases where name = ?", [database]
+            ).fetchone()[0]
+            con.execute(f'CREATE DATABASE IF NOT EXISTS "{database}"')
+        print(f"MotherDuck database {database} {'already exists' if existed else 'created'}.")
+        return True
+    except Exception as exc:
+        print(f"Could not ensure MotherDuck database {database}: {str(exc).replace(motherduck_token, '***')[:300]}")
+        return False
+
+
 # The public API only accepts its built-in destination type names, so MotherDuck is created by definition id
 def get_motherduck_definition_id(base_url, workspace_id):
     response = requests.get(f"{base_url}/v1/workspaces/{workspace_id}/definitions/destinations",
@@ -217,6 +236,8 @@ def main():
             sys.exit(1)
 
         destination_name = f"MotherDuck_{customer[0].upper() + customer[1:]}_Destination"
+        if not ensure_motherduck_database(motherduck_database, motherduck_token):
+            sys.exit(1)
         definition_id = get_motherduck_definition_id(base_url, workspace_id)
         if definition_id is None:
             sys.exit(1)
