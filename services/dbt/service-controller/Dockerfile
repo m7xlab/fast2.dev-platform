@@ -42,8 +42,8 @@ ENV PIP_NO_CACHE_DIR=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-ARG HELM_VERSION="v3.17.3"
-ARG KUBECTL_VERSION="v1.32.3"
+ARG HELM_VERSION="v3.22.2"
+ARG KUBECTL_VERSION="v1.36.8"
 
 # System packages the controller needs. The list is deliberately small:
 # - curl for the readiness/liveness probes the chart wires up
