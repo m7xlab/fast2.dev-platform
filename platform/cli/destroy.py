@@ -21,7 +21,7 @@ from pathlib import Path
 
 import click
 
-from cli.state import DeploymentState
+from cli.state import DeploymentState, forget_generated_secrets
 
 GKE_CLUSTER_NAME = "data-development-platform"
 
@@ -412,6 +412,9 @@ class EnvironmentDestroyer:
             setattr(self.state, flag, False)
         self.state.deployed_services = {"infrastructure_services": {}, "data_services": {}}
         self.state.save_state(self.state_file)
+        customer = self.state.config.get("customer")
+        if customer and (removed := forget_generated_secrets(customer)):
+            click.echo(f"🧹 Removed generated secrets {removed}; Phase 2 creates new ones, deploy keys included.")
         click.echo("✅ Cluster services removed; state reset to 'Phase 1 done'.")
         click.echo("💡 Run 'f2dev install' to deploy phases 2-6 again.")
         return True
