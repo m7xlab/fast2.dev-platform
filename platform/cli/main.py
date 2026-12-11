@@ -4546,7 +4546,7 @@ class DeploymentManager:
             image_versions = service_config.get('image_versions', {})
             params['code_server_image'] = image_versions.get(
                 'code_server_image',
-                'docker.io/m7xlab/fast2dev-modeling-code-server:v4.145.2-1.0.0'
+                'docker.io/m7xlab/fast2dev-modeling-code-server:v4.150.0-1.0.0'
             )
             params['jupyterlab_image'] = image_versions.get(
                 'jupyterlab_image',

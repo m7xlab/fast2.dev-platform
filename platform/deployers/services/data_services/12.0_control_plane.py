@@ -19,6 +19,8 @@ from typing import Any
 
 from jinja2 import Environment, FileSystemLoader
 
+from utils import readiness
+
 logger = logging.getLogger("control_plane_deployer")
 if not logger.handlers:
     logger.addHandler(logging.StreamHandler())
@@ -284,6 +286,12 @@ class ControlPlaneDeployer:
         logger.info("started the first warehouse statistics run (%s)", first_job)
         return True
 
+    def _recover_stuck_rollout(self) -> bool:
+        """After a failed upgrade, replace a crash-looping pod still on the old revision, then retry once."""
+        if self.dry_run:
+            return False
+        return bool(readiness.replace_unready_old_revision_pods(self.namespace, self.kube_config, logger.info))
+
     # ------------------------------------------------------------------ entry
 
     def run(self) -> bool:
@@ -307,6 +315,8 @@ class ControlPlaneDeployer:
                 self.kube_config,
             ]
             result = self._run(cmd, capture_output=True, text=True)
+            if result.returncode != 0 and self._recover_stuck_rollout():
+                result = self._run(cmd, capture_output=True, text=True)
             if result.returncode != 0:
                 logger.error("helm install failed: %s", result.stderr)
                 return False

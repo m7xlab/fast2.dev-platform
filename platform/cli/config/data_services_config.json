@@ -130,7 +130,7 @@
         "project_id"
       ],
       "image_versions": {
-        "code_server_image": "docker.io/m7xlab/fast2dev-modeling-code-server:v4.145.2-1.0.0",
+        "code_server_image": "docker.io/m7xlab/fast2dev-modeling-code-server:v4.150.0-1.0.0",
         "jupyterlab_image": "docker.io/m7xlab/fast2dev-modeling-jupyterlab:v2026-11-16-1.0.0"
       }
     },
