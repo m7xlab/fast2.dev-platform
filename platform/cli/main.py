@@ -2683,6 +2683,9 @@ class DeploymentManager:
                 else:
                     click.echo(f"\n   🔧 Deploying {service_name}...")
                 
+                self.state.mark_service_started("infrastructure_services", service_file)
+                self.state.save_state()
+
                 # Get service configuration
                 if service_file not in services_config:
                     click.echo(f"⚠️ Configuration not found for {service_name}")
@@ -3219,6 +3222,9 @@ class DeploymentManager:
                 else:
                     click.echo(f"🔧 Deploying {service_name}...")
                 
+                self.state.mark_service_started("data_services", service_file)
+                self.state.save_state()
+
                 # Get service configuration
                 if service_file not in services_config:
                     click.echo(f"⚠️ Configuration not found for {service_name}")

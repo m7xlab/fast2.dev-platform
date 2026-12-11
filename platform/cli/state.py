@@ -176,6 +176,10 @@ class DeploymentState:
             "error": reason[:500],
         }
 
+    def mark_service_started(self, service_type: str, service_name: str) -> None:
+        """Record an attempt before deploying; an interrupted run leaves it unfinished, not deployed."""
+        self.mark_service_failed(service_type, service_name, "deployment started but did not finish")
+
     def is_service_failed(self, service_type: str, service_name: str) -> bool:
         """True if the service's last recorded run failed."""
         return bool(self.deployed_services.get(service_type, {}).get(service_name, {}).get("failed", False))
