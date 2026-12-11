@@ -515,7 +515,7 @@ extraConfigMaps:
         dbt-duckdb==1.11.1
         duckdb==1.5.5
         dbt-redshift==1.11.2
-        fast2dev-dbt-runner==1.0.0
+        fast2dev-dbt-runner==1.0.1
         acryl-datahub[dbt,datahub-rest]==1.9.0.2
         acryl-datahub-airflow-plugin==1.9.0.2
 
