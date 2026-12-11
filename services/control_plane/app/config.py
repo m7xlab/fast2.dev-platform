@@ -46,6 +46,7 @@ class Settings(BaseSettings):
 
     # --- Platform DWH ---
     platform_dwh: Literal["bigquery", "snowflake", "redshift", "fabric", "motherduck"] = "bigquery"
+    cloud_provider: str = ""
 
     # --- BigQuery FinOps audit ---
     bq_audit_enabled: bool = False

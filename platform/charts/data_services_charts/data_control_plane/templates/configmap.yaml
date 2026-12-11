@@ -50,6 +50,7 @@ data:
 
   # --- DWH ---
   PLATFORM_DWH: {{ .Values.dwh.type | quote }}
+  CLOUD_PROVIDER: {{ .Values.dwh.cloudProvider | default "" | quote }}
   {{- if .Values.dwh.database }}
   MOTHERDUCK_DATABASE: {{ .Values.dwh.database | quote }}
   {{- end }}

@@ -44,3 +44,20 @@ def test_configmap_has_no_gcp_fallbacks():
     configmap = (CHARTS / "data_control_plane" / "templates" / "configmap.yaml").read_text()
     assert "console.cloud.google.com" not in configmap
     assert "WAREHOUSE_CONSOLE_URL: {{ .Values.iframeUrls.warehouseConsole" in configmap
+
+
+def test_control_plane_knows_the_cloud_provider():
+    env = Environment(loader=FileSystemLoader(str(CHARTS)), keep_trailing_newline=True, autoescape=select_autoescape())
+    names = meta.find_undeclared_variables(env.parse(env.loader.get_source(env, NAME)[0]))
+    context = {key: "" for key in names}
+    context.update(customer="acme", domain_name="example.com", finops={}, cloud_provider="oracle", dwh_type="snowflake")
+    values = yaml.safe_load(env.get_template(NAME).render(**context))
+    assert values["dwh"]["cloudProvider"] == "oracle"
+    configmap = (CHARTS / "data_control_plane" / "templates" / "configmap.yaml").read_text()
+    assert 'CLOUD_PROVIDER: {{ .Values.dwh.cloudProvider | default "" | quote }}' in configmap
+
+
+def test_superset_registers_motherduck_at_deploy():
+    values = (CHARTS / "data_analysis" / "superset" / "template_values.yaml").read_text()
+    assert 'superset set-database-uri -d "$MOTHERDUCK_DATABASE" -u "duckdb:///md:$MOTHERDUCK_DATABASE"' in values
+    assert "key: MOTHERDUCK_DATABASE" in values

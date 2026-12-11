@@ -88,6 +88,7 @@ keycloak:
 dwh:
   type: "{{ dwh_type }}"
   database: "{{ dwh_database }}"
+  cloudProvider: "{{ cloud_provider }}"
 
 bq:
   auditEnabled: "{% if bq_audit == 'true' %}true{% else %}false{% endif %}"

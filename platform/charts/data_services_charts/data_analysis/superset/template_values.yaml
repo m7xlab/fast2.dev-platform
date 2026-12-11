@@ -161,6 +161,11 @@ extraEnvRaw:
       secretKeyRef:
         name: data-warehouse-motherduck-secrets
         key: MOTHERDUCK_TOKEN
+  - name: MOTHERDUCK_DATABASE
+    valueFrom:
+      secretKeyRef:
+        name: data-warehouse-motherduck-secrets
+        key: MOTHERDUCK_DATABASE
 {%- else %}
 extraEnvRaw: []
 {%- endif %}
@@ -1460,6 +1465,9 @@ init:
       . {{ .Values.configMountPath }}/superset_init.sh
       if ! superset fab list-users 2>/dev/null | grep -q "username:mcp-service"; then
         superset fab create-user --role Alpha --username mcp-service --firstname MCP --lastname Service --email mcp-service@localhost --password "$(head -c 24 /dev/urandom | base64 | tr -dc A-Za-z0-9)" || true
+      fi
+      if [ -n "${MOTHERDUCK_DATABASE:-}" ] && [ -n "${MOTHERDUCK_TOKEN:-}" ]; then
+        superset set-database-uri -d "$MOTHERDUCK_DATABASE" -u "duckdb:///md:$MOTHERDUCK_DATABASE" || echo "MotherDuck database registration failed; the BI sync registers it on the first PR"
       fi
   enabled: true
   jobAnnotations:
