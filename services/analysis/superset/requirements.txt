@@ -1,4 +1,4 @@
-authlib==1.8.0
+authlib==1.9.11
 prophet==1.4.0
 holidays==0.82
 psycopg2-binary==2.9.13
@@ -14,3 +14,7 @@ fastmcp==3.4.7
 sqlalchemy==1.4.54
 greenlet==3.1.1
 statsd==4.0.1
+pyjwt==2.15.1
+brotli==1.2.1
+certifi==2026.11.20
+pillow==13.0.0
