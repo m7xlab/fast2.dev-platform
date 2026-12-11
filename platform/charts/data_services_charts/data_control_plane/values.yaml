@@ -252,6 +252,7 @@ keycloak:
 
 dwh:
   type: "bigquery"   # one of: bigquery, snowflake, redshift, fabric, motherduck
+  database: ""
 
 bq:
   auditEnabled: "false"

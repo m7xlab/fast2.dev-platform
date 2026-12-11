@@ -4474,6 +4474,7 @@ class DeploymentManager:
         if service_file == "12.0_control_plane":
             params['dwh_type'] = self.state.config.get('data_replication_destination_type') or 'bigquery'
             params['streaming_enabled'] = bool(self.state.config.get('streaming_enabled'))
+            params['dwh_database'] = self.state.config.get('secrets_motherduck_database') or '' if params['dwh_type'] == 'motherduck' else ''
             params['bq_region'] = self.state.config.get('secrets_bigquery_region') or self.state.config.get('project_region')
             params['finops'] = {key: data_config.get(key, self.state.config.get(key)) for key in self.FINOPS_KEYS}
             params['finops']['dbt_sa_email'] = self._finops_dbt_sa_email()

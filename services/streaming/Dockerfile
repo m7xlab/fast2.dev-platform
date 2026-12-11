@@ -22,6 +22,15 @@ RUN set -eu; \
       cp --parents org/apache/seatunnel/engine/server/"$class"*.class /out/engine-classes/; \
     done
 
+FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/maven:3.9-eclipse-temurin-11 AS drivers
+ARG DUCKDB_JDBC_VERSION=1.5.6.0
+ARG DUCKDB_JDBC_SHA256=04ae3375d7c40dc88dc9bf0014b82ba5e66715564584af4e3abea39c7ba144d3
+RUN set -eu; \
+    mkdir -p /out/lib; \
+    curl -fsSL --retry 5 -o /out/lib/duckdb_jdbc-${DUCKDB_JDBC_VERSION}.jar \
+      "https://repo1.maven.org/maven2/org/duckdb/duckdb_jdbc/${DUCKDB_JDBC_VERSION}/duckdb_jdbc-${DUCKDB_JDBC_VERSION}.jar"; \
+    echo "${DUCKDB_JDBC_SHA256}  /out/lib/duckdb_jdbc-${DUCKDB_JDBC_VERSION}.jar" | sha256sum -c -
+
 FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/node:20 AS ui
 COPY --from=connectors /src/seatunnel-engine/seatunnel-engine-ui /ui
 COPY ui/ /ui/
@@ -51,6 +60,7 @@ FROM dist AS upstream
 COPY connectors.txt /tmp/connectors.txt
 COPY --from=connectors /out/connectors/ /opt/connectors-patched/
 COPY --from=starter /work/seatunnel-starter.jar /opt/seatunnel/starter/seatunnel-starter.jar
+COPY --from=drivers /out/lib/ /opt/drivers/
 RUN set -eu; \
     mkdir /opt/connectors-keep; \
     while read -r name; do \
@@ -62,7 +72,9 @@ RUN set -eu; \
     mv /opt/connectors-keep /opt/seatunnel/connectors; \
     cp /opt/connectors-patched/connector-bigquery.jar "$(ls /opt/seatunnel/connectors/connector-bigquery-*.jar)"; \
     rm -rf /opt/connectors-patched; \
-    rm -f /opt/seatunnel/lib/opengauss-jdbc-*.jar /opt/seatunnel/lib/ojdbc8-*.jar; \
+    rm -f /opt/seatunnel/lib/opengauss-jdbc-*.jar /opt/seatunnel/lib/ojdbc8-*.jar /opt/seatunnel/lib/duckdb_jdbc-*.jar; \
+    mv /opt/drivers/*.jar /opt/seatunnel/lib/; \
+    rm -rf /opt/drivers; \
     mkdir -p /opt/seatunnel/logs /opt/seatunnel/config-template
 
 FROM docker.io/library/eclipse-temurin:11-jre AS runtime

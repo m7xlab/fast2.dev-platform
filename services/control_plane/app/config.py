@@ -96,6 +96,7 @@ class Settings(BaseSettings):
     streaming_vault_prefix: str = "data-streaming/connections"
     streaming_sink_key_path: str = "/var/secrets/bigquery/key.json"
     streaming_default_dataset: str = "streaming"
+    motherduck_database: str = ""
 
     # --- Vault ---
     vault_base_url: Optional[str] = None

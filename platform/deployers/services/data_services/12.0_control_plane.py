@@ -43,6 +43,7 @@ class ControlPlaneDeployer:
         bq_audit_warehouse_dataset: str | None = None,
         image_version: str | None = None,
         dwh_type: str = "bigquery",
+        dwh_database: str = "",
         bigquery_service_account_json: str | None = None,
         data_orchestrator_repo_url: str | None = None,
         data_model_repo_url: str | None = None,
@@ -72,6 +73,7 @@ class ControlPlaneDeployer:
         self.namespace = namespace
         self.dry_run = dry_run
         self.dwh_type = dwh_type
+        self.dwh_database = dwh_database or ""
         self.bq_audit = bq_audit
         self.bq_audit_warehouse_project = bq_audit_warehouse_project
         self.bq_audit_warehouse_dataset = bq_audit_warehouse_dataset
@@ -204,6 +206,7 @@ class ControlPlaneDeployer:
             bq_audit_warehouse_project=self.bq_audit_warehouse_project or "",
             bq_audit_warehouse_dataset=self.bq_audit_warehouse_dataset or "",
             dwh_type=self.dwh_type,
+            dwh_database=self.dwh_database,
             bq_region=self.bq_region,
             finops=self.finops,
             streaming_enabled=str(self.streaming_enabled).lower(),

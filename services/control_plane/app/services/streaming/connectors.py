@@ -275,8 +275,64 @@ def _bigquery_describe() -> dict[str, Any]:
     }
 
 
+_MD_DATABASE = re.compile(r"^[A-Za-z_][A-Za-z0-9_\-]{0,62}$")
+MOTHERDUCK_DRIVER = "org.duckdb.DuckDBDriver"
+MOTHERDUCK_BATCH_SIZE = 10000
+
+
+def _motherduck_normalize(cfg: dict[str, Any]) -> dict[str, Any]:
+    database = str(cfg.get("project") or settings.motherduck_database or "").strip()
+    if not _MD_DATABASE.match(database):
+        raise InvalidPipeline("MotherDuck database is not set or not valid")
+    schema = str(cfg.get("dataset") or settings.streaming_default_dataset).strip()
+    if not _IDENT.match(schema):
+        raise InvalidPipeline("MotherDuck schema may contain only letters, digits and underscores")
+    prefix = str(cfg.get("table_prefix") or "").strip()
+    if prefix and not re.match(r"^[A-Za-z0-9_]{1,64}$", prefix):
+        raise InvalidPipeline("table prefix may contain only letters, digits and underscores")
+    if str(cfg.get("write_mode") or "append") != "append":
+        raise InvalidPipeline("MotherDuck pipelines append every change; mirror (upsert) is not supported")
+    return {"project": database, "dataset": schema, "table_prefix": prefix, "write_mode": "append"}
+
+
+def _motherduck_build(cfg: dict[str, Any]) -> dict[str, Any]:
+    schema = f"{cfg['dataset']}_${{schema_name}}" if cfg.get("dataset_per_schema") else cfg["dataset"]
+    return {
+        "plugin_name": "Jdbc",
+        "plugin_input": ["cdc"],
+        "url": f"jdbc:duckdb:md:{cfg['project']}",
+        "driver": MOTHERDUCK_DRIVER,
+        "database": cfg["project"],
+        "table": f"{schema}.{cfg.get('table_prefix') or ''}${{table_name}}",
+        "generate_sink_sql": True,
+        "enable_upsert": False,
+        "batch_size": MOTHERDUCK_BATCH_SIZE,
+        "schema_save_mode": "CREATE_SCHEMA_WHEN_NOT_EXIST",
+        "data_save_mode": "APPEND_DATA",
+    }
+
+
+def _motherduck_describe() -> dict[str, Any]:
+    return {
+        "key": "motherduck",
+        "label": "MotherDuck",
+        "project": settings.motherduck_database or "",
+        "project_label": "MotherDuck database",
+        "dataset_label": "Schema",
+        "default_dataset": settings.streaming_default_dataset,
+        "write_modes": [
+            {
+                "key": "append",
+                "label": "Append changes",
+                "hint": "Every insert, update and delete is appended as a row, with the change type in the cdc_operation column. Schemas and tables are created automatically.",
+            },
+        ],
+    }
+
+
 SINKS: dict[str, SinkType] = {
     "bigquery": SinkType("bigquery", "BigQuery", _bigquery_normalize, _bigquery_build, _bigquery_describe),
+    "motherduck": SinkType("motherduck", "MotherDuck", _motherduck_normalize, _motherduck_build, _motherduck_describe),
 }
 
 

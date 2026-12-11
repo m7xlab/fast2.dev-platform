@@ -50,6 +50,9 @@ data:
 
   # --- DWH ---
   PLATFORM_DWH: {{ .Values.dwh.type | quote }}
+  {{- if .Values.dwh.database }}
+  MOTHERDUCK_DATABASE: {{ .Values.dwh.database | quote }}
+  {{- end }}
   BQ_AUDIT_ENABLED: {{ .Values.bq.auditEnabled | quote }}
   BQ_AUDIT_WAREHOUSE_DATASET: {{ .Values.bq.auditWarehouseDataset | quote }}
   BQ_AUDIT_WAREHOUSE_PROJECT: {{ .Values.bq.auditWarehouseProject | quote }}

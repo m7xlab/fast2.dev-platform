@@ -224,6 +224,7 @@ class PlatformDataStreaming:
                 "data-streaming-sso-secrets",
                 "data-streaming-engine-secrets",
                 "data-streaming-checkpoint-secrets",
+                *(["data-streaming-sink-motherduck"] if self.dwh_type == "motherduck" else []),
             ])
 
             self.render_values(s3_bucket)
