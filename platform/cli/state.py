@@ -340,18 +340,6 @@ def cleanup(customer: str) -> list[Path]:
     return removed
 
 
-def forget_generated_secrets(customer: str) -> Path | None:
-    """Delete the customer's generated secrets file, so the next Phase 2 creates every secret anew."""
-    path = vault_structure_path(customer)
-    manifest = _load_manifest()
-    if manifest.pop(str(path), None) is not None:
-        _save_manifest(manifest)
-    if path.exists():
-        path.unlink()
-        return path
-    return None
-
-
 def init_secrets_dir() -> Path:
     """Ensure ``secrets_dir()`` exists with mode 0o700."""
     sd = secrets_dir()
