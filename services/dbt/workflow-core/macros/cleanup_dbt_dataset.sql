@@ -212,6 +212,39 @@
                     1 desc;
             {% endset %}
         {% endif %}
+    {% elif engine == 'duckdb' %}
+        {% if schema_info.name is none %}
+            {% do log("No schema name found in nodes", info=True) %}
+            {% set cleanup_query = "" %}
+        {% else %}
+            {% set cleanup_query %}
+                with models_to_drop as (
+                    select DISTINCT
+                        case 
+                            when table_type = 'BASE TABLE' then 'TABLE'
+                            when table_type = 'VIEW' then 'VIEW'
+                        end as relation_type,
+                        '"' || table_catalog || '"."' || table_schema || '"."' || table_name || '"' as relation_name,
+                        '"' || table_catalog || '"."' || table_schema || '"' as schema_relation_name
+                    from 
+                        information_schema.tables
+                    where 
+                        table_catalog = '{{ target.database }}'
+                        and table_schema = '{{ schema_info.name }}'
+                )
+                select DISTINCT
+                    'DROP ' || relation_type || ' IF EXISTS ' || relation_name || ';' as command
+                from 
+                    models_to_drop
+                union all
+                select DISTINCT
+                    'DROP SCHEMA IF EXISTS ' || schema_relation_name || ' CASCADE;' as command
+                from 
+                    models_to_drop
+                order by 
+                    1 desc;
+            {% endset %}
+        {% endif %}
     {% else %}
         {% do log("Unsupported database type: " ~ engine, info=True) %}
         {% set cleanup_query = "" %}

@@ -7,12 +7,13 @@ from pathlib import Path
 
 from .util import CIError, info, run, require_env
 
-PLATFORMS = ("bigquery", "snowflake", "redshift", "fabric")
+PLATFORMS = ("bigquery", "snowflake", "redshift", "fabric", "motherduck")
 _REQUIRED = {
     "bigquery": ("GCP_SA_SECRET",),
     "snowflake": ("SNOWFLAKE_PRIVATE_KEY", "SNOWFLAKE_PASSPHRASE"),
     "redshift": ("REDSHIFT_HOST", "REDSHIFT_PORT", "REDSHIFT_USER", "REDSHIFT_PASSWORD", "REDSHIFT_DATABASE"),
     "fabric": ("FABRIC_SERVER", "FABRIC_DATABASE", "FABRIC_PORT", "FABRIC_USER", "FABRIC_PASSWORD", "FABRIC_AUTHENTICATION"),
+    "motherduck": ("MOTHERDUCK_TOKEN", "MOTHERDUCK_DATABASE"),
 }
 
 _prepared: str | None = None

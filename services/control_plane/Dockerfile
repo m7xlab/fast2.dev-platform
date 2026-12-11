@@ -113,6 +113,8 @@ RUN uv pip install --system \
         # keeps the adapter aligned. See pyproject.toml for details.
         dbt-core==1.12.6 \
         dbt-bigquery==1.12.3 \
+        dbt-duckdb==1.11.1 \
+        duckdb==1.5.5 \
         "gitpython>=3.1.40" \
         "minio>=7.2.0" \
         "kubernetes_asyncio>=31.0.0" \

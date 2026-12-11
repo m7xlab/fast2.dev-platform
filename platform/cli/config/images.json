@@ -97,7 +97,7 @@
     },
     "modeling-code-server": {
       "repository": "docker.io/m7xlab/fast2dev-modeling-code-server",
-      "tag": "v4.145.2-1.0.0",
+      "tag": "v4.150.0-1.0.0",
       "path": "services/modeling/code-server"
     },
     "modeling-jupyterlab": {
@@ -114,6 +114,11 @@
       "repository": "docker.io/m7xlab/fast2dev-analysis-superset",
       "tag": "v6.1.0-1.0.0",
       "path": "services/analysis/superset"
+    },
+    "analysis-metabase": {
+      "repository": "docker.io/m7xlab/fast2dev-analysis-metabase",
+      "tag": "v0.65.6-1.0.0",
+      "path": "services/analysis/metabase"
     },
     "lightdash-init-job": {
       "repository": "docker.io/m7xlab/fast2dev-lightdash-init-job",

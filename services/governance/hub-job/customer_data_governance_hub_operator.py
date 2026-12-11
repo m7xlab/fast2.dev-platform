@@ -1124,6 +1124,9 @@ class DataGovernanceHubIngestionManager:
                 else:
                     logger.error(f"Failed to create Snowflake ingestion: {result.get('errors', 'Unknown error')}")
                     return False
+            elif self.data_replication_default_destination_type == "motherduck":
+                logger.info("DataHub has no MotherDuck ingestion source; warehouse metadata and lineage come from dbt ingestion. Skipping data warehouse ingestion.")
+                return True
             else:
                 logger.error(f"Unsupported data warehouse type: {self.data_replication_default_destination_type}")
                 return False

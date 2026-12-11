@@ -512,8 +512,10 @@ extraConfigMaps:
         dbt-core==1.12.7
         dbt-bigquery==1.12.4
         dbt-snowflake==1.12.5
+        dbt-duckdb==1.11.1
+        duckdb==1.5.5
         dbt-redshift==1.11.2
-        fast2dev-dbt-runner==1.0.0
+        fast2dev-dbt-runner==1.0.2
         acryl-datahub[dbt,datahub-rest]==1.9.0.2
         acryl-datahub-airflow-plugin==1.9.0.2
 
@@ -1749,6 +1751,8 @@ workers:
         emptyDir: {}
       - name: fabric
         emptyDir: {}
+      - name: motherduck
+        emptyDir: {}
       - name: data-warehouse-bigquery-secrets
         secret:
           secretName: data-warehouse-bigquery-secrets
@@ -1761,6 +1765,9 @@ workers:
       - name: data-warehouse-snowflake-secrets
         secret:
           secretName: data-warehouse-snowflake-secrets
+      - name: data-warehouse-motherduck-secrets
+        secret:
+          secretName: data-warehouse-motherduck-secrets
     # Mount additional volumes into workers pods. It can be templated like in the following example:
     #  extraVolumes:
     #    - name: my-templated-extra-volume
@@ -1795,6 +1802,10 @@ workers:
         mountPath: /fabric
         subPath: ""
         readOnly: false
+      - name: motherduck
+        mountPath: /motherduck
+        subPath: ""
+        readOnly: false
       - name: data-warehouse-bigquery-secrets
         mountPath: /fast2dev/secrets/bigquery
       - name: data-warehouse-fabric-secrets
@@ -1803,6 +1814,8 @@ workers:
         mountPath: /fast2dev/secrets/redshift
       - name: data-warehouse-snowflake-secrets
         mountPath: /fast2dev/secrets/snowflake
+      - name: data-warehouse-motherduck-secrets
+        mountPath: /fast2dev/secrets/motherduck
     # Mount additional volumes into workers pods. It can be templated like in the following example:
     #  extraVolumeMounts:
     #    - name: my-templated-extra-volume
@@ -2136,11 +2149,11 @@ scheduler:
     periodSeconds: 60
     command: ~
 
-  # Wait for at most 1 minute (6*10s) for the scheduler container to startup.
+  # Wait for at most 3 minutes (18*10s) for the scheduler container to startup.
   # LivenessProbe kicks in after the first successful startupProbe
   startupProbe:
     initialDelaySeconds: 0
-    failureThreshold: 6
+    failureThreshold: 18
     periodSeconds: 10
     timeoutSeconds: 60
     command: ~
@@ -2418,16 +2431,15 @@ createUserJob:
   # Command to use when running the create user job (templated).
   args:
     - |-
-      echo "Constructing airflow command..."
-      printf -v cmd "airflow users create -r %s -u %s -e %s -f %s -l %s -p %s" \
-      "{{ data_orchestration_basic_user_role }}" \
-      "${username}" \
-      "{{ data_services_admin_email }}" \
-      "{{ data_orchestration_basic_user_name }}" \
-      "{{ data_orchestration_basic_user_last_name }}" \
-      "${password}"
-      echo "Executing command: $cmd"
-      eval "$cmd"
+      airflow db check-migrations --migration-wait-timeout 600
+      echo "Creating Airflow user ${username}"
+      airflow users create \
+        -r "{{ data_orchestration_basic_user_role }}" \
+        -u "${username}" \
+        -e "{{ data_services_admin_email }}" \
+        -f "{{ data_orchestration_basic_user_name }}" \
+        -l "{{ data_orchestration_basic_user_last_name }}" \
+        -p "${password}"
 {%- raw %}
 
   # Annotations on the create user job pod (templated)
@@ -3063,7 +3075,7 @@ webserver:
     - name: airflow-config-pypi
       configMap:
         name: airflow-config-pypi
-{%- if cloud_provider == "self-managed" %}
+{%- if cloud_provider == "self-managed" and dns_provider == "coredns" %}
     - name: ca-certs
       csi:
         driver: csi.cert-manager.io
@@ -3078,7 +3090,7 @@ webserver:
       mountPath: "/opt/airflow/requirements.txt"
       subPath: requirements.txt
       readOnly: true
-{%- if cloud_provider == "self-managed" %}
+{%- if cloud_provider == "self-managed" and dns_provider == "coredns" %}
     - name: ca-certs
       mountPath: /etc/ssl/certs
       readOnly: false

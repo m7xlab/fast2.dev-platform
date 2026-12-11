@@ -87,6 +87,8 @@ keycloak:
 
 dwh:
   type: "{{ dwh_type }}"
+  database: "{{ dwh_database }}"
+  cloudProvider: "{{ cloud_provider }}"
 
 bq:
   auditEnabled: "{% if bq_audit == 'true' %}true{% else %}false{% endif %}"
@@ -156,10 +158,11 @@ iframeUrls:
   bi: "https://bi.{{ base }}/login/Fast2.Dev-SSO?next="
   grafana: "https://monitoring.{{ base }}"
   minioConsole: "https://rustfs.{{ base }}/rustfs/admin/v3/oidc/authorize/default"
-  argoWorkflows: "https://workflows.{{ base }}/oauth2/redirect?redirect=https://workflows.{{ base }}/workflows"
+  argoWorkflows: "https://workflows.{{ base }}/oauth2/redirect?redirect=https://workflows.{{ base }}/workflows/data-cicd-workflows"
   gitlab: "{{ data_model_repo_url[:-4] if data_model_repo_url.endswith('.git') else data_model_repo_url }}"
-  bigqueryConsole: "https://console.cloud.google.com/bigquery?project={{ bq_project_id }}"
-  gcpConsole: "https://console.cloud.google.com/welcome?project={{ project_id }}"
+  bigqueryConsole: "{% if dwh_type == 'bigquery' %}https://console.cloud.google.com/bigquery?project={{ bq_project_id }}{% endif %}"
+  gcpConsole: "{% if cloud_provider == 'gcp' %}https://console.cloud.google.com/welcome?project={{ project_id }}{% endif %}"
+  warehouseConsole: "{% if dwh_type == 'motherduck' %}https://app.motherduck.com/{% elif dwh_type == 'snowflake' %}https://app.snowflake.com/{% endif %}"
 
 flags:
   enableDbtInit: "true"

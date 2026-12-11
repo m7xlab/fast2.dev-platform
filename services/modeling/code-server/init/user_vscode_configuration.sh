@@ -43,6 +43,9 @@ if [ -f "$current_path/dbt_project.yml" ]; then
     # Run dbt deps inside the directory
     dbt deps 2>&1 > /dev/null
 
+    if [ ! -f profiles.yml ]; then
+    echo "⚠️  No profiles.yml in ${folder_name}; skipping dbt and Lightdash profile setup."
+    else
     # Create a new folder for profiles.yml file inside the .dbt folder and copy dev profile
     mkdir -p .dbt/
     cp profiles.yml .dbt/profiles.yml
@@ -57,6 +60,8 @@ if [ -f "$current_path/dbt_project.yml" ]; then
     elif [ "$type" = "redshift" ]; then
         /usr/local/bin/yqs eval -i '.[].outputs.dev.schema = "dev_" + env(GIT_BRANCH)' .dbt/profiles.yml
     elif [ "$type" = "fabric" ]; then
+        /usr/local/bin/yqs eval -i '.[].outputs.dev.schema = "dev_" + env(GIT_BRANCH)' .dbt/profiles.yml
+    elif [ "$type" = "duckdb" ]; then
         /usr/local/bin/yqs eval -i '.[].outputs.dev.schema = "dev_" + env(GIT_BRANCH)' .dbt/profiles.yml
     else
         /usr/local/bin/yqs eval -i '.[].outputs.dev.schema = "dev_" + env(GIT_BRANCH)' .dbt/profiles.yml
@@ -78,6 +83,8 @@ if [ -f "$current_path/dbt_project.yml" ]; then
         /usr/local/bin/yqs eval -i '.[].outputs.dev.schema = "dev_" + env(GIT_BRANCH)' .lightdash/profiles.yml
     elif [ "$type" = "fabric" ]; then
         /usr/local/bin/yqs eval -i '.[].outputs.dev.schema = "dev_" + env(GIT_BRANCH)' .lightdash/profiles.yml
+    elif [ "$type" = "duckdb" ]; then
+        /usr/local/bin/yqs eval -i '.[].outputs.dev.schema = "dev_" + env(GIT_BRANCH)' .lightdash/profiles.yml
     else
         /usr/local/bin/yqs eval -i '.[].outputs.dev.schema = "dev_" + env(GIT_BRANCH)' .lightdash/profiles.yml
     fi
@@ -95,6 +102,7 @@ if [ -f "$current_path/dbt_project.yml" ]; then
         if [ ! -f ".dbt/profiles.yml" ]; then
             echo "   - dbt profiles.yml is missing"
         fi
+    fi
     fi
 
     # Create a new folder for coder user settings.json file inside the .vscode folder
@@ -117,7 +125,7 @@ if [ -f "$current_path/dbt_project.yml" ]; then
     fi
 # Move back to the root of the repository
 else
-    echo "🛑 Attention: You are in the root folder of the projects. Please set the dbt project folder."
+    echo "📂 Open your dbt project folder to set up dbt profiles."
 fi
 
 echo "\n "
@@ -153,7 +161,10 @@ else
 fi
 
 echo "\n "
-type=$(/usr/local/bin/yqs eval '.[].[].[].type' profiles.yml | head -n 1)
+type="${DWH_TYPE:-}"
+if [ -z "$type" ] && [ -f profiles.yml ]; then
+    type=$(/usr/local/bin/yqs eval '.[].[].[].type' profiles.yml | head -n 1)
+fi
 # Check if GOOGLE_CLOUD is set to True
 # Initialize GOOGLE_CLOUD to True if not already set
 if [ "$type" = "bigquery" ]; then
@@ -203,8 +214,17 @@ if [ "$GOOGLE_CLOUD" = "True" ]; then
             echo "$output"
             ;;
     esac
-else
-    echo "Google Cloud integration is disabled. Skipping Google Cloud authentication checks."
+fi
+
+if [ "$type" = "duckdb" ] || [ "$type" = "motherduck" ]; then
+    echo "\n "
+    if [ -z "$MOTHERDUCK_TOKEN" ]; then
+        echo "🛠️  MotherDuck token not found for user ${JUPYTERHUB_USER%%@*}"
+        echo "✨ Please create a MotherDuck access token and export it in your terminal:"
+        echo "   👉 Run: export MOTHERDUCK_TOKEN=<TOKEN>"
+    else
+        echo "✅ MotherDuck token found for user ${JUPYTERHUB_USER%%@*}"
+    fi
 fi
 echo "\n "
 # Set env variable GIT_BRANCH for the user if not set.

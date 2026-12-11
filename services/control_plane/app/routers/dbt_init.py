@@ -31,7 +31,14 @@ logger = logging.getLogger("control_plane.dbt_init")
 router = APIRouter(prefix="/api/dbt/init", tags=["dbt-init"])
 
 
+def _uses_gcp_project() -> bool:
+    """A GCP project matters for a BigQuery warehouse or GCP-hosted workloads, whatever the other side is."""
+    return settings.platform_dwh == "bigquery" or settings.cloud_provider == "gcp"
+
+
 def _default_sa_email() -> str | None:
+    if settings.platform_dwh != "bigquery":
+        return None
     if settings.bq_sa_impersonate_email:
         return settings.bq_sa_impersonate_email
     if settings.bq_project_id:
@@ -51,9 +58,12 @@ async def platform_defaults(
     ops = snap["operators"]
     return PlatformDefaults(
         platform_dwh=settings.platform_dwh,
-        gcp_project_id=settings.bq_project_id,
-        gcp_project_region=settings.bq_region,
+        cloud_provider=settings.cloud_provider,
+        gcp_project_id=settings.bq_project_id if _uses_gcp_project() else None,
+        gcp_project_region=settings.bq_region if _uses_gcp_project() else None,
         gcp_project_sa_email=_default_sa_email(),
+        warehouse_database=settings.motherduck_database or None if settings.platform_dwh == "motherduck" else None,
+        workload_platforms=["Airflow", "Composer"] if settings.cloud_provider == "gcp" else ["Airflow"],
         data_model_repo_url=str(settings.data_model_repo_url),
         default_operator="bash" if bool(ops.get("bash", settings.feature_bash_operator)) else "k8s",
         default_namespace="data-orchestration",

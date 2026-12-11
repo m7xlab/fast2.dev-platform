@@ -16,7 +16,7 @@ Helpers shared across templates.
 {{- if .Values.warehouse -}}
   {{ .Values.warehouse }}
 {{- else -}}
-  {{- $map := dict "1" "bigquery" "2" "snowflake" "3" "redshift" "4" "fabric" "5" "postgres" -}}
+  {{- $map := dict "1" "bigquery" "2" "snowflake" "3" "redshift" "4" "fabric" "5" "postgres" "6" "motherduck" -}}
   {{- index $map .Values.warehouseCode | default "" -}}
 {{- end -}}
 {{- end -}}

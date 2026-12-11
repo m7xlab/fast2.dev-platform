@@ -725,14 +725,14 @@ function Wizard({ config, onClose }: { config: StreamingConfig; onClose: () => v
         {step === 3 && source && (
           <div className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
-              <Field label={`${sink.label} project`}>
+              <Field label={sink.project_label ?? `${sink.label} project`}>
                 <input className={cn(input, "text-muted-foreground")} value={sink.project} readOnly />
               </Field>
               <Field
-                label={source.has_schema ? "Dataset prefix" : "Dataset"}
+                label={source.has_schema ? `${sink.dataset_label ?? "Dataset"} prefix` : (sink.dataset_label ?? "Dataset")}
                 hint={
                   source.has_schema
-                    ? `One dataset per source schema, created automatically: ${datasets.slice(0, 3).join(", ")}${datasets.length > 3 ? ` and ${datasets.length - 3} more` : ""}`
+                    ? `One ${(sink.dataset_label ?? "dataset").toLowerCase()} per source schema, created automatically: ${datasets.slice(0, 3).join(", ")}${datasets.length > 3 ? ` and ${datasets.length - 3} more` : ""}`
                     : undefined
                 }
               >

@@ -25,9 +25,14 @@ podLabels:
   fast2dev: data-analysis-hub
 {%- endraw %}
 image:
+{%- if dwh_type == 'motherduck' %}
+  repository: docker.io/m7xlab/fast2dev-analysis-metabase
+  tag: "v0.65.6-1.0.0"
+{%- else %}
   repository: metabase/metabase
   # Overrides the image tag whose default is the chart appVersion.
   tag: "{{ bi_app_version | default('') }}"
+{%- endif %}
   command: []
   pullPolicy: IfNotPresent
   pullSecrets: []
@@ -113,7 +118,11 @@ timeZone: UTC
 emojiLogging: true
 colorLogging: true
 # javaOpts:
-# pluginsDirectory: /plugins
+{%- endraw %}
+{%- if dwh_type == 'motherduck' %}
+pluginsDirectory: /plugins
+{%- endif %}
+{%- raw %}
 # siteUrl:
 
 session:
@@ -123,7 +132,9 @@ session:
   # cookieSameSite:
 
 # specify init containers, e.g. for module download
+{%- endraw %}
 extraInitContainers: []
+{%- raw %}
 #  - name: download-modules
 #    image: "curlimages/curl:7.70.0"
 #    imagePullPolicy: "IfNotPresent"
@@ -139,7 +150,7 @@ extraInitContainers: []
 #                  https://github.com/dacort/metabase-athena-driver/releases/download/v1.1.0/athena.metabase-driver.jar
 
 {%- endraw %}
-{%- if cloud_provider == "self-managed" %}
+{%- if cloud_provider == "self-managed" and dns_provider == "coredns" %}
 extraVolumes:
   - name: ca-certs
     csi:
@@ -152,19 +163,24 @@ extraVolumes:
         #csi.cert-manager.io/fs-group: "1000"
         # Important: This enables trust mode specifically
         csi.cert-manager.io/mount-as: trusted-ca
+  - name: plugins
+    emptyDir: {}
 extraVolumeMounts:
   - name: ca-certs
     mountPath: /etc/ssl/certs
     readOnly: false
+  - name: plugins
+    mountPath: /plugins
+    readOnly: false
 {%- else %}
-extraVolumeMounts: []
-#  - name: plugins
-#    mountPath: /plugins
-#    readOnly: false
+extraVolumeMounts:
+  - name: plugins
+    mountPath: /plugins
+    readOnly: false
 
-extraVolumes: []
-#  - name: plugins
-#    emptyDir: {}
+extraVolumes:
+  - name: plugins
+    emptyDir: {}
 {%- endif %}
 {%- raw %}
 
@@ -325,6 +341,13 @@ awsEKS:
 extraEnv:
  - name: MB_CHECK_FOR_UPDATES
    value: "false"
+{%- if dwh_type == 'motherduck' %}
+ - name: MOTHERDUCK_TOKEN
+   valueFrom:
+     secretKeyRef:
+       name: data-warehouse-motherduck-secrets
+       key: MOTHERDUCK_TOKEN
+{%- endif %}
  - name: MB_ADMIN_EMAIL
    value: "{{ bi_admin_email }}"
  - name: MAX_SESSION_AGE

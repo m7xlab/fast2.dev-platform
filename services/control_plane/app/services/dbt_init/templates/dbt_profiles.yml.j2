@@ -202,4 +202,23 @@
       authentication: ActiveDirectoryPassword
       user: {% raw %}"{{ env_var('FABRIC_USER') }}"{% endraw %}
       password: {% raw %}"{{ env_var('FABRIC_PASSWORD') }}"{% endraw %}
+{%- elif data_warehouse_platform is defined and (data_warehouse_platform | length > 0) and data_warehouse_platform == 'motherduck' %}
+{{- dbt_project_name }}:
+  target: sa
+  outputs:
+    sa:
+      type: duckdb
+      path: "md:{{ motherduck_database }}"
+      schema: {{ motherduck_schema | default('main', true) }}
+      threads: 10
+    test:
+      type: duckdb
+      path: "md:{{ motherduck_database }}"
+      schema: {% raw %}"e2e_test_{{ modules.re.sub('[^a-zA-Z0-9]', '_', env_var('GIT_BRANCH').lower()) }}"{% endraw %}
+      threads: 10
+    dev:
+      type: duckdb
+      path: "md:{{ motherduck_database }}"
+      schema: {% raw %}"dev_{{ modules.re.sub('[^a-zA-Z0-9]', '_', env_var('GIT_BRANCH').lower()) }}"{% endraw %}
+      threads: 10
 {%- endif %}

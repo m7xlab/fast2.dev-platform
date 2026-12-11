@@ -16,6 +16,8 @@ import types
 import unittest
 from unittest import mock
 
+import pytest
+
 from cli.cert_providers import (
     ALL_PROVIDERS,
     LETSENCRYPT_CLOUDFLARE,
@@ -162,3 +164,53 @@ class TestCollectCertManagerConfig(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _cert_manager_module():
+    import importlib.util
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[1] / "deployers/services/infra_services/2.0_cert_manager.py"
+    spec = importlib.util.spec_from_file_location("cert_manager_deployer_mod", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize("provider,expected", [("selfsigned", True), ("letsencrypt-cloudflare", False)])
+def test_self_managed_installs_the_csi_driver_for_selfsigned_certs(provider, expected):
+    from unittest import mock
+    module = _cert_manager_module()
+    deployer = module.CertManager.__new__(module.CertManager)
+    deployer.__dict__.update(
+        cloud_provider="self-managed", cert_provider=provider, customer="acme", domain_name="example.com",
+        namespace="cert-manager", chart_repo_name="jetstack", chart_repo="https://charts.jetstack.io",
+        deployment_name="cert-manager", chart_name="jetstack/cert-manager", chart_version="v1",
+        values_path="v.yaml", csi_driver_deployment_name="cert-manager-csi-driver",
+        csi_driver_chart_name="jetstack/cert-manager-csi-driver", csi_driver_chart_version="v0.10.2",
+        csi_driver_values_path="csi.yaml", deployment_environment="infrastructure", app_name="cert-manager",
+        metadata_collector=mock.Mock(), state=None,
+    )
+    with mock.patch.object(deployer, "_publish_cert_secrets_to_vault", create=True), \
+            mock.patch.object(deployer, "render_values_file", create=True), \
+            mock.patch.object(deployer, "get_deployed_app_version", create=True, return_value="v1"), \
+            mock.patch.object(deployer, "deploy_service", create=True) as deploy:
+        deployer.run()
+    names = [c.kwargs["deployment_name"] for c in deploy.call_args_list]
+    assert ("cert-manager-csi-driver" in names) is expected
+
+
+def test_selfsigned_creates_the_ca_issuer_the_charts_reference():
+    import jinja2
+    import yaml
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "charts/infra_services_charts/cert_manager/template_values_extra.yaml").read_text()
+    rendered = yaml.safe_load(jinja2.Environment(
+        undefined=jinja2.ChainableUndefined, autoescape=jinja2.select_autoescape(default_for_string=False, default=False),
+    ).from_string(source).render(
+        cert_provider="selfsigned", customer="acme", raw_namespace="cert-manager"))
+    by = {(m["kind"], m["metadata"]["name"]): m for m in rendered["manifests"]}
+    ca = by[("Certificate", "acme-root-ca")]
+    assert ca["spec"]["isCA"] is True and ca["metadata"]["namespace"] == "cert-manager"
+    assert ca["spec"]["issuerRef"]["name"] == "acme-selfsigned-issuer"
+    assert by[("ClusterIssuer", "acme-ca-issuer")]["spec"]["ca"]["secretName"] == "acme-root-ca"

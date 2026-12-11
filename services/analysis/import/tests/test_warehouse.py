@@ -46,3 +46,38 @@ def test_prepare_snowflake_writes_key(tmp_path, monkeypatch):
     import os
 
     assert os.environ["SNOWSQL_PRIVATE_KEY_PASSPHRASE"] == "pw"
+
+
+def test_prepare_motherduck(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_WAREHOUSE_PLATFORM", "motherduck")
+    monkeypatch.setenv("MOTHERDUCK_TOKEN", "tok")
+    monkeypatch.setenv("MOTHERDUCK_DATABASE", "analytics")
+    assert warehouse.prepare(tmp_path) == "motherduck"
+
+
+def test_prepare_motherduck_requires_token(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_WAREHOUSE_PLATFORM", "motherduck")
+    monkeypatch.setenv("MOTHERDUCK_DATABASE", "analytics")
+    with pytest.raises(BIError, match="MOTHERDUCK_TOKEN"):
+        warehouse.prepare(tmp_path)
+
+
+def test_superset_motherduck_payload(monkeypatch):
+    from fast2dev_bi.superset.warehouse import connection_payload
+
+    monkeypatch.setenv("DATA_WAREHOUSE_PLATFORM", "motherduck")
+    monkeypatch.setenv("MOTHERDUCK_TOKEN", "a.b/c")
+    monkeypatch.setenv("MOTHERDUCK_DATABASE", "fallback")
+    payload = connection_payload("analytics")
+    assert payload["engine"] == "motherduck"
+    assert payload["sqlalchemy_uri"] == "duckdb:///md:analytics"
+    assert connection_payload("")["sqlalchemy_uri"] == "duckdb:///md:fallback"
+
+
+def test_superset_motherduck_missing_database(monkeypatch):
+    from fast2dev_bi.superset.warehouse import connection_payload
+
+    monkeypatch.setenv("DATA_WAREHOUSE_PLATFORM", "motherduck")
+    monkeypatch.delenv("MOTHERDUCK_DATABASE", raising=False)
+    with pytest.raises(BIError, match="MOTHERDUCK_DATABASE"):
+        connection_payload("")

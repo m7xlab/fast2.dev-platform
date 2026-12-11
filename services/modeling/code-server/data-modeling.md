@@ -85,6 +85,13 @@ Lightdash CLI provides command-line tools for dbt development with features like
    gcloud auth application-default login
    ```
 
+   Example: MotherDuck
+   ```bash
+   # Authentication config
+   export MOTHERDUCK_TOKEN=<TOKEN>
+   duckdb -c "ATTACH 'md:'; SHOW DATABASES;"
+   ```
+
 ## 5. Clean Up Initial dbt Project Files
 
 1. **Edit `dbt_project.yml`**: Remove the line under the `models:` key referencing the default dbt-core initiated examples. This line typically looks like `models: <your_project>`. Use the VS Code file explorer to find the file, then edit the contents and save.

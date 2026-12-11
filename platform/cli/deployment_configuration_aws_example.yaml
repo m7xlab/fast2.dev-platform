@@ -38,7 +38,7 @@ infrastructure_deployment:
 # Secrets Configuration (Phase 2)
 secrets:
   data_analysis_platform: "*lightdash"  # * Options: lightdash, superset, metabase
-  data_warehouse_platform: "bigquery"  # * Options: bigquery, snowflake, redshift
+  data_warehouse_platform: "bigquery"  # * Options: bigquery, snowflake, redshift, motherduck
   orchestrator_platform: "*Airflow"  # * Options: Airflow, Composer
   git_provider: "*fast2dev"  # * Options: github, gitlab, bitbucket, fast2dev
   dag_repo_url: "*https://github.com/mycompany/data-orchestration-dags.git"
@@ -76,6 +76,9 @@ secrets:
   # redshift_database: "analytics"
   # redshift_user: "fast2dev"
   # redshift_password: "your-redshift-password"
+  # MotherDuck (when data_warehouse_platform is "motherduck")
+  # motherduck_database: "analytics"
+  # motherduck_token: "your-motherduck-token"
 
 # Repository Configuration (Phase 3)
 repositories:

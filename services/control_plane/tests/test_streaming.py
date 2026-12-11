@@ -532,3 +532,36 @@ def test_job_reads_the_first_load_in_large_chunks_with_a_long_checkpoint_timeout
     assert job["source"][0]["snapshot.split.size"] == 100000
     assert job["source"][0]["snapshot.fetch.size"] == 5000
     assert job["env"]["checkpoint.timeout"] == 600000
+
+
+def test_motherduck_job_appends_through_the_duckdb_jdbc_sink(monkeypatch):
+    monkeypatch.setattr(settings, "motherduck_database", "analytics")
+    src = connectors.normalize_source("postgresql", PG["source"], "orders_cdc")
+    sink = connectors.SINKS["motherduck"].normalize({"dataset": "raw_shop", "table_prefix": "cdc_"})
+    assert sink == {"project": "analytics", "dataset": "raw_shop", "table_prefix": "cdc_", "write_mode": "append"}
+    job = connectors.build_job(
+        name="orders_cdc", source_type="postgresql", source=src, sink_type="motherduck",
+        sink={**sink, "dataset_per_schema": True}, credentials={"username": "u", "password": "p"},
+    )
+    md = job["sink"][0]
+    assert md["plugin_name"] == "Jdbc"
+    assert md["url"] == "jdbc:duckdb:md:analytics"
+    assert md["driver"] == "org.duckdb.DuckDBDriver"
+    assert md["table"] == "raw_shop_${schema_name}.cdc_${table_name}"
+    assert md["enable_upsert"] is False
+    assert md["data_save_mode"] == "APPEND_DATA"
+    assert "token" not in str(md).lower()
+    assert md["plugin_input"] == [job["transform"][1]["plugin_output"]]
+
+
+@pytest.mark.parametrize("cfg", [{"write_mode": "upsert"}, {"project": "bad name"}, {"dataset": "a-b"}])
+def test_motherduck_sink_rejects_upsert_and_bad_names(monkeypatch, cfg):
+    monkeypatch.setattr(settings, "motherduck_database", "analytics")
+    with pytest.raises(connectors.InvalidPipeline):
+        connectors.SINKS["motherduck"].normalize(cfg)
+
+
+def test_motherduck_sink_needs_a_database(monkeypatch):
+    monkeypatch.setattr(settings, "motherduck_database", "")
+    with pytest.raises(connectors.InvalidPipeline, match="database"):
+        connectors.SINKS["motherduck"].normalize({})

@@ -60,6 +60,12 @@ def test_warehouse_name_form(monkeypatch: pytest.MonkeyPatch) -> None:
     assert s.warehouse is Warehouse.BIGQUERY
 
 
+def test_warehouse_motherduck_name_form(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATA_WAREHOUSE_PLATFORM", "MotherDuck")
+    s = Settings(_env_file=None)
+    assert s.warehouse is Warehouse.MOTHERDUCK
+
+
 def test_legacy_dbt_project_name_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DBT_PROJECT_NAME", "acme_dw")
     s = Settings(_env_file=None)

@@ -87,6 +87,15 @@ def connection_payload(database_name: str, *, location: str | None = None) -> di
             "engine": "mssql",
             "configuration_method": "sqlalchemy_form",
         }
+    if dwh == "motherduck":
+        db_name = (database_name or "").strip() or os.getenv("MOTHERDUCK_DATABASE")
+        if not db_name:
+            raise BIError("missing required MotherDuck environment variables: MOTHERDUCK_DATABASE")
+        return {
+            "sqlalchemy_uri": f"duckdb:///md:{db_name}",
+            "engine": "motherduck",
+            "configuration_method": "sqlalchemy_form",
+        }
     raise BIError(f"unsupported warehouse type: {dwh}")
 
 

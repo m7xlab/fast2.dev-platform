@@ -22,10 +22,12 @@ class DataWarehouseSecretsManager:
         "2": "snowflake",
         "3": "redshift",
         "4": "fabric",
+        "6": "motherduck",
         "bigquery": "bigquery",
         "snowflake": "snowflake",
         "redshift": "redshift",
-        "fabric": "fabric"
+        "fabric": "fabric",
+        "motherduck": "motherduck"
     }
     
     def __new__(cls, *args, **kwargs):
@@ -74,6 +76,10 @@ class DataWarehouseSecretsManager:
                 "FABRIC_DATABASE": None,
                 "FABRIC_PORT": None,
                 "FABRIC_AUTHENTICATION": None
+            },
+            "motherduck": {
+                "MOTHERDUCK_TOKEN": None,
+                "MOTHERDUCK_DATABASE": None
             }
         }
         self._current_warehouse_type = None
@@ -299,6 +305,40 @@ class DataWarehouseSecretsManager:
             self._log_error(f"Failed to setup Fabric secrets: {str(e)}")
             raise
     
+    def _setup_motherduck(self) -> None:
+        """Configure MotherDuck secrets"""
+        try:
+            if not self._setup_logged:
+                self._log_debug("Setting up MotherDuck secrets")
+            
+            # Create a writable directory for MotherDuck secrets
+            motherduck_dir = Path("/motherduck") / "secrets"
+            motherduck_dir.mkdir(parents=True, exist_ok=True)
+            
+            required_vars = ["MOTHERDUCK_TOKEN", "MOTHERDUCK_DATABASE"]
+            missing_vars = []
+            
+            for var in required_vars:
+                secret_path = Path(self.secrets_base_path) / "motherduck" / var
+                if secret_path.exists():
+                    # Store lock file in the writable motherduck directory
+                    lock_path = motherduck_dir / f"{var}.lock"
+                    with FileLock(str(lock_path)):
+                        value = self._read_secret(str(secret_path))
+                        self._warehouse_env_vars["motherduck"][var] = value
+                else:
+                    missing_vars.append(var)
+                    
+            if missing_vars:
+                raise ValueError(f"Missing required MotherDuck secrets: {', '.join(missing_vars)}")
+            
+            if not self._setup_logged:
+                self._log_debug("Successfully set up MotherDuck secrets")
+            
+        except Exception as e:
+            self._log_error(f"Failed to setup MotherDuck secrets: {str(e)}")
+            raise
+    
     def setup_secrets(self, warehouse_type: str) -> None:
         """
         Set up secrets for the specified warehouse type.
@@ -316,7 +356,8 @@ class DataWarehouseSecretsManager:
             'bigquery': self._setup_bigquery,
             'snowflake': self._setup_snowflake,
             'redshift': self._setup_redshift,
-            'fabric': self._setup_fabric
+            'fabric': self._setup_fabric,
+            'motherduck': self._setup_motherduck
         }
 
         setup_func = setup_functions.get(warehouse_type.lower())
@@ -479,6 +520,17 @@ class DataWarehouseSecretsManager:
             for var in ["FABRIC_USER", "FABRIC_PASSWORD", "FABRIC_SERVER", 
                        "FABRIC_DATABASE", "FABRIC_PORT", "FABRIC_AUTHENTICATION"]:
                 secret_path = Path(self.secrets_base_path) / "fabric" / var
+                if secret_path.exists():
+                    env_vars[var] = self._read_secret(str(secret_path))
+                    self._log_debug(f"Read {var} from {secret_path}")
+                else:
+                    self._log_warning(f"Secret not found at {secret_path}")
+            return env_vars
+            
+        elif self._current_warehouse_type == 'motherduck':
+            env_vars = {}
+            for var in ["MOTHERDUCK_TOKEN", "MOTHERDUCK_DATABASE"]:
+                secret_path = Path(self.secrets_base_path) / "motherduck" / var
                 if secret_path.exists():
                     env_vars[var] = self._read_secret(str(secret_path))
                     self._log_debug(f"Read {var} from {secret_path}")

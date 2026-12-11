@@ -45,7 +45,7 @@ class DbtCliHook(BaseHook):
     :type output_encoding: str
     :param verbose: The operator will log verbosely to the Airflow logs
     :type verbose: bool
-    :param warehouse_type: The type of data warehouse to use (bigquery, snowflake, redshift, fabric)
+    :param warehouse_type: The type of data warehouse to use (bigquery, snowflake, redshift, fabric, motherduck)
     :type warehouse_type: str
     :param debug: If `True`, enables debug logging
     :type debug: bool
@@ -66,7 +66,8 @@ class DbtCliHook(BaseHook):
         "1": "bigquery",
         "2": "snowflake",
         "3": "redshift",
-        "4": "fabric"
+        "4": "fabric",
+        "6": "motherduck"
     }
 
     def __init__(self,

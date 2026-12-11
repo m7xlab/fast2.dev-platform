@@ -11,9 +11,13 @@ CTX = dict(customer="acme", customer_root_domain="acme.example.com", namespace="
            cloud_provider="gcp", project_id="p", size={}, platform_environment="development")
 
 
-def _render(path):
-    env = jinja2.Environment(loader=jinja2.FileSystemLoader(str(PLATFORM_DIR)), undefined=jinja2.ChainableUndefined)
-    return yaml.safe_load(env.get_template(path).render(CTX))
+NO_ESCAPE = jinja2.select_autoescape(default_for_string=False, default=False)
+
+
+def _render(path, **ctx):
+    env = jinja2.Environment(loader=jinja2.FileSystemLoader(str(PLATFORM_DIR)), undefined=jinja2.ChainableUndefined,
+                             autoescape=NO_ESCAPE)
+    return yaml.safe_load(env.get_template(path).render({**CTX, **ctx}))
 
 
 def test_traefik_dashboard_disabled_metrics_kept():
@@ -81,3 +85,33 @@ def test_control_plane_theme_bridge_covers_the_stackgres_host():
     assert "      - stackgres.{{ base }}" in bridge.splitlines()
     sg_hosts = [rule["host"] for doc in _render(f"{SG}/template_values_extra.yaml")["manifests"] if doc["kind"] == "Ingress" for rule in doc["spec"]["rules"]]
     assert "stackgres.acme.example.com" in sg_hosts
+
+
+def _render_traefik(**ctx):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("traefik_lb", PLATFORM_DIR / "deployers/services/infra_services/4.0_traefik_lb.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    source = (PLATFORM_DIR / "charts/infra_services_charts/traefik_lb/template_values.yaml").read_text()
+    source = module.TraefikIngress._escape_helm_template_syntax(source)
+    return yaml.safe_load(jinja2.Environment(undefined=jinja2.ChainableUndefined, autoescape=NO_ESCAPE).from_string(source).render({**CTX, **ctx}))
+
+
+def test_traefik_self_managed_requests_the_configured_ip():
+    spec = _render_traefik(cloud_provider="self-managed", loadBalancerIP="10.0.0.5")["service"]["spec"]
+    assert spec["loadBalancerIP"] == "10.0.0.5"
+    gcp = _render_traefik(cloud_provider="gcp", loadBalancerIP="34.1.1.1", loadBalancerIPName="p-traefik-ext-ip")
+    assert "loadBalancerIP" not in gcp["service"]["spec"]
+    assert gcp["service"]["annotations"] == {"networking.gke.io/load-balancer-ip-addresses": "p-traefik-ext-ip"}
+
+
+def test_external_dns_no_dns_uses_the_inmemory_provider():
+    tpl = "charts/infra_services_charts/external_dns/template_values.yaml"
+    assert _render(tpl, dns_provider="none")["provider"]["name"] == "inmemory"
+    assert _render(tpl, dns_provider="cloudflare")["provider"]["name"] == "cloudflare"
+
+
+def test_stackgres_init_script_keeps_a_fixed_id_so_reapplies_do_not_rerun_it():
+    manifests = _render(f"{SG}/template_values_extra.yaml")["manifests"]
+    script = next(m for m in manifests if m["kind"] == "SGScript")
+    assert [(s["id"], s["name"]) for s in script["spec"]["scripts"]] == [(0, "init-databases")]

@@ -277,12 +277,13 @@ def missing_source_freshness(graph: ManifestGraph) -> "list[dict]":
         if path in seen_paths:
             continue
         seen_paths.add(path)
-        freshness = src.get("freshness") or {}
-        tables = src.get("tables") or []
-        table_freshness = any((t or {}).get("freshness") for t in tables if isinstance(t, dict))
-        loaded_at = any(
-            (t or {}).get("loaded_at_field") for t in tables if isinstance(t, dict)
-        )
+        def _cfg(node: dict, key: str):
+            return node.get(key) or (node.get("config") or {}).get(key)
+
+        freshness = _cfg(src, "freshness") or {}
+        tables = [t for t in (src.get("tables") or []) if isinstance(t, dict)]
+        table_freshness = any(_cfg(t, "freshness") for t in tables)
+        loaded_at = any(_cfg(t, "loaded_at_field") for t in tables)
         if not freshness and not table_freshness and not loaded_at:
             out.append(
                 finding(

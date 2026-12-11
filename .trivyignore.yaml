@@ -9,3 +9,8 @@ secrets:
       - /usr/src/fast2dev_tenant/utils/templates/dry_run/gcp_sa.json
       - platform/utils/templates/dry_run/gcp_sa.json
     statement: dry-run fixture with placeholder values only
+  - id: azure-storage-account-key
+    paths:
+      - /opt/code-server/extensions/altimateai.vscode-altimate-mcp-server-*/dist/extension.js
+      - /opt/code-server/extensions/altimateai.vscode-altimate-mcp-server-*/dist/datamate-cli.js
+    statement: public Azurite emulator key (devstoreaccount1) bundled in the Azure SDK

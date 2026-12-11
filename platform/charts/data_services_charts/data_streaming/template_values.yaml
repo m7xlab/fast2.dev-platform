@@ -13,6 +13,12 @@ env:
 {%- if dwh_type == "bigquery" %}
   - name: GOOGLE_APPLICATION_CREDENTIALS
     value: /var/secrets/bigquery/key.json
+{%- elif dwh_type == "motherduck" %}
+  - name: MOTHERDUCK_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: data-streaming-sink-motherduck
+        key: MOTHERDUCK_TOKEN
 {%- endif %}
 
 rest:

@@ -215,11 +215,13 @@ class DbtManifestParser:
                 "2": "snowflake",
                 "3": "redshift",
                 "4": "fabric",
+                "6": "motherduck",
                 # String to string mapping (case-insensitive)
                 "bigquery": "bigquery",
                 "snowflake": "snowflake",
                 "redshift": "redshift",
-                "fabric": "fabric"
+                "fabric": "fabric",
+                "motherduck": "motherduck"
             }
 
             # Convert input to lowercase if it's a string

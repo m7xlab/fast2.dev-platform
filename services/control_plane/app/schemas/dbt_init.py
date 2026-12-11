@@ -63,6 +63,9 @@ class DbtOperatorBase(_Base):
     fabric_database: Optional[str] = Field(default=None, max_length=255)
     fabric_schema: Optional[str] = Field(default=None, max_length=255)
 
+    motherduck_database: Optional[str] = Field(default=None, max_length=255)
+    motherduck_schema: Optional[str] = Field(default=None, max_length=255)
+
     project_level: str = Field(..., max_length=32)
     workload_platform: str = Field(..., max_length=32)
 
@@ -228,6 +231,8 @@ class InitOutput(BaseModel):
 
 class PlatformDefaults(BaseModel):
     platform_dwh: str
+    cloud_provider: str = ""
+    warehouse_database: Optional[str] = None
     gcp_project_id: Optional[str] = None
     gcp_project_region: Optional[str] = None
     gcp_project_sa_email: Optional[str] = None
@@ -238,3 +243,4 @@ class PlatformDefaults(BaseModel):
     project_levels: list[str] = Field(default_factory=lambda: list(PROJECT_LEVEL_VALUES))
     workload_platforms: list[str] = Field(default_factory=lambda: list(WORKLOAD_PLATFORM_VALUES))
     schedules: list[str] = Field(default_factory=lambda: sorted(PREDEFINED_SCHEDULES))
+    schedule_cron_allowed: bool = True

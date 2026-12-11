@@ -8,6 +8,7 @@ from typing import Mapping, Optional
 log = logging.getLogger(__name__)
 
 RESULT_COMMANDS = ("run", "test", "build")
+DATAHUB_PLATFORMS = {"motherduck": "duckdb"}
 
 
 def _enabled(env: Mapping[str, str]) -> bool:
@@ -16,6 +17,7 @@ def _enabled(env: Mapping[str, str]) -> bool:
 
 def build_recipe(target_dir: str, env: Mapping[str, str]) -> dict:
     project = env.get("DBT_PROJECT_NAME") or "dbt"
+    platform = (env.get("DATA_WAREHOUSE_PLATFORM") or "bigquery").lower()
     sink = {"server": env["DATAHUB_GMS_URL"]}
     if env.get("DATAHUB_GMS_TOKEN"):
         sink["token"] = env["DATAHUB_GMS_TOKEN"]
@@ -26,7 +28,7 @@ def build_recipe(target_dir: str, env: Mapping[str, str]) -> dict:
             "config": {
                 "manifest_path": os.path.join(target_dir, "manifest.json"),
                 "run_results_paths": [os.path.join(target_dir, "run_results.json")],
-                "target_platform": (env.get("DATA_WAREHOUSE_PLATFORM") or "bigquery").lower(),
+                "target_platform": DATAHUB_PLATFORMS.get(platform, platform),
                 "env": env.get("DATAHUB_ENV") or "PROD",
                 "convert_column_urns_to_lowercase": True,
                 "entities_enabled": {

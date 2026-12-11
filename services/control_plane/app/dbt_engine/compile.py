@@ -281,6 +281,21 @@ def _wire_gcp_sa(env: dict[str, str], home: Path, project_name: str) -> None:
         )
 
 
+def _wire_motherduck_token(env: dict[str, str]) -> None:
+    """Export the mounted ``MOTHERDUCK_TOKEN`` for dbt-duckdb if not already set."""
+    if env.get("MOTHERDUCK_TOKEN"):
+        return
+    secrets_dir = os.getenv("MOTHERDUCK_SECRETS_DIR") or "/fast2dev/secrets/motherduck"
+    token_file = Path(secrets_dir) / "MOTHERDUCK_TOKEN"
+    try:
+        token = token_file.read_text(encoding="utf-8").strip()
+    except OSError:
+        return
+    if token:
+        env["MOTHERDUCK_TOKEN"] = token
+        os.environ["MOTHERDUCK_TOKEN"] = token
+
+
 def _run_subprocess(
     cmd: list[str],
     *,
@@ -318,6 +333,7 @@ def _run_subprocess(
     # stale empty ``~/.dbt`` profiles dir from an earlier step.
     os.environ["DBT_PROFILES_DIR"] = str(profiles_dir)
     _wire_gcp_sa(env, home, project_name)
+    _wire_motherduck_token(env)
     _log.info(
         "[%s] running: %s (cwd=%s, profiles_dir=%s)",
         stage,
@@ -599,6 +615,7 @@ def run_dbt_steps(
     # ``os.environ`` directly (it does NOT inherit the local ``env``
     # mapping).
     _wire_gcp_sa(env, home, project_name or project_dir.name)
+    _wire_motherduck_token(env)
 
     results: list[DbtStepResult] = []
     # Try dbtRunner first. It is the in-process path; the subprocess

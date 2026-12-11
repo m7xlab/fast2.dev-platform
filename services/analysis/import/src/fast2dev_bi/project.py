@@ -136,6 +136,13 @@ class Project:
         if cfg.get("role"):
             os.environ.setdefault("SNOWFLAKE_ROLE", str(cfg["role"]))
 
+    def export_motherduck_from_profile(self) -> None:
+        path = str(self.target_config().get("path") or "")
+        if path.startswith("md:"):
+            database = path[len("md:"):].split("?", 1)[0]
+            if database:
+                os.environ.setdefault("MOTHERDUCK_DATABASE", database)
+
     def target_path(self) -> Path:
         cfg = yaml.safe_load(self.dbt_project_path.read_text()) or {}
         return self.path / (cfg.get("target-path") or "target")

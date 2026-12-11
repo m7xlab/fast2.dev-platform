@@ -14,6 +14,6 @@ trap 'catch $? $LINENO' EXIT
 
 docker buildx build . \
   --pull \
-  --tag docker.io/m7xlab/fast2dev-modeling-code-server:v4.145.2-1.0.0 \
+  --tag docker.io/m7xlab/fast2dev-modeling-code-server:v4.150.0-1.0.0 \
   --platform linux/amd64 \
   --push

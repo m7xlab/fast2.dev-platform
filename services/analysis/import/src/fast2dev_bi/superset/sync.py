@@ -12,8 +12,11 @@ from .tables import databases_and_schemas, tables_from_manifest
 
 def sync(project: Project) -> None:
     creds = require_env("SUPERSET_BASE_URL", "SUPERSET_USER", "SUPERSET_USER_PASSWORD")
-    if os.environ.get("DATA_WAREHOUSE_PLATFORM", "").lower() == "snowflake":
+    dwh = os.environ.get("DATA_WAREHOUSE_PLATFORM", "").lower()
+    if dwh == "snowflake":
         project.export_snowflake_from_profile()
+    elif dwh == "motherduck":
+        project.export_motherduck_from_profile()
     project.run_empty()
     project.docs_generate()
 

@@ -39,6 +39,8 @@ WAREHOUSE_CONFIG_KEYS = (
     "redshift_database",
     "redshift_user",
     "redshift_password",
+    "motherduck_token",
+    "motherduck_database",
 )
 
 FINOPS_CONFIG_KEYS = (

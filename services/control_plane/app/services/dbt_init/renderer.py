@@ -70,6 +70,8 @@ def _safe_context(context: dict[str, Any]) -> dict[str, Any]:
         "redshift_schema": "",
         "fabric_database": "",
         "fabric_schema": "",
+        "motherduck_database": "",
+        "motherduck_schema": "",
         "cluster_name": "",
         "cluster_zone": "",
         "cluster_node_count": "",
@@ -83,7 +85,7 @@ def _safe_context(context: dict[str, Any]) -> dict[str, Any]:
     for k, v in defaults.items():
         ctx.setdefault(k, v)
     dwh = (ctx.get('data_warehouse_platform') or 'bigquery').lower()
-    ctx['warehouse_dialect'] = {'bigquery':'bigquery','snowflake':'snowflake','redshift':'redshift','fabric':'tsql'}.get(dwh, 'bigquery')
+    ctx['warehouse_dialect'] = {'bigquery':'bigquery','snowflake':'snowflake','redshift':'redshift','fabric':'tsql','motherduck':'duckdb'}.get(dwh, 'bigquery')
     return ctx
 
 

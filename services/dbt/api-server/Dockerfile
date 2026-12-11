@@ -2,7 +2,7 @@
 # Multi-stage build for the dbt API server.
 #
 # Build args:
-#   ADAPTERS  - which dbt adapter extras to install (default: all five).
+#   ADAPTERS  - which dbt adapter extras to install (default: all six).
 #               Set to a space-separated list, e.g.:
 #               --build-arg ADAPTERS="snowflake bigquery"
 #               to produce a slim image carrying only the adapters the
@@ -78,7 +78,7 @@ COPY --from=builder /build/dist/*.whl /tmp/dist/
 ARG ADAPTERS=all
 RUN pip install --no-cache-dir /tmp/dist/*.whl \
         $(case "${ADAPTERS}" in \
-            all) echo 'dbt-bigquery==1.12.0 dbt-snowflake==1.12.0 dbt-redshift==1.11.1 dbt-fabric==1.11.1 dbt-postgres==1.11.0' ;; \
+            all) echo 'dbt-bigquery==1.12.0 dbt-snowflake==1.12.0 dbt-redshift==1.11.1 dbt-fabric==1.11.1 dbt-postgres==1.11.0 dbt-duckdb==1.11.1 duckdb==1.5.5' ;; \
             *) echo "${ADAPTERS}" ;; \
           esac) \
  && rm -rf /tmp/dist

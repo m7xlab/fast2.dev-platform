@@ -193,4 +193,22 @@ extraObjects:
         remoteRef:
           key: "data-platform-runner/gcp-cloud-dwh-service-accounts"
           property: DATA_STREAMING_GCP_SA_SECRET
+{%- elif dwh_type == "motherduck" %}
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-streaming-sink-motherduck
+    namespace: "{{ namespace }}"
+  spec:
+    refreshInterval: 15s
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-streaming-sink-motherduck
+    data:
+      - secretKey: MOTHERDUCK_TOKEN
+        remoteRef:
+          key: "data-platform-runner/motherduck-cloud-dwh-service-accounts"
+          property: MOTHERDUCK_TOKEN
 {%- endif %}

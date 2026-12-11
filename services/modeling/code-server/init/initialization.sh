@@ -15,78 +15,48 @@ find /home/coder/.ssh -maxdepth 1 -type f ! -name '*.pub' ! -name known_hosts -e
 create_directory "/home/coder/.local/share/code-server/extensions"
 create_directory "/home/coder/.local/share/code-server/User"
 
-# Check if initial setup has been completed
-SETUP_FLAG_FILE="/home/coder/.local/share/code-server/.initial_setup_complete_v1.1.1"
+for src in /opt/duckdb/extensions/*/; do
+    [ -d "$src" ] || continue
+    dest="/home/coder/.duckdb/extensions/$(basename "$src")"
+    [ -d "$dest" ] || { create_directory "/home/coder/.duckdb/extensions" && cp -r "$src" "$dest"; }
+done
 
-# Only run extension installation if initial setup hasn't been completed
+SETUP_FLAG_FILE="/home/coder/.local/share/code-server/.initial_setup_complete_v1.1.1"
+EXTENSIONS_DIR="/home/coder/.local/share/code-server/extensions"
+BAKED_EXTENSIONS_DIR="/opt/code-server/extensions"
+
+list_extensions() {
+    code-server --list-extensions 2>/dev/null | grep -E '^[A-Za-z0-9][A-Za-z0-9-]*\.[A-Za-z0-9][A-Za-z0-9.-]*$'
+}
+
 if [ ! -f "$SETUP_FLAG_FILE" ]; then
     echo "Performing initial setup..."
-    
-    # Install VS Code extensions
-    EXTENSIONS_DIR="/home/coder/.local/share/code-server/extensions/"
-    
-    # Function to check if extension is installed
-    is_extension_installed() {
-        local extension=$1
-        local extension_name
-        
-        # Handle .vsix files
-        case "$extension" in
-            *.vsix)
-                extension_name=$(basename "$extension" .vsix)
-                ;;
-            *)
-                extension_name=$extension
-                ;;
-        esac
-        
-        # Check if extension directory exists
-        if [ -d "$EXTENSIONS_DIR/$extension_name" ]; then
-            return 0  # Extension is installed
-        fi
-        
-        # Check if extension is listed in code-server
-        if code-server --list-extensions 2>/dev/null | grep -q "^$extension_name$"; then
-            return 0  # Extension is installed
-        fi
-        
-        return 1  # Extension is not installed
-    }
-    
-    # Function to install extension if not already installed
-    install_extension() {
-        local extension=$1
-        if ! is_extension_installed "$extension"; then
-            echo "Installing extension $extension..."
-            # Suppress all output except errors
-            if ! code-server --install-extension "$extension" >/dev/null 2>&1; then
-                echo "Warning: Failed to install extension $extension"
-            fi
-        else
+    installed=$(list_extensions)
+    if [ -z "$installed" ] && [ -f "$BAKED_EXTENSIONS_DIR/extensions.json" ]; then
+        echo "Copying VS Code extensions from the image..."
+        cp -a "$BAKED_EXTENSIONS_DIR/." "$EXTENSIONS_DIR/"
+        sed -i "s#$BAKED_EXTENSIONS_DIR#$EXTENSIONS_DIR#g" "$EXTENSIONS_DIR/extensions.json"
+        installed=$(list_extensions)
+    fi
+    for extension in ms-python.python redhat.vscode-yaml ms-toolsai.jupyter ms-toolsai.jupyter-renderers oderwat.indent-rainbow innoverio.vscode-dbt-power-user; do
+        if printf '%s\n' "$installed" | grep -qix "$extension"; then
             echo "Extension $extension is already installed"
+        else
+            echo "Installing extension $extension..."
+            code-server --install-extension "$extension" >/dev/null 2>&1 || echo "Warning: Failed to install extension $extension"
         fi
-    }
-    
-    # Install extensions from Open VSX
-    echo 'Installing VS Code extensions...'
-    install_extension "ms-python.python"
-    install_extension "redhat.vscode-yaml"
-    code-server --uninstall-extension sqlfluff.vscode-sqlfluff >/dev/null 2>&1 || true
-    install_extension "ms-toolsai.jupyter"
-    install_extension "ms-toolsai.jupyter-renderers"
-    install_extension "oderwat.indent-rainbow"
-    install_extension "innoverio.vscode-dbt-power-user"
-
-
-    # Create flag file to indicate initial setup is complete
+    done
     touch "$SETUP_FLAG_FILE"
     echo "Initial setup completed successfully"
 else
     echo "Initial setup already completed, skipping extension installation"
 fi
 
-for extension in anthropic.claude-code openai.chatgpt google.antigravity Google.google-antigravity; do
-    code-server --uninstall-extension "$extension" >/dev/null 2>&1 || true
+installed=$(list_extensions)
+for extension in sqlfluff.vscode-sqlfluff anthropic.claude-code openai.chatgpt google.antigravity Google.google-antigravity; do
+    if printf '%s\n' "$installed" | grep -qix "$extension"; then
+        code-server --uninstall-extension "$extension" >/dev/null 2>&1 || true
+    fi
 done
 
 /usr/init/ai_tools_setup.sh || echo "Warning: AI tools setup failed"

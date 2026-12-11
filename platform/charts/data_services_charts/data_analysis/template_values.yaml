@@ -26,6 +26,23 @@ manifests:
     dataFrom:
       - extract:
           key: "data-analysis/database-secrets"
+{%- if dwh_type == 'motherduck' %}
+- apiVersion: external-secrets.io/v1
+  kind: ExternalSecret
+  metadata:
+    name: hashicorp-data-warehouse-motherduck-secrets
+    namespace: "{{ namespace }}"
+  spec:
+    refreshInterval: 24h
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    target:
+      name: data-warehouse-motherduck-secrets
+    dataFrom:
+      - extract:
+          key: "data-platform-runner/motherduck-cloud-dwh-service-accounts/"
+{%- endif %}
 - apiVersion: external-secrets.io/v1
   kind: ExternalSecret
   metadata:

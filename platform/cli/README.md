@@ -793,7 +793,7 @@ Different warehouse platforms require specific configurations:
 
 ```yaml
 secrets:
-  data_warehouse_platform: "*bigquery"  # Options: bigquery, snowflake, redshift
+  data_warehouse_platform: "*bigquery"  # Options: bigquery, snowflake, redshift, motherduck
   # BigQuery specific (only if using BigQuery)
   bigquery_project_id: "your-project-id"
   bigquery_region: "us-central1"

@@ -12,6 +12,12 @@ export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
 
 /usr/init/ai_tools_setup.sh || echo "[init] AI tools setup failed" 1>&2
 
+for src in /opt/duckdb/extensions/*/; do
+    [ -d "$src" ] || continue
+    dest="$HOME/.duckdb/extensions/$(basename "$src")"
+    [ -d "$dest" ] || { mkdir -p "$HOME/.duckdb/extensions" && cp -r "$src" "$dest"; }
+done
+
 # If neither SSH keys nor access token credentials are present, skip the git
 # clone (env vars are only set on the customization initContainer, not the
 # main container). Hardcode the jupyterhub-singleuser command rather than

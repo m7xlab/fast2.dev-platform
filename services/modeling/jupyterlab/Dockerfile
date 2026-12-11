@@ -78,7 +78,9 @@ RUN curl -fsSL https://public.cdn.getdbt.com/fs/install/install.sh \
 RUN apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
 COPY ./requirements.txt /usr/pypi_app/
-RUN pip install --no-cache-dir --ignore-installed -r /usr/pypi_app/requirements.txt
+RUN pip install --no-cache-dir --ignore-installed -r /usr/pypi_app/requirements.txt \
+  && python -c "import duckdb; c = duckdb.connect(config={'extension_directory': '/opt/duckdb/extensions'}); c.install_extension('motherduck'); c.load_extension('motherduck')" \
+  && chmod -R a+rX /opt/duckdb
 
 ARG JUPYTERHUB_VERSION=5.5.5
 RUN pip install --no-cache-dir "jupyterhub==${JUPYTERHUB_VERSION}" \

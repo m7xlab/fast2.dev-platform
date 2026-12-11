@@ -78,8 +78,6 @@ interface NavGroup {
  * ``/api/iframes/specs`` override when available. */
 const EXTERNAL_DEFAULT_URLS: Record<string, string> = {
   "/data-repository": "https://github.com",
-  "/bigquery": "https://console.cloud.google.com/bigquery",
-  "/google-cloud": "https://console.cloud.google.com/",
 };
 
 function gitProviderLabel(href: string): string | null {
@@ -174,7 +172,7 @@ const NAV: NavGroup[] = [
     icon: Cloud,
     items: [
       { to: "/data-repository", icon: GitBranch, label: "Data Repository", hint: "Git", external: true, moduleKey: "repo", requiredGroups: ["Data Platform Services/Data_Platform"] },
-      { to: "/bigquery", icon: Database, label: "BigQuery", hint: "GCP console", external: true, moduleKey: "bigquery", requiredGroups: ["Data Platform Services/Data_Platform_Stats"] },
+      { to: "/bigquery", icon: Database, label: "Data Warehouse", hint: "Warehouse console", external: true, moduleKey: "bigquery", requiredGroups: ["Data Platform Services/Data_Platform_Stats"] },
       { to: "/google-cloud", icon: Cloud, label: "Google Cloud", hint: "GCP", external: true, moduleKey: "gcp", requiredGroups: ["Data Platform Services/Data_Platform"] },
       // Vault removed from the user-facing sidebar. Vault is now
       // admin-only and lives inside /admin/vault (see Admin.tsx).
@@ -575,17 +573,21 @@ export function AppShell() {
                   (it) =>
                     (!it.adminOnly || user?.is_admin) &&
                     moduleAllowed(it.moduleKey, it.moduleOptIn) &&
-                    groupsAllowed(it.requiredGroups),
+                    groupsAllowed(it.requiredGroups) &&
+                    // External links exist only for this environment's cloud and warehouse.
+                    (!it.external || !iframeSpecs.data || iframeSpecs.data.some((s) => s.path === it.to)),
                 )
-                .map((it) =>
-                  it.external
-                    ? {
-                        ...it,
-                        // Real absolute URL — never the SPA path.
-                        to: resolveExternalHref(it.to, iframeSpecs.data),
-                      }
-                    : it,
-                );
+                .map((it) => {
+                  if (!it.external) return it;
+                  const spec = iframeSpecs.data?.find((s) => s.path === it.to);
+                  return {
+                    ...it,
+                    label: spec?.title || it.label,
+                    hint: spec?.hint || it.hint,
+                    // Real absolute URL — never the SPA path.
+                    to: resolveExternalHref(it.to, iframeSpecs.data),
+                  };
+                });
               const customItems: NavItem[] = customForSection(key, label)
                 .filter(
                   (s) =>

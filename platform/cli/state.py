@@ -165,6 +165,25 @@ class DeploymentState:
             "deployment_info": deployment_info or {},
         }
 
+    def mark_service_failed(self, service_type: str, service_name: str, reason: str = "") -> None:
+        """Record that a service failed in this run, so a re-run retries it."""
+        if service_type not in self.deployed_services:
+            self.deployed_services[service_type] = {}
+        self.deployed_services[service_type][service_name] = {
+            "deployed": False,
+            "failed": True,
+            "failed_at": datetime.now().isoformat(),
+            "error": reason[:500],
+        }
+
+    def mark_service_started(self, service_type: str, service_name: str) -> None:
+        """Record an attempt before deploying; an interrupted run leaves it unfinished, not deployed."""
+        self.mark_service_failed(service_type, service_name, "deployment started but did not finish")
+
+    def is_service_failed(self, service_type: str, service_name: str) -> bool:
+        """True if the service's last recorded run failed."""
+        return bool(self.deployed_services.get(service_type, {}).get(service_name, {}).get("failed", False))
+
     def is_service_deployed(self, service_type: str, service_name: str) -> bool:
         """True if the given service was already marked deployed."""
         return bool(
@@ -301,10 +320,19 @@ def mark_phase_used(customer: str, current_phase: str, file: Path | None = None)
         _save_manifest(manifest)
 
 
-def cleanup(customer: str) -> list[Path]:
-    """Delete this customer's secret files whose phases are exhausted."""
+def cleanup(customer: str, everything: bool = False) -> list[Path]:
+    """Delete this customer's secret files whose phases are exhausted.
+
+    ``everything`` deletes all of them, plus the generated secrets file, once a
+    deployment is finalized or a new deployment starts."""
     manifest = _load_manifest()
     removed: list[Path] = []
+    if everything:
+        for meta in manifest.values():
+            if meta.get("customer") == customer:
+                meta["phases_remaining"] = []
+        structure = vault_structure_path(customer)
+        manifest.setdefault(str(structure), {"customer": customer, "phases_remaining": []})
     survivors: dict[str, dict] = {}
     for path_str, meta in manifest.items():
         if meta.get("customer") != customer:

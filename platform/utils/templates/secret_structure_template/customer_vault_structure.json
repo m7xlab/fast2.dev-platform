@@ -165,6 +165,10 @@
       "FABRIC_USER": "fabric_user",
       "FABRIC_PASSWORD": "fabric_password",
       "FABRIC_AUTHENTICATION": "fabric_authentication"
+    },
+    "motherduck-cloud-dwh-service-accounts": {
+      "MOTHERDUCK_TOKEN": "motherduck_token",
+      "MOTHERDUCK_DATABASE": "motherduck_database"
     }
   },
   "data-replication": {
@@ -496,7 +500,9 @@
       "FABRIC_PORT": "ref:data-platform-runner/azure-cloud-dwh-service-accounts/FABRIC_PORT",
       "FABRIC_USER": "ref:data-platform-runner/azure-cloud-dwh-service-accounts/FABRIC_USER",
       "FABRIC_PASSWORD": "ref:data-platform-runner/azure-cloud-dwh-service-accounts/FABRIC_PASSWORD",
-      "FABRIC_AUTHENTICATION": "ref:data-platform-runner/azure-cloud-dwh-service-accounts/FABRIC_AUTHENTICATION"
+      "FABRIC_AUTHENTICATION": "ref:data-platform-runner/azure-cloud-dwh-service-accounts/FABRIC_AUTHENTICATION",
+      "MOTHERDUCK_TOKEN": "ref:data-platform-runner/motherduck-cloud-dwh-service-accounts/MOTHERDUCK_TOKEN",
+      "MOTHERDUCK_DATABASE": "ref:data-platform-runner/motherduck-cloud-dwh-service-accounts/MOTHERDUCK_DATABASE"
     }
   }
 }

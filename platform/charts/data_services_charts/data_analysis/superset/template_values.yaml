@@ -153,9 +153,23 @@ extraEnv:
   # # If a whitelist is not set, any address that can use your OAuth2 endpoint will be able to login.
   # #   this includes any random Gmail address if your OAuth2 Web App is set to External.
   # OAUTH_WHITELIST_REGEX: ...
-{%- raw %}
 # -- Extra environment variables in RAW format that will be passed into pods
+{%- if dwh_type == 'motherduck' %}
+extraEnvRaw:
+  - name: MOTHERDUCK_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: data-warehouse-motherduck-secrets
+        key: MOTHERDUCK_TOKEN
+  - name: MOTHERDUCK_DATABASE
+    valueFrom:
+      secretKeyRef:
+        name: data-warehouse-motherduck-secrets
+        key: MOTHERDUCK_DATABASE
+{%- else %}
 extraEnvRaw: []
+{%- endif %}
+{%- raw %}
   # Load DB password from other secret (e.g. for zalando operator)
   # - name: DB_PASS
   #   valueFrom:
@@ -1451,6 +1465,9 @@ init:
       . {{ .Values.configMountPath }}/superset_init.sh
       if ! superset fab list-users 2>/dev/null | grep -q "username:mcp-service"; then
         superset fab create-user --role Alpha --username mcp-service --firstname MCP --lastname Service --email mcp-service@localhost --password "$(head -c 24 /dev/urandom | base64 | tr -dc A-Za-z0-9)" || true
+      fi
+      if [ -n "${MOTHERDUCK_DATABASE:-}" ] && [ -n "${MOTHERDUCK_TOKEN:-}" ]; then
+        superset set-database-uri -d "$MOTHERDUCK_DATABASE" -u "duckdb:///md:$MOTHERDUCK_DATABASE" || echo "MotherDuck database registration failed; the BI sync registers it on the first PR"
       fi
   enabled: true
   jobAnnotations:

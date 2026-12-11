@@ -316,6 +316,36 @@ def wait_loadbalancer_ip(namespace: str, kubeconfig: str | None, timeout_s: int 
 # --------------------------------------------------------------------------- helpers
 
 
+def replace_unready_old_revision_pods(namespace: str, kubeconfig: str | None,
+                                      log: Callable[[str], None] = print) -> list[str]:
+    """Delete StatefulSet pods that never became Ready and still run the previous revision.
+
+    A StatefulSet does not roll a pod that is not Ready (Kubernetes "forced rollback"), so a
+    crash-looping pod would keep the broken spec forever after an upgrade. Returns deleted pods.
+    """
+    deleted = []
+    for sts in items(["get", "statefulset", "-n", namespace], kubeconfig):
+        status = sts.get("status") or {}
+        update_rev = status.get("updateRevision")
+        if not update_rev or update_rev == status.get("currentRevision"):
+            continue
+        selector = ((sts.get("spec") or {}).get("selector") or {}).get("matchLabels") or {}
+        label = ",".join(f"{k}={v}" for k, v in selector.items())
+        if not label:
+            continue
+        for pod in items(["get", "pod", "-n", namespace, "-l", label], kubeconfig):
+            meta = pod.get("metadata") or {}
+            if (meta.get("labels") or {}).get("controller-revision-hash") == update_rev:
+                continue
+            if (condition(pod, "Ready") or {}).get("status") == "True":
+                continue
+            name = meta.get("name", "")
+            if kubectl(["delete", "pod", name, "-n", namespace, "--wait=false"], kubeconfig).returncode == 0:
+                log(f"      replaced {namespace}/{name}: it never became Ready on the previous revision")
+                deleted.append(name)
+    return deleted
+
+
 def _ts(value: str) -> float:
     if not value:
         return time.time()

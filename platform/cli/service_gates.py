@@ -100,6 +100,18 @@ def _gate_traefik(service, ns, kc, log):
     log(f"      load balancer address: {ip}")
 
 
+def _current_sgscript_entries(cluster, ns, kc):
+    """(script id, version) pairs each managed-SQL entry of the cluster still runs, keyed by entry id.
+
+    The cluster status keeps results of script entries that were removed later; those must not
+    fail the gate."""
+    entries = {}
+    for ref in ((cluster.get("spec") or {}).get("managedSql") or {}).get("scripts") or []:
+        script = r.get_json(["get", "sgscript", ref.get("sgScript", ""), "-n", ns], kc) or {}
+        entries[ref.get("id")] = {(s.get("id"), s.get("version")) for s in (script.get("spec") or {}).get("scripts") or []}
+    return entries
+
+
 def _gate_stackgres(service, ns, kc, log):
     r.wait_job_complete(ns, "create-database-init-script", kc, GATE_TIMEOUT_S, log)
 
@@ -108,9 +120,11 @@ def _gate_stackgres(service, ns, kc, log):
         if cluster is None:
             return False, "SGCluster not found yet"
         runs = ((cluster.get("status") or {}).get("managedSql") or {}).get("scripts") or []
+        current = _current_sgscript_entries(cluster, ns, kc)
         failed = [s.get("failure", "") for run in runs
                   if run.get("failedAt") and run.get("failedAt") > (run.get("completedAt") or "")
-                  for s in run.get("scripts") or [] if s.get("failure")]
+                  for s in run.get("scripts") or [] if s.get("failure")
+                  and (s.get("id"), s.get("version")) in current.get(run.get("id"), set())]
         if failed:
             raise r.GateError("database init script failed: " + " | ".join(failed)[:500])
         expected = len(((cluster.get("spec") or {}).get("managedSql") or {}).get("scripts") or [])
@@ -151,10 +165,16 @@ def _gate_idp_sso(service, ns, kc, log):
     r.wait_job_complete("vault", "vault-oidc-config", kc, GATE_TIMEOUT_S, log)
 
 
+def _gate_data_replication(service, ns, kc, log):
+    r.wait_job_complete(ns, "airbyte-db-schema-restore-job", kc, GATE_TIMEOUT_S, log)
+    log("      warehouse destination registered in Airbyte")
+
+
 SPECIFIC_GATES: dict[str, Callable] = {
     "1.0_secret_operator": _gate_secret_operator,
     "2.0_cert_manager": _gate_cert_manager,
     "4.0_traefik_lb": _gate_traefik,
     "5.0_stackgres_postgresql": _gate_stackgres,
     "9.0_idp_sso_manager": _gate_idp_sso,
+    "4.0_data_replication": _gate_data_replication,
 }

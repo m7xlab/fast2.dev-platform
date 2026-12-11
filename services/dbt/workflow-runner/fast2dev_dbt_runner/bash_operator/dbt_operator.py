@@ -33,7 +33,7 @@ class DbtBaseOperator(BaseOperator):
     :type dbt_bin: str
     :param verbose: The operator will log verbosely to the Airflow logs
     :type verbose: bool
-    :param warehouse_type: The type of data warehouse to use (bigquery, snowflake, redshift, fabric)
+    :param warehouse_type: The type of data warehouse to use (bigquery, snowflake, redshift, fabric, motherduck)
     :type warehouse_type: str
     :param debug: If `True`, passes the debug flag to the DbtCliHook
     :type debug: bool
@@ -92,7 +92,9 @@ class DbtBaseOperator(BaseOperator):
         self.warehouse_type = warehouse_type
         self.debug = debug
         self.empty = empty
-        self.create_hook()
+        # The hook (and the warehouse secrets) are built in execute(): a bad warehouse
+        # then fails the task instead of breaking DAG loading, which Airflow reschedules forever.
+        self.hook = None
 
     def create_hook(self):
         self.hook = DbtCliHook(

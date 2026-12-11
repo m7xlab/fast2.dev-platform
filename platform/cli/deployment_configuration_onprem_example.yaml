@@ -42,6 +42,9 @@ secrets:
   data_repo_main_branch: "*main"
   repo_access_method: "*deploy_keys"
   git_provider_access_token: "*ghp_example_token"
+  # MotherDuck (when data_warehouse_platform is "motherduck")
+  # motherduck_database: "analytics"
+  # motherduck_token: "your-motherduck-token"
 
 # Infrastructure Services Configuration (Phase 4)
 infrastructure_services:

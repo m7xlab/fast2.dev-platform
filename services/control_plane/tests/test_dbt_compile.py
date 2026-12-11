@@ -449,3 +449,27 @@ def test_compile_increments_in_process_counter(
     assert counter["compile_duration_ms"] >= 0
     assert counter["last_compile_at"]
     assert counter["last_ok"] is True
+
+def test_motherduck_token_is_wired_from_the_mounted_secret(tmp_path, monkeypatch):
+    compile_mod = importlib.import_module("app.dbt_engine.compile")
+
+    (tmp_path / "MOTHERDUCK_TOKEN").write_text("tok\n")
+    monkeypatch.setenv("MOTHERDUCK_SECRETS_DIR", str(tmp_path))
+    monkeypatch.delenv("MOTHERDUCK_TOKEN", raising=False)
+    env: dict[str, str] = {}
+    compile_mod._wire_motherduck_token(env)
+    assert env["MOTHERDUCK_TOKEN"] == "tok"
+
+    env = {"MOTHERDUCK_TOKEN": "preset"}
+    compile_mod._wire_motherduck_token(env)
+    assert env["MOTHERDUCK_TOKEN"] == "preset"
+
+
+def test_motherduck_token_missing_file_is_a_noop(tmp_path, monkeypatch):
+    compile_mod = importlib.import_module("app.dbt_engine.compile")
+
+    monkeypatch.setenv("MOTHERDUCK_SECRETS_DIR", str(tmp_path))
+    monkeypatch.delenv("MOTHERDUCK_TOKEN", raising=False)
+    env: dict[str, str] = {}
+    compile_mod._wire_motherduck_token(env)
+    assert "MOTHERDUCK_TOKEN" not in env

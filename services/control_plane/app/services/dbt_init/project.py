@@ -92,9 +92,6 @@ def _patch_dbt_project_yml(project_dir: Path, data: dict[str, Any]) -> None:
 
     doc["vars"] = {
         "execution_date": "{{ dbt_airflow_macros.ds(timezone=none) }}",
-        "data_interval_start": "{{ data_interval_start }}",
-        "data_interval_end": "{{ data_interval_end }}",
-        "source_dataset_name": "source_dataset_name",
     }
     if data.get("data_quality_enabled"):
         doc["vars"]["f2dq:save_test_history"] = True
@@ -185,13 +182,17 @@ def _apply_platform_defaults(data: dict[str, Any]) -> dict[str, Any]:
     out = dict(data)
     dwh = (out.get("data_warehouse_platform") or settings.platform_dwh or "bigquery").lower()
     out["data_warehouse_platform"] = dwh
-    out.setdefault("data_model_repository_url", settings.data_model_repo_url)
+    if not out.get("data_model_repository_url"):
+        out["data_model_repository_url"] = settings.data_model_repo_url
 
-    if dwh == "bigquery":
+    # The GCP project serves a BigQuery warehouse or GCP-hosted workloads (GKE operator, Composer);
+    # the service account is BigQuery-only.
+    if dwh == "bigquery" or settings.cloud_provider == "gcp":
         if not out.get("gcp_project_id"):
             out["gcp_project_id"] = settings.bq_project_id
         if not out.get("gcp_project_region"):
             out["gcp_project_region"] = settings.bq_region
+    if dwh == "bigquery":
         if not out.get("gcp_project_sa_email"):
             sa = settings.bq_sa_impersonate_email
             if not sa and settings.bq_project_id:

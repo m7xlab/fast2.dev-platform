@@ -34,6 +34,15 @@
                        OR schema_name LIKE '{{ prefix }}_%'
                     ORDER BY LENGTH(schema_name) DESC
                 {% endset %}
+            {% elif engine == 'duckdb' %}
+                {% set list_query %}
+                    SELECT schema_name
+                    FROM information_schema.schemata
+                    WHERE catalog_name = '{{ target.database }}'
+                      AND (schema_name = '{{ prefix }}'
+                       OR schema_name LIKE '{{ prefix }}_%')
+                    ORDER BY LENGTH(schema_name) DESC
+                {% endset %}
             {% elif engine == 'fabric' %}
                 {% set list_query %}
                     SELECT name AS schema_name
@@ -56,6 +65,8 @@
                         {% set drop_query %}DROP SCHEMA IF EXISTS `{{ target.database }}.{{ schema_name }}` CASCADE;{% endset %}
                     {% elif engine == 'postgres' %}
                         {% set drop_query %}DROP SCHEMA IF EXISTS "{{ schema_name }}" CASCADE;{% endset %}
+                    {% elif engine == 'duckdb' %}
+                        {% set drop_query %}DROP SCHEMA IF EXISTS "{{ target.database }}"."{{ schema_name }}" CASCADE;{% endset %}
                     {% elif engine == 'fabric' %}
                         {% set drop_query %}DROP SCHEMA IF EXISTS [{{ schema_name }}];{% endset %}
                     {% else %}

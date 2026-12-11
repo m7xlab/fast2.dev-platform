@@ -20,6 +20,8 @@ export interface SinkInfo {
   key: string;
   label: string;
   project: string;
+  project_label?: string;
+  dataset_label?: string;
   default_dataset: string;
   write_modes: WriteMode[];
 }

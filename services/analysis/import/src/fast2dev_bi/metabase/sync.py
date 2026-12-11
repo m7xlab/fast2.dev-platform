@@ -17,8 +17,11 @@ def schemas_from_manifest(manifest: dict) -> list[str]:
 
 def sync(project: Project) -> None:
     creds = require_env("METABASE_URL", "METABASE_API_KEY")
-    if os.environ.get("DATA_WAREHOUSE_PLATFORM", "").lower() == "snowflake":
+    dwh = os.environ.get("DATA_WAREHOUSE_PLATFORM", "").lower()
+    if dwh == "snowflake":
         project.export_snowflake_from_profile()
+    elif dwh == "motherduck":
+        project.export_motherduck_from_profile()
     project.run_empty()
     project.docs_generate()
 

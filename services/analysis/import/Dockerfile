@@ -56,6 +56,8 @@ RUN python -m pip install --no-cache-dir /opt/fast2dev-bi \
     dbt-snowflake==1.10.7 \
     dbt-redshift==1.10.1 \
     dbt-fabric==1.9.8 \
+    dbt-duckdb==1.11.1 \
+    duckdb==1.5.5 \
     dbt-metabase==1.6.1 \
     google-auth>=2.29.0 \
   && python -m pip install --no-cache-dir --no-deps "certifi==2026.11.20" \

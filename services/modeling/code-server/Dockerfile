@@ -1,5 +1,9 @@
 ARG build_for=linux/amd64
-ARG BASE_CODE_SERVER_IMAGE="codercom/code-server:4.145.2-noble"
+ARG BASE_CODE_SERVER_IMAGE="codercom/code-server:4.150.0-noble"
+
+FROM --platform=$build_for golang:1.27.5-bookworm AS fixuid
+ARG FIXUID_VERSION=v0.6.0
+RUN CGO_ENABLED=0 go install -trimpath -ldflags="-s -w" github.com/boxboat/fixuid@${FIXUID_VERSION}
 
 FROM --platform=$build_for ${BASE_CODE_SERVER_IMAGE}
 LABEL maintainer=support@fast2.dev
@@ -7,6 +11,9 @@ LABEL maintainer=support@fast2.dev
 SHELL ["/bin/bash", "-o", "pipefail", "-e", "-u", "-x", "-c"]
 
 USER 0
+
+COPY --from=fixuid /go/bin/fixuid /usr/local/bin/fixuid
+RUN chown root:root /usr/local/bin/fixuid && chmod 4755 /usr/local/bin/fixuid
 
 ENV TZ=Europe/Vilnius
 
@@ -101,6 +108,16 @@ RUN curl -fsSLO https://sfc-repo.snowflakecomputing.com/snowsql/bootstrap/1.5/li
      bash snowsql-${SNOWSQL_VERSION}-linux_x86_64.bash \
   && rm snowsql-${SNOWSQL_VERSION}-linux_x86_64.bash
 
+ARG DUCKDB_VERSION=1.5.5
+ARG TARGETARCH=amd64
+RUN curl -fsSL -o /tmp/duckdb_cli.zip https://github.com/duckdb/duckdb/releases/download/v${DUCKDB_VERSION}/duckdb_cli-linux-${TARGETARCH}.zip \
+  && unzip -o /tmp/duckdb_cli.zip -d /usr/local/bin \
+  && chmod 755 /usr/local/bin/duckdb \
+  && rm /tmp/duckdb_cli.zip \
+  && duckdb --version | grep -q "v${DUCKDB_VERSION}" \
+  && duckdb -c "SET extension_directory='/opt/duckdb/extensions'; INSTALL motherduck; LOAD motherduck;" \
+  && chmod -R a+rX /opt/duckdb
+
 ARG DBT_WIZARD_VERSION=0.1.1-beta.176.3
 RUN curl -fsSL https://public.cdn.getdbt.com/dbt-wizard/install/install-wizard.sh \
     | sh -s -- --to /usr/local/bin --version "${DBT_WIZARD_VERSION}" \
@@ -111,7 +128,7 @@ RUN curl -fsSL https://public.cdn.getdbt.com/fs/install/install.sh \
     | sh -s -- --version "${DBT_V2_VERSION}" --prefix /opt/dbt-v2 \
   && ln -s /opt/dbt-v2/bin/dbt /usr/local/bin/dbtf \
   && dbtf --version \
-  && dbt --version | grep -q "installed: 1\."
+  && dbt --version | grep "installed: 1\." >/dev/null
 
 ENV PATH="/usr/local/go/bin:${PATH}"
 ENV GOPATH="/go"
@@ -120,13 +137,16 @@ ENV PATH="${GOPATH}/bin:${PATH}"
 RUN apt-get clean \
   && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* /root/.cache
 
-RUN WB=/usr/lib/code-server/lib/vscode/out/vs/code/browser/workbench/workbench.js \
-  && OLD='writeText(T,R){return g.writeText(R,T==="p"?"selection":"clipboard")}' \
-  && NEW='writeText(T,R){return g.writeText(R,T==="p"?"selection":void 0)}' \
-  && [ "$(grep -o -F "$OLD" "$WB" | wc -l)" = "1" ] \
-  && python3.13 -c 'import sys; p,o,n=sys.argv[1:4]; s=open(p,encoding="utf-8").read(); open(p,"w",encoding="utf-8").write(s.replace(o,n))' "$WB" "$OLD" "$NEW" \
-  && [ "$(grep -o -F "$NEW" "$WB" | wc -l)" = "1" ]
+COPY ./patch_clipboard.py /tmp/patch_clipboard.py
+RUN python3.13 /tmp/patch_clipboard.py /usr/lib/code-server/lib/vscode/out/vs/code/browser/workbench/workbench.js \
+  && rm /tmp/patch_clipboard.py
 
+ARG VSCODE_EXTENSIONS="ms-python.python@2026.14.0 redhat.vscode-yaml@2.0.0 ms-toolsai.jupyter@2025.9.1 ms-toolsai.jupyter-renderers@1.3.0 oderwat.indent-rainbow@8.4.0 innoverio.vscode-dbt-power-user@0.73.0"
+RUN mkdir -p /opt/code-server/extensions \
+  && for ext in ${VSCODE_EXTENSIONS}; do code-server --extensions-dir /opt/code-server/extensions --install-extension "$ext"; done \
+  && code-server --extensions-dir /opt/code-server/extensions --list-extensions --show-versions \
+  && rm -rf /root/.local/share/code-server /root/.cache /tmp/* \
+  && chmod -R a+rX /opt/code-server
 COPY ./settings /usr/settings
 COPY ./init/ /usr/init
 COPY ./data-modeling.md /usr/init/data-modeling.md

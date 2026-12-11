@@ -187,6 +187,12 @@ if [ "${DATA_WAREHOUSE_SECRET:-}" != "" ] || [ "${DATA_WAREHOUSE_PLATFORM:-}" !=
                 export FABRIC_AUTHENTICATION=$(read_secret "/fast2dev/secrets/FABRIC_AUTHENTICATION")
                 echo "Fabric secrets configured"
                 ;;
+            "6"|"motherduck")
+                echo "Configuring MotherDuck secrets"
+                export MOTHERDUCK_TOKEN=$(read_secret "/fast2dev/secrets/MOTHERDUCK_TOKEN")
+                export MOTHERDUCK_DATABASE=$(read_secret "/fast2dev/secrets/MOTHERDUCK_DATABASE")
+                echo "MotherDuck secrets configured"
+                ;;
             *)
                 log_error "Invalid warehouse type value: ${WAREHOUSE_TYPE}"
                 exit 1

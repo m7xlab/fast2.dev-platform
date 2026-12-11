@@ -108,6 +108,8 @@ async def _destination_meta(
         dwh_type = "redshift"
     elif docker_repo == "airbyte/destination-fabric":
         dwh_type = "fabric"
+    elif docker_repo == "airbyte/destination-motherduck":
+        dwh_type = "motherduck"
 
     init_version: Optional[int] = None
     if docker_tag:
