@@ -91,8 +91,22 @@ def create_bigquery_destination(base_url, workspace_id, name, project_id, region
     return response.status_code
 
 
+# The public API only accepts its built-in destination type names, so MotherDuck is created by definition id
+def get_motherduck_definition_id(base_url, workspace_id):
+    response = requests.get(f"{base_url}/v1/workspaces/{workspace_id}/definitions/destinations",
+                            headers={"accept": "application/json"})
+    if response.status_code != 200:
+        print(f"Failed to retrieve destination definitions: HTTP {response.status_code}")
+        return None
+    for definition in response.json().get('data', []):
+        if definition.get('name', '').lower() == 'motherduck':
+            return definition.get('id')
+    print("The MotherDuck destination connector is not installed in this workspace.")
+    return None
+
+
 # Function to check if the MotherDuck destination exists
-def get_existing_data_replication_motherduck_destinations(base_url, workspace_id, database):
+def get_existing_data_replication_motherduck_destinations(base_url, workspace_id, database, definition_id):
     headers = {"accept": "application/json"}
     offset, limit = 0, 100
     while True:
@@ -103,7 +117,7 @@ def get_existing_data_replication_motherduck_destinations(base_url, workspace_id
             return None
         destinations = response.json().get('data', [])
         for destination in destinations:
-            if destination.get('destinationType') == 'motherduck' and destination.get('configuration', {}).get('destination_path') == f"md:{database}":
+            if destination.get('definitionId') == definition_id and destination.get('configuration', {}).get('destination_path') == f"md:{database}":
                 print("Matching MotherDuck destination found.")
                 return True
         if len(destinations) < limit:
@@ -112,11 +126,11 @@ def get_existing_data_replication_motherduck_destinations(base_url, workspace_id
         offset += limit
 
 # Function to create a MotherDuck destination
-def create_motherduck_destination(base_url, workspace_id, name, database, schema, motherduck_token):
+def create_motherduck_destination(base_url, workspace_id, name, database, schema, motherduck_token, definition_id):
     url = f"{base_url}/v1/destinations"
     payload = {
+        "definitionId": definition_id,
         "configuration": {
-            "destinationType": "motherduck",
             "motherduck_api_key": motherduck_token,
             "destination_path": f"md:{database}",
             "schema": schema
@@ -126,6 +140,8 @@ def create_motherduck_destination(base_url, workspace_id, name, database, schema
     }
     headers = {"accept": "application/json", "content-type": "application/json"}
     response = requests.post(url, json=payload, headers=headers)
+    if response.status_code not in (200, 201):
+        print(f"Airbyte response: {response.text[:500].replace(motherduck_token, '***')}")
     return response.status_code
 
 
@@ -201,14 +217,17 @@ def main():
             sys.exit(1)
 
         destination_name = f"MotherDuck_{customer[0].upper() + customer[1:]}_Destination"
-        existing = get_existing_data_replication_motherduck_destinations(base_url, workspace_id, motherduck_database)
+        definition_id = get_motherduck_definition_id(base_url, workspace_id)
+        if definition_id is None:
+            sys.exit(1)
+        existing = get_existing_data_replication_motherduck_destinations(base_url, workspace_id, motherduck_database, definition_id)
         if existing is None:
             sys.exit(1)
         if existing:
             print("MotherDuck destination already exists. No action needed.")
             return
 
-        status = create_motherduck_destination(base_url, workspace_id, destination_name, motherduck_database, motherduck_schema, motherduck_token)
+        status = create_motherduck_destination(base_url, workspace_id, destination_name, motherduck_database, motherduck_schema, motherduck_token, definition_id)
         if status in (200, 201):
             print("MotherDuck destination created successfully.")
         else:
