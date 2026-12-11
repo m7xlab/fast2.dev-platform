@@ -104,8 +104,8 @@
     "5.0_data_orchestration": {
       "name": "Data Orchestration",
       "chart_version": "1.22.0",
-      "app_version": "v3.4.0",
-      "image_tag": "v3.4.0-1.0.0",
+      "app_version": "v3.4.1",
+      "image_tag": "v3.4.1-1.0.0",
       "namespace": "data-orchestration",
       "required_params": [
         "customer",

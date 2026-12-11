@@ -1,4 +1,4 @@
-ARG BASE_AIRFLOW_IMAGE=apache/airflow:3.4.0-python3.11
+ARG BASE_AIRFLOW_IMAGE=apache/airflow:3.4.1-python3.11
 ARG AIRFLOW_VERSION
 ARG NODE_IMAGE=node:22-bookworm-slim
 
