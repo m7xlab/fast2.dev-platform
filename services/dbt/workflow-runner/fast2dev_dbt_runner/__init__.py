@@ -5,7 +5,7 @@ from importlib.metadata import PackageNotFoundError, version
 try:
     __version__ = version("fast2dev-dbt-runner")
 except PackageNotFoundError:
-    __version__ = "1.0.1"
+    __version__ = "1.0.2"
 
 from fast2dev_dbt_runner.cached_manifest_loader import (
     clear_cache,

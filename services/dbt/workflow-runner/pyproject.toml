@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fast2dev-dbt-runner"
-version = "1.0.1"
+version = "1.0.2"
 description = "Airflow 3 operators that turn a dbt 1.12 manifest into DAGs for Fast2.Dev (k8s, bash, API, and GKE)."
 readme = "README.md"
 license = {text = "Apache-2.0"}

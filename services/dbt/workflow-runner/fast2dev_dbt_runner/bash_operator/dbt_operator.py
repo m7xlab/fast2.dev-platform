@@ -92,7 +92,9 @@ class DbtBaseOperator(BaseOperator):
         self.warehouse_type = warehouse_type
         self.debug = debug
         self.empty = empty
-        self.create_hook()
+        # The hook (and the warehouse secrets) are built in execute(): a bad warehouse
+        # then fails the task instead of breaking DAG loading, which Airflow reschedules forever.
+        self.hook = None
 
     def create_hook(self):
         self.hook = DbtCliHook(

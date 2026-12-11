@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.2] - 2026-12-11
+
+- Bash operator: the dbt hook and warehouse secrets are set up when a task
+  runs, not when the DAG loads. An unknown warehouse type now fails the task
+  with a clear error instead of leaving it rescheduling until a timeout.
+
 ## [1.0.1] - 2026-12-11
 
 - MotherDuck as a data warehouse: `DATA_WAREHOUSE_PLATFORM: motherduck` is
