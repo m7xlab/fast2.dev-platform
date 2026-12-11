@@ -4556,6 +4556,7 @@ class DeploymentManager:
             params['airflow_mcp_enabled'] = self.state.is_service_deployed("data_services", "5.0_data_orchestration")
             params['mcp_hub_enabled'] = True
             params['git_provider'] = self.state.config.get('secrets_git_provider', '')
+            params['dwh_type'] = data_config.get('data_replication_default_destination_type') or self.state.config.get('secrets_data_warehouse_platform', '')
         
         if service_file == "8.0_data_analysis":
             params['bi_system'] = data_config.get('bi_system', 'superset')

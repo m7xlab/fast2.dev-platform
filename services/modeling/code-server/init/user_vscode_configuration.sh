@@ -43,6 +43,9 @@ if [ -f "$current_path/dbt_project.yml" ]; then
     # Run dbt deps inside the directory
     dbt deps 2>&1 > /dev/null
 
+    if [ ! -f profiles.yml ]; then
+    echo "⚠️  No profiles.yml in ${folder_name}; skipping dbt and Lightdash profile setup."
+    else
     # Create a new folder for profiles.yml file inside the .dbt folder and copy dev profile
     mkdir -p .dbt/
     cp profiles.yml .dbt/profiles.yml
@@ -100,6 +103,7 @@ if [ -f "$current_path/dbt_project.yml" ]; then
             echo "   - dbt profiles.yml is missing"
         fi
     fi
+    fi
 
     # Create a new folder for coder user settings.json file inside the .vscode folder
     mkdir -p .vscode/
@@ -121,7 +125,7 @@ if [ -f "$current_path/dbt_project.yml" ]; then
     fi
 # Move back to the root of the repository
 else
-    echo "🛑 Attention: You are in the root folder of the projects. Please set the dbt project folder."
+    echo "📂 Open your dbt project folder to set up dbt profiles."
 fi
 
 echo "\n "
@@ -157,7 +161,10 @@ else
 fi
 
 echo "\n "
-type=$(/usr/local/bin/yqs eval '.[].[].[].type' profiles.yml | head -n 1)
+type="${DWH_TYPE:-}"
+if [ -z "$type" ] && [ -f profiles.yml ]; then
+    type=$(/usr/local/bin/yqs eval '.[].[].[].type' profiles.yml | head -n 1)
+fi
 # Check if GOOGLE_CLOUD is set to True
 # Initialize GOOGLE_CLOUD to True if not already set
 if [ "$type" = "bigquery" ]; then
@@ -207,11 +214,9 @@ if [ "$GOOGLE_CLOUD" = "True" ]; then
             echo "$output"
             ;;
     esac
-else
-    echo "Google Cloud integration is disabled. Skipping Google Cloud authentication checks."
 fi
 
-if [ "$type" = "duckdb" ]; then
+if [ "$type" = "duckdb" ] || [ "$type" = "motherduck" ]; then
     echo "\n "
     if [ -z "$MOTHERDUCK_TOKEN" ]; then
         echo "🛠️  MotherDuck token not found for user ${JUPYTERHUB_USER%%@*}"

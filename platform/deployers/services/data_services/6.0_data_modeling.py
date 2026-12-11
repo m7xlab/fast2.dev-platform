@@ -26,9 +26,10 @@ class PlatformDataModeling:
                  project_id=None, cluster_name=None, kube_config_path=None,
                  namespace="data-modeling", dry_run=False, platform_environment=None,
                  code_server_image=None, jupyterlab_image=None, bi_system=None,
-                 airflow_mcp_enabled=False, mcp_hub_enabled=False, git_provider=None):
+                 airflow_mcp_enabled=False, mcp_hub_enabled=False, git_provider=None, dwh_type=None):
         self.deployment_environment = "data-services"
         self.cloud_provider = cloud_provider
+        self.dwh_type = dwh_type or ""
         self.domain_name = domain_name
         self.namespace = namespace
         self.customer = customer
@@ -267,6 +268,7 @@ class PlatformDataModeling:
                 "--namespace", namespace,
                 "--create-namespace",
                 "--wait",
+                "--timeout", "20m",
                 "--values", values_path,
                 "--kubeconfig", self.kube_config
             ]
@@ -380,7 +382,8 @@ class PlatformDataModeling:
                 'airflow_mcp_token_url': self.airflow_mcp_token_url,
                 'mcp_hub_enabled': self.mcp_hub_enabled,
                 'mcp_hub_url': self.mcp_hub_url,
-                'mcp_git_provider': self.mcp_git_provider
+                'mcp_git_provider': self.mcp_git_provider,
+                'dwh_type': self.dwh_type
             }
             # Ensure output directory exists
             output_dir = os.path.dirname(self.data_modeling_values_path)

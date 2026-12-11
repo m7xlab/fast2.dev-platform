@@ -560,6 +560,8 @@ singleuser:
           name: data-modeling-repo-urls
           key: data_repo_url
 {%- endraw %}
+    DWH_TYPE: "{{ dwh_type }}"
+    CLOUD_PROVIDER: "{{ cloud_provider }}"
 {%- if superset_mcp_enabled %}
     SUPERSET_MCP_URL: "{{ superset_mcp_url }}"
     SUPERSET_MCP_TOKEN_URL: "https://login.{{ customer_root_domain }}/realms/{{ customer }}/protocol/openid-connect/token"
@@ -612,7 +614,7 @@ singleuser:
     tag: "{{ data_modeling_app_version }}"
     pullPolicy: IfNotPresent
     pullSecrets: []
-  startTimeout: 300
+  startTimeout: 900
 {%- if cloud_provider == "self-managed" %}
   cpu: {}
   memory: {}
@@ -1072,7 +1074,7 @@ prePuller:
   extraTolerations: []
   # hook relates to the hook-image-awaiter Job and hook-image-puller DaemonSet
   hook:
-    enabled: false
+    enabled: true
     pullOnlyOnChanges: true
     # image and the configuration below relates to the hook-image-awaiter Job
     image:
@@ -1104,13 +1106,19 @@ prePuller:
       name:
       annotations: {}
   continuous:
-    enabled: false
+    enabled: true
     serviceAccount:
       create: true
       name:
       annotations: {}
   pullProfileListImages: true
-  extraImages: {}
+  extraImages:
+    path-shim:
+      name: nginxinc/nginx-unprivileged
+      tag: 1.27-alpine
+    working-dir-init:
+      name: busybox
+      tag: latest
   pause:
     containerSecurityContext:
       runAsNonRoot: true

@@ -141,6 +141,12 @@ COPY ./patch_clipboard.py /tmp/patch_clipboard.py
 RUN python3.13 /tmp/patch_clipboard.py /usr/lib/code-server/lib/vscode/out/vs/code/browser/workbench/workbench.js \
   && rm /tmp/patch_clipboard.py
 
+ARG VSCODE_EXTENSIONS="ms-python.python@2026.14.0 redhat.vscode-yaml@2.0.0 ms-toolsai.jupyter@2025.9.1 ms-toolsai.jupyter-renderers@1.3.0 oderwat.indent-rainbow@8.4.0 innoverio.vscode-dbt-power-user@0.73.0"
+RUN mkdir -p /opt/code-server/extensions \
+  && for ext in ${VSCODE_EXTENSIONS}; do code-server --extensions-dir /opt/code-server/extensions --install-extension "$ext"; done \
+  && code-server --extensions-dir /opt/code-server/extensions --list-extensions --show-versions \
+  && rm -rf /root/.local/share/code-server /root/.cache /tmp/* \
+  && chmod -R a+rX /opt/code-server
 COPY ./settings /usr/settings
 COPY ./init/ /usr/init
 COPY ./data-modeling.md /usr/init/data-modeling.md
