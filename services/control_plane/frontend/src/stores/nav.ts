@@ -82,7 +82,7 @@ function buildFallback(): NavItem[] {
     { to: "/data-platform-storage", label: "Platform Storage", hint: "RustFS / S3", icon: "HardDrive", group: "Operations", kind: "iframe", required_groups: _(["Data Platform Services/Data_Platform"]) },
     { to: "/data-platform-workflows", label: "Pipeline Orchestration", hint: "Argo Workflows — CI/CD and declarative batch jobs", icon: "Container", group: "Operations", kind: "iframe", required_groups: _(["Data Platform Services/Data_Platform"]) },
     { to: "/data-repository", label: "Data Repository", hint: "Git", icon: "GitBranch", group: "External", kind: "iframe", external: true, required_groups: _(["Data Platform Services/Data_Platform"]) },
-    { to: "/bigquery", label: "BigQuery", hint: "GCP console", icon: "Database", group: "External", kind: "iframe", external: true, required_groups: _(["Data Platform Services/Data_Platform_Stats"]) },
+    { to: "/bigquery", label: "Data Warehouse", hint: "Warehouse console", icon: "Database", group: "External", kind: "iframe", external: true, required_groups: _(["Data Platform Services/Data_Platform_Stats"]) },
     { to: "/google-cloud", label: "Google Cloud", hint: "GCP", icon: "Cloud", group: "External", kind: "iframe", external: true, required_groups: _(["Data Platform Services/Data_Platform"]) },
   ];
 }

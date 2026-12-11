@@ -353,6 +353,9 @@ iframeUrls:
   minioConsole: ""
   argoWorkflows: ""
   gitlab: ""
+  bigqueryConsole: ""
+  gcpConsole: ""
+  warehouseConsole: ""
 
 ## --- Feature flags ---------------------------------------------------------
 

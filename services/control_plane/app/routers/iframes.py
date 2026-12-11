@@ -75,6 +75,24 @@ class IframeSpec(BaseModel):
 # ConfigMap entries (e.g. AIRBYTE_API_URL, GRAFANA_BASE_URL).
 # ---------------------------------------------------------------------------
 
+# Warehouse consoles per platform_dwh: (sidebar title, default URL when the chart sets none).
+WAREHOUSE_CONSOLES: dict[str, tuple[str, str]] = {
+    "bigquery": ("BigQuery", "https://console.cloud.google.com/bigquery"),
+    "snowflake": ("Snowflake", "https://app.snowflake.com/"),
+    "motherduck": ("MotherDuck", "https://app.motherduck.com/"),
+    "redshift": ("Redshift", "https://console.aws.amazon.com/redshiftv2/"),
+    "fabric": ("Microsoft Fabric", "https://app.fabric.microsoft.com/"),
+}
+
+
+def warehouse_console_url() -> str:
+    """The configured warehouse's console; BigQuery keeps its project-scoped URL from the chart."""
+    default = WAREHOUSE_CONSOLES.get(settings.platform_dwh, ("", ""))[1]
+    if settings.platform_dwh == "bigquery":
+        return os.getenv("BIGQUERY_CONSOLE_URL") or default
+    return os.getenv("WAREHOUSE_CONSOLE_URL") or default
+
+
 IFRAMES: list[IframeSpec] = [
     # ---- Platform (in-platform integrations) -------------------------------
     IframeSpec(
@@ -203,13 +221,13 @@ IFRAMES: list[IframeSpec] = [
     ),
     IframeSpec(
         path="/bigquery",
-        title="BigQuery",
+        title=WAREHOUSE_CONSOLES.get(settings.platform_dwh, ("Data Warehouse", ""))[0],
         group=DATA_PLATFORM_STATS_GROUP,
         required_groups=["Data Platform Services/Data_Platform_Stats"],
-        base_url=os.getenv("BIGQUERY_CONSOLE_URL", "https://console.cloud.google.com/bigquery"),
+        base_url=warehouse_console_url(),
         external=True,
         overridable=True,
-        hint="GCP BigQuery console (opens in new tab)",
+        hint=f"{WAREHOUSE_CONSOLES.get(settings.platform_dwh, ('Data Warehouse', ''))[0]} console (opens in new tab)",
         order=120,
     ),
     IframeSpec(
@@ -217,7 +235,7 @@ IFRAMES: list[IframeSpec] = [
         title="Google Cloud Platform",
         group=DATA_PLATFORM_GROUP,
         required_groups=["Data Platform Services/Data_Platform"],
-        base_url=os.getenv("GCP_CONSOLE_URL", "https://console.cloud.google.com/welcome"),
+        base_url=os.getenv("GCP_CONSOLE_URL", ""),
         external=True,
         overridable=True,
         hint="GCP console (opens in new tab)",
@@ -274,6 +292,9 @@ async def list_iframe_specs(
             if is_admin or legacy_match or required_match:
                 item = spec.model_dump()
                 item["base_url"] = effective_url(spec, overrides)
+                # An external link with no URL does not exist in this environment (e.g. GCP on-prem).
+                if spec.external and not item["base_url"]:
+                    continue
                 out.append(item)
         out.sort(key=lambda s: (s.get("order", 100), s["title"]))
         return out

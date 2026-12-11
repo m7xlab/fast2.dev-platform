@@ -98,8 +98,9 @@ data:
   MINIO_CONSOLE_URL: {{ .Values.iframeUrls.minioConsole | quote }}
   ARGO_WORKFLOWS_URL: {{ .Values.iframeUrls.argoWorkflows | quote }}
   GITLAB_BASE_URL: {{ .Values.iframeUrls.gitlab | quote }}
-  BIGQUERY_CONSOLE_URL: {{ .Values.iframeUrls.bigqueryConsole | default "https://console.cloud.google.com/bigquery" | quote }}
-  GCP_CONSOLE_URL: {{ .Values.iframeUrls.gcpConsole | default "https://console.cloud.google.com/welcome" | quote }}
+  BIGQUERY_CONSOLE_URL: {{ .Values.iframeUrls.bigqueryConsole | default "" | quote }}
+  GCP_CONSOLE_URL: {{ .Values.iframeUrls.gcpConsole | default "" | quote }}
+  WAREHOUSE_CONSOLE_URL: {{ .Values.iframeUrls.warehouseConsole | default "" | quote }}
 
   # --- MinIO (non-secret parts) ---
   MINIO_ENDPOINT: {{ .Values.minio.endpoint | quote }}
