@@ -316,10 +316,19 @@ def mark_phase_used(customer: str, current_phase: str, file: Path | None = None)
         _save_manifest(manifest)
 
 
-def cleanup(customer: str) -> list[Path]:
-    """Delete this customer's secret files whose phases are exhausted."""
+def cleanup(customer: str, everything: bool = False) -> list[Path]:
+    """Delete this customer's secret files whose phases are exhausted.
+
+    ``everything`` deletes all of them, plus the generated secrets file, once a
+    deployment is finalized or a new deployment starts."""
     manifest = _load_manifest()
     removed: list[Path] = []
+    if everything:
+        for meta in manifest.values():
+            if meta.get("customer") == customer:
+                meta["phases_remaining"] = []
+        structure = vault_structure_path(customer)
+        manifest.setdefault(str(structure), {"customer": customer, "phases_remaining": []})
     survivors: dict[str, dict] = {}
     for path_str, meta in manifest.items():
         if meta.get("customer") != customer:

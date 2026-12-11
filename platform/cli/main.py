@@ -3799,7 +3799,7 @@ class DeploymentManager:
                 try:
                     mark_phase_used(customer, phase_flag)
                     if phase_flag == "deployment_finalized":
-                        removed = cleanup_customer_secrets(customer)
+                        removed = cleanup_customer_secrets(customer, everything=True)
                         for p in removed:
                             click.echo(f"🧹 cleaned secrets file: {p}")
                 except Exception as exc:
@@ -5007,6 +5007,9 @@ def deploy_environment(config: str | None, interactive: bool | None, phase: int 
                 # or a clean retry, they pick this. Secrets are NOT
                 # preserved.
                 click.echo("🗑️ Starting fresh deployment (state cleaned)")
+                if state.config.get("customer"):
+                    for p in cleanup_customer_secrets(state.config["customer"], everything=True):
+                        click.echo(f"🧹 cleaned secrets file: {p}")
                 # Reset every field. The wizard will re-populate them as
                 # the run proceeds (customer, cloud, DNS, cert, IPs,
                 # deployment_mode, kubeconfig_path, etc.). No stale data.
