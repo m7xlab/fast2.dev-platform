@@ -639,6 +639,8 @@ class DataGovernanceDeployer:
                     secret_name="DATA_WAREHOUSE_PLATFORM",
                     secret_path="/data-cicd-workflows/customer-cicd-variables",
                 )
+            self.bi_system = bi_system
+            self.data_replication_default_destination_type = data_replication_default_destination_type
 
             data_governance_db_port = "5432"
             data_governance_db_host = f"fast2dev-global-psql.global-postgresql.svc.cluster.local:{data_governance_db_port}"

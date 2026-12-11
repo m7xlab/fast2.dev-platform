@@ -4559,6 +4559,8 @@ class DeploymentManager:
             params['opensearch_chart_version'] = service_config.get('opensearch_chart_version', '3.10.0')
             params['opensearch_app_version'] = service_config.get('opensearch_app_version', '3.10.0')
             params['vault_secrets'] = data_config.get('vault_secrets', '')
+            params['data_replication_default_destination_type'] = data_config.get('data_replication_default_destination_type') or self.state.config.get('secrets_data_warehouse_platform', '')
+            params['bi_system'] = data_config.get('bi_system') or self.state.config.get('data_bi_system', '')
             # Add prerequest chart version for data governance
             if 'prerequest_chart_version' in service_config:
                 params['prerequest_chart_version'] = service_config['prerequest_chart_version']
