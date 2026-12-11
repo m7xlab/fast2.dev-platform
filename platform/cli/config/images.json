@@ -82,7 +82,7 @@
     },
     "orchestration-airflow": {
       "repository": "docker.io/m7xlab/fast2dev-orchestration-airflow",
-      "tag": "v3.4.1-1.0.0",
+      "tag": "v3.4.0-1.0.0",
       "path": "services/orchestration/airflow-3"
     },
     "airflow-cleanup": {

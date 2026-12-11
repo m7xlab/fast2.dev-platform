@@ -196,8 +196,8 @@ services:
     image: docker.io/m7xlab/fast2dev-orchestration-airflow
     description: "Apache Airflow 3 image for fast2.dev data orchestration, with dbt and DataHub built in."
     area: orchestration
-    version: v3.4.1-1.0.0
-    upstream: "3.4.1"
+    version: v3.4.0-1.0.0
+    upstream: "3.4.0"
     chart: platform/charts/data_services_charts/data_orchestration
     domain: orchestration
     deps: []

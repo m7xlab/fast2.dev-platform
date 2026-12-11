@@ -161,14 +161,7 @@ if FabAuthManager is not None:
 
         def create_token(self, headers: dict[str, str], body: dict[str, Any]):
             if not isinstance(body, dict) or TOKEN_BODY_KEY not in body:
-                user = super().create_token(headers=headers, body=body)
-                if user is None and isinstance(body, dict):
-                    # FAB >= 3.11 issues password tokens only for AUTH_DB/AUTH_LDAP; the UI runs on
-                    # OAuth, so platform service accounts (local password users) are checked here.
-                    user = self.security_manager.auth_user_db(
-                        body.get("username"), body.get("password"), rotate_session_id=False
-                    )
-                return user
+                return super().create_token(headers=headers, body=body)
 
             from flask import current_app
 
