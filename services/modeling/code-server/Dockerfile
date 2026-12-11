@@ -1,5 +1,9 @@
 ARG build_for=linux/amd64
-ARG BASE_CODE_SERVER_IMAGE="codercom/code-server:4.145.2-noble"
+ARG BASE_CODE_SERVER_IMAGE="codercom/code-server:4.150.0-noble"
+
+FROM --platform=$build_for golang:1.27.5-bookworm AS fixuid
+ARG FIXUID_VERSION=v0.6.0
+RUN CGO_ENABLED=0 go install -trimpath -ldflags="-s -w" github.com/boxboat/fixuid@${FIXUID_VERSION}
 
 FROM --platform=$build_for ${BASE_CODE_SERVER_IMAGE}
 LABEL maintainer=support@fast2.dev
@@ -7,6 +11,9 @@ LABEL maintainer=support@fast2.dev
 SHELL ["/bin/bash", "-o", "pipefail", "-e", "-u", "-x", "-c"]
 
 USER 0
+
+COPY --from=fixuid /go/bin/fixuid /usr/local/bin/fixuid
+RUN chown root:root /usr/local/bin/fixuid && chmod 4755 /usr/local/bin/fixuid
 
 ENV TZ=Europe/Vilnius
 
@@ -130,12 +137,9 @@ ENV PATH="${GOPATH}/bin:${PATH}"
 RUN apt-get clean \
   && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* /root/.cache
 
-RUN WB=/usr/lib/code-server/lib/vscode/out/vs/code/browser/workbench/workbench.js \
-  && OLD='writeText(T,R){return g.writeText(R,T==="p"?"selection":"clipboard")}' \
-  && NEW='writeText(T,R){return g.writeText(R,T==="p"?"selection":void 0)}' \
-  && [ "$(grep -o -F "$OLD" "$WB" | wc -l)" = "1" ] \
-  && python3.13 -c 'import sys; p,o,n=sys.argv[1:4]; s=open(p,encoding="utf-8").read(); open(p,"w",encoding="utf-8").write(s.replace(o,n))' "$WB" "$OLD" "$NEW" \
-  && [ "$(grep -o -F "$NEW" "$WB" | wc -l)" = "1" ]
+COPY ./patch_clipboard.py /tmp/patch_clipboard.py
+RUN python3.13 /tmp/patch_clipboard.py /usr/lib/code-server/lib/vscode/out/vs/code/browser/workbench/workbench.js \
+  && rm /tmp/patch_clipboard.py
 
 COPY ./settings /usr/settings
 COPY ./init/ /usr/init

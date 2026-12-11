@@ -230,8 +230,8 @@ services:
     image: docker.io/m7xlab/fast2dev-modeling-code-server
     description: "Browser VS Code (code-server) for dbt development, with dbt and tooling preinstalled."
     area: modeling
-    version: v4.145.2-1.0.0
-    upstream: "4.145.2"
+    version: v4.150.0-1.0.0
+    upstream: "4.150.0"
     chart: platform/charts/data_services_charts/data_modeling
     domain: modeling
     deps: []
