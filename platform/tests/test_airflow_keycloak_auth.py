@@ -265,6 +265,16 @@ def test_auth_manager_falls_back_to_basic(stubbed):
     assert am.create_token({}, {"username": "u", "password": "p"})[0] == "basic"
 
 
+def test_auth_manager_password_token_for_local_users_under_oauth(stubbed):
+    stubbed.FabAuthManager.create_token = lambda self, headers, body: None
+    am = stubbed.KeycloakFabAuthManager()
+    sm = mock.Mock()
+    sm.auth_user_db.side_effect = lambda u, p, rotate_session_id: "SVC" if (u, p) == ("svc", "pw") else None
+    with mock.patch.object(stubbed.KeycloakFabAuthManager, "security_manager", sm, create=True):
+        assert am.create_token({}, {"username": "svc", "password": "pw"}) == "SVC"
+        assert am.create_token({}, {"username": "svc", "password": "wrong"}) is None
+
+
 def test_auth_manager_keycloak_path(stubbed):
     stubbed.KeycloakFabAuthManager._validator = stubbed.KeycloakTokenValidator(ISSUER, {IDE_CLIENT}, jwks_client=FakeJWKS())
     am = stubbed.KeycloakFabAuthManager()
