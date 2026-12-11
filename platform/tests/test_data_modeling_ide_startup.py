@@ -31,9 +31,9 @@ def test_bigquery_environment_keeps_its_flag():
     assert (env["DWH_TYPE"], env["CLOUD_PROVIDER"]) == ("bigquery", "gcp")
 
 
-def test_images_are_pre_pulled_on_every_node():
+def test_images_are_pre_pulled_in_the_background_without_blocking_deploys():
     pre = _values(cloud_provider="gcp")["prePuller"]
-    assert pre["hook"]["enabled"] is True and pre["hook"]["pullOnlyOnChanges"] is True
+    assert pre["hook"]["enabled"] is False
     assert pre["continuous"]["enabled"] is True
     assert pre["pullProfileListImages"] is True
     assert {(i["name"], i["tag"]) for i in pre["extraImages"].values()} == {
@@ -42,11 +42,6 @@ def test_images_are_pre_pulled_on_every_node():
 
 def test_slow_first_start_is_not_killed():
     assert _values(cloud_provider="gcp")["singleuser"]["startTimeout"] == 900
-
-
-def test_helm_waits_for_the_pre_pull():
-    source = (PLATFORM_DIR / "deployers/services/data_services/6.0_data_modeling.py").read_text()
-    assert '"--timeout", "20m"' in source
 
 
 def test_installer_passes_the_warehouse_to_data_modeling():

@@ -268,7 +268,6 @@ class PlatformDataModeling:
                 "--namespace", namespace,
                 "--create-namespace",
                 "--wait",
-                "--timeout", "20m",
                 "--values", values_path,
                 "--kubeconfig", self.kube_config
             ]
