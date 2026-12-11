@@ -3,14 +3,14 @@ from pathlib import Path
 
 import pytest
 import yaml
-from jinja2 import Environment, FileSystemLoader, meta
+from jinja2 import Environment, FileSystemLoader, meta, select_autoescape
 
 CHARTS = Path(__file__).resolve().parents[1] / "charts" / "data_services_charts"
 NAME = "data_control_plane/template_values.yaml.j2"
 
 
 def _urls(**overrides) -> dict:
-    env = Environment(loader=FileSystemLoader(str(CHARTS)), keep_trailing_newline=True)
+    env = Environment(loader=FileSystemLoader(str(CHARTS)), keep_trailing_newline=True, autoescape=select_autoescape())
     names = meta.find_undeclared_variables(env.parse(env.loader.get_source(env, NAME)[0]))
     context = {key: "" for key in names}
     context.update(customer="acme", domain_name="example.com", finops={}, project_id="p1", bq_project_id="bq1")
