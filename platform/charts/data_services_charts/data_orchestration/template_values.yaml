@@ -2149,11 +2149,11 @@ scheduler:
     periodSeconds: 60
     command: ~
 
-  # Wait for at most 1 minute (6*10s) for the scheduler container to startup.
+  # Wait for at most 3 minutes (18*10s) for the scheduler container to startup.
   # LivenessProbe kicks in after the first successful startupProbe
   startupProbe:
     initialDelaySeconds: 0
-    failureThreshold: 6
+    failureThreshold: 18
     periodSeconds: 10
     timeoutSeconds: 60
     command: ~
@@ -2431,16 +2431,15 @@ createUserJob:
   # Command to use when running the create user job (templated).
   args:
     - |-
-      echo "Constructing airflow command..."
-      printf -v cmd "airflow users create -r %s -u %s -e %s -f %s -l %s -p %s" \
-      "{{ data_orchestration_basic_user_role }}" \
-      "${username}" \
-      "{{ data_services_admin_email }}" \
-      "{{ data_orchestration_basic_user_name }}" \
-      "{{ data_orchestration_basic_user_last_name }}" \
-      "${password}"
-      echo "Executing command: $cmd"
-      eval "$cmd"
+      airflow db check-migrations --migration-wait-timeout 600
+      echo "Creating Airflow user ${username}"
+      airflow users create \
+        -r "{{ data_orchestration_basic_user_role }}" \
+        -u "${username}" \
+        -e "{{ data_services_admin_email }}" \
+        -f "{{ data_orchestration_basic_user_name }}" \
+        -l "{{ data_orchestration_basic_user_last_name }}" \
+        -p "${password}"
 {%- raw %}
 
   # Annotations on the create user job pod (templated)
