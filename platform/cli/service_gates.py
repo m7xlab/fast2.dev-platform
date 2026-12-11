@@ -165,10 +165,16 @@ def _gate_idp_sso(service, ns, kc, log):
     r.wait_job_complete("vault", "vault-oidc-config", kc, GATE_TIMEOUT_S, log)
 
 
+def _gate_data_replication(service, ns, kc, log):
+    r.wait_job_complete(ns, "airbyte-db-schema-restore-job", kc, GATE_TIMEOUT_S, log)
+    log("      warehouse destination registered in Airbyte")
+
+
 SPECIFIC_GATES: dict[str, Callable] = {
     "1.0_secret_operator": _gate_secret_operator,
     "2.0_cert_manager": _gate_cert_manager,
     "4.0_traefik_lb": _gate_traefik,
     "5.0_stackgres_postgresql": _gate_stackgres,
     "9.0_idp_sso_manager": _gate_idp_sso,
+    "4.0_data_replication": _gate_data_replication,
 }

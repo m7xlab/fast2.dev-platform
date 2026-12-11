@@ -44,3 +44,18 @@ def test_failure_of_a_current_script_entry_fails_the_gate(monkeypatch):
     _patch(monkeypatch, [0, 1])
     with pytest.raises(gates.r.GateError, match="keycloak"):
         gates._gate_stackgres("5.0_stackgres_postgresql", "global-postgresql", "kc", print)
+
+
+def test_data_replication_waits_for_the_destination_job(monkeypatch):
+    waited = []
+    monkeypatch.setattr(gates.r, "wait_job_complete", lambda ns, job, kc, t, log: waited.append((ns, job)))
+    gates.SPECIFIC_GATES["4.0_data_replication"](None, "data-replication", "kc", print)
+    assert waited == [("data-replication", "airbyte-db-schema-restore-job")]
+
+
+def test_a_failed_destination_job_fails_the_gate(monkeypatch):
+    def failing(ns, job, kc, t, log):
+        raise gates.r.GateError(f"job {job} failed: BackoffLimitExceeded")
+    monkeypatch.setattr(gates.r, "wait_job_complete", failing)
+    with pytest.raises(gates.r.GateError, match="airbyte-db-schema-restore-job"):
+        gates.SPECIFIC_GATES["4.0_data_replication"](None, "data-replication", "kc", print)
