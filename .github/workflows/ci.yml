@@ -22,6 +22,7 @@ jobs:
       images: ${{ steps.images.outputs.matrix }}
       platform: ${{ steps.paths.outputs.platform }}
       control_plane: ${{ steps.paths.outputs.control_plane }}
+      superset_tools: ${{ steps.paths.outputs.superset_tools }}
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
@@ -53,6 +54,8 @@ jobs:
               - '.release-please-manifest.json'
             control_plane:
               - 'services/control_plane/**'
+            superset_tools:
+              - 'services/analysis/superset/extensions/**'
 
   versions:
     name: Image versions in sync
@@ -94,6 +97,23 @@ jobs:
           f2dev workspace
           test -d "$F2DEV_HOME/terraform-modules/google_cloud/gke-cluster"
           test ! -e "$F2DEV_HOME/platform/cli/state"
+
+  superset-tools:
+    name: Superset BI tools tests
+    needs: changes
+    if: needs.changes.outputs.superset_tools == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: services/analysis/superset/extensions/bi_tools
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: |
+          pip install pytest==8.3.4
+          PYTHONPATH=. python -m pytest -q tests
 
   control-plane:
     name: Control plane tests

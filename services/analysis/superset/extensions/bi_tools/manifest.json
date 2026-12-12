@@ -1,0 +1,9 @@
+{
+  "id": "fast2dev.bi-tools",
+  "publisher": "fast2dev",
+  "name": "bi-tools",
+  "displayName": "fast2.dev BI tools",
+  "version": "1.0.0",
+  "description": "MCP tools for charts of any type, dashboard layout and filters, dataset metrics and deletes",
+  "backend": {"entrypoint": "fast2dev_bi_tools.entrypoint"}
+}
