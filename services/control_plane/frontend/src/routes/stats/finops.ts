@@ -112,6 +112,7 @@ export function useFinopsConfig() {
     queryKey: ["finops-config"],
     queryFn: () => api.get<FinopsConfig>("/api/stats/finops/config"),
     staleTime: 60_000,
+    retry: false,
   });
 }
 

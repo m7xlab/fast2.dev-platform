@@ -67,5 +67,5 @@ def test_export_macros_get_the_next_day_and_metadata_keeps_the_report_day() -> N
     from app.f2dq_engine import generate as g
 
     src = inspect.getsource(g)
-    assert src.count('"end_date": _export_end,') == 4
+    assert src.count('"end_date": _export_end,') == 3
     assert '"end_date": _resolved_end,' in src

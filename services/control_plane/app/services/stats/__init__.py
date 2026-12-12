@@ -1,1 +1,1 @@
-"""Stats service layer: BigQuery FinOps statistics."""
+"""Stats service layer: BigQuery FinOps and MotherDuck statistics."""

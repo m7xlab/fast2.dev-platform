@@ -13,8 +13,8 @@ flow backed by the f2dq dbt package:
        ``alerts.json`` (and refreshes ``monitored.json``).
     4. ``dbt run-operation f2dq.export_tests_history`` writes
        ``tests_history.json``.
-    5. ``dbt run-operation f2dq.export_table_samples`` writes
-       ``table_samples.json``.
+    5. When the per-project samples switch is on, read-only ``dbt show``
+       queries write ``table_samples.json`` (see ``collect_table_samples``).
     6. ``dbt docs generate`` (or, in the CP pod, the dbt-parse path
        from ``app.dbt_engine.compile``) refreshes ``manifest.json``;
        we copy it to ``dbt_manifest.json``.
@@ -489,6 +489,98 @@ def _write_tables_index(
 # Public entry point
 # ---------------------------------------------------------------------------
 
+_SAMPLE_ROWS = 10
+_TEXT_TYPES = frozenset({
+    "CHARACTER VARYING", "VARCHAR", "CHARACTER", "CHAR", "BPCHAR", "TEXT", "STRING",
+})
+_NUMERIC_TYPES = frozenset({
+    "SMALLINT", "INTEGER", "INT", "BIGINT", "TINYINT", "BYTEINT", "HUGEINT",
+    "UTINYINT", "USMALLINT", "UINTEGER", "UBIGINT", "UHUGEINT", "INT64",
+    "DECIMAL", "NUMERIC", "BIGNUMERIC", "NUMBER", "REAL", "FLOAT", "FLOAT4",
+    "FLOAT8", "FLOAT64", "DOUBLE", "DOUBLE PRECISION", "ENUM",
+})
+
+
+def _sampled_type(data_type: Any) -> bool:
+    """Text and numeric columns are sampled, as in f2dq's own sampler."""
+    base = str(data_type or "").split("(")[0].strip().upper()
+    return base in _TEXT_TYPES or base in _NUMERIC_TYPES
+
+
+def _plain_name(relation: str) -> str:
+    return relation.replace("`", "").replace('"', "").lower()
+
+
+def _write_json_list(rows: list[dict[str, Any]], out_path: Path) -> int:
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out_path.with_suffix(out_path.suffix + ".tmp")
+    tmp.write_text(json.dumps(rows, indent=2, sort_keys=False), encoding="utf-8")
+    tmp.replace(out_path)
+    return out_path.stat().st_size
+
+
+def _sample_queries(f2dq_dir: Path) -> list[tuple[str, str]]:
+    """``(table_name, sql)`` per monitored table, from the exported artefacts.
+
+    The monitored relations come from ``monitored.json`` and their column types
+    from the ``schema`` rows of ``overview.json``, so no extra metadata query runs.
+    """
+    columns: dict[str, dict[str, Any]] = {}
+    for row in _safe_load_json(f2dq_dir / "overview.json"):
+        if row.get("type") != "schema" or not row.get("table_name") or not row.get("column_name"):
+            continue
+        try:
+            data = json.loads(row.get("data") or "{}")
+        except (TypeError, ValueError):
+            data = {}
+        columns.setdefault(row["table_name"], {})[row["column_name"]] = (data or {}).get("data_type")
+
+    queries: list[tuple[str, str]] = []
+    for row in _safe_load_json(f2dq_dir / "monitored.json"):
+        relation = row.get("model")
+        if not relation:
+            continue
+        cols = sorted(c for c, t in columns.get(relation, {}).items() if _sampled_type(t))
+        if not cols:
+            continue
+        sql = f"select {', '.join(cols)} from {relation}"
+        if row.get("time_filter"):
+            sql += f" order by {row['time_filter']} desc"
+        # ``dbt show --limit`` adds the row limit itself.
+        queries.append((_plain_name(relation), sql))
+    return queries
+
+
+def collect_table_samples(project_dir: Path, f2dq_dir: Path) -> list[dict[str, Any]]:
+    """Read up to 10 rows per monitored table with read-only ``dbt show`` queries.
+
+    The admin switch decides whether samples exist; the project's
+    ``f2dq:store_table_samples`` var only affects the warehouse copy f2dq keeps.
+    A table whose query fails is left out instead of failing the whole run.
+    """
+    queries = _sample_queries(f2dq_dir)
+    if not queries:
+        return []
+    steps = [
+        (f"sample_{i}", ["show", "--inline", sql, "--limit", str(_SAMPLE_ROWS)], None, True)
+        for i, (_, sql) in enumerate(queries)
+    ]
+    step_results = _run_dbt_in_process(project_dir, project_dir.name, steps)
+    sampled_on = datetime.now(tz=timezone.utc).isoformat()
+    samples: list[dict[str, Any]] = []
+    for (table_name, _), step_result in zip(queries, step_results):
+        if not step_result.ok or step_result.rows is None:
+            _log.warning("table sample skipped for %s: %s", table_name, step_result.stderr_tail[-300:])
+            continue
+        rows = [{str(k).lower(): v for k, v in r.items()} for r in step_result.rows]
+        samples.append({
+            "table_name": table_name,
+            "sample_data": json.dumps(rows, default=str),
+            "sampled_on": sampled_on,
+        })
+    return samples
+
+
 def clear_table_samples(*dirs: Path) -> None:
     """Overwrite ``table_samples.json`` in each directory with an empty artefact."""
     for directory in dirs:
@@ -678,19 +770,7 @@ def generate(
                     "tests_history_path": str(f2dq_dir / "tests_history.json"),
                 },
             ),
-            (
-                f"{namespace}.export_table_samples",
-                "table_samples.json",
-                {
-                    "start_date": _resolved_start,
-                    "end_date": _export_end,
-                    "table_samples_path": str(f2dq_dir / "table_samples.json"),
-                },
-            ),
         ]
-
-        if not table_samples:
-            export_steps = [step for step in export_steps if step[1] != "table_samples.json"]
 
         for macro_name, filename, args in export_steps:
             steps.append((
@@ -789,7 +869,13 @@ def generate(
                 ) from copy_exc
             result.written[filename] = dst.stat().st_size
 
-        if not table_samples:
+        if table_samples:
+            samples = collect_table_samples(project_dir, f2dq_dir)
+            _write_json_list(samples, f2dq_dir / "table_samples.json")
+            result.written["table_samples.json"] = _write_json_list(
+                samples, project_reports_dir / "table_samples.json"
+            )
+        else:
             clear_table_samples(project_reports_dir, f2dq_dir)
             result.written["table_samples.json"] = (project_reports_dir / "table_samples.json").stat().st_size
 

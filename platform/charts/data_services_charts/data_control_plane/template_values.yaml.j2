@@ -166,7 +166,7 @@ iframeUrls:
 
 flags:
   enableDbtInit: "true"
-  enableStatsBqAudit: "{% if bq_audit == 'true' %}true{% else %}false{% endif %}"
+  enableStatsBqAudit: "{% if bq_audit == 'true' or dwh_type == 'motherduck' %}true{% else %}false{% endif %}"
   enableQuality: "true"
   enableCatalog: "true"
 

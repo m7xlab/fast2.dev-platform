@@ -27,6 +27,7 @@ from app.db import get_db
 from app.routers.admin import _get_snap as _get_admin_flags
 from app.security.keycloak import Principal, get_current_principal
 from app.services.stats.finops_client import finops_available
+from app.services.stats.motherduck import motherduck_stats_available
 from app.services.streaming import streaming_available
 
 router = APIRouter(prefix="/api/nav", tags=["nav"])
@@ -87,14 +88,14 @@ NAV_ROUTES: list[dict[str, Any]] = [
     },
     {
         "to": "/stats",
-        "label": "BigQuery FinOps",
-        "hint": "Spend, queries & storage",
+        "label": "Warehouse Stats",
+        "hint": "Storage, queries & spend",
         "icon": "BarChart3",
         "group": "Platform",
         "visible": "group_required",
         "group_required": "/Data_Platform_Stats",
         "feature_flag": "enable_stats_bq_audit",
-        "requires": "finops",
+        "requires": "warehouse_stats",
     },
     {
         "to": "/data-streaming/init",
@@ -151,7 +152,7 @@ def _group_required_satisfied(principal: Principal, group_required: str) -> bool
 
 
 def _route_visible(route: dict[str, Any], principal: Principal, flags: dict[str, bool]) -> bool:
-    if route.get("requires") == "finops" and not finops_available():
+    if route.get("requires") == "warehouse_stats" and not (finops_available() or motherduck_stats_available()):
         return False
     if route.get("requires") == "streaming" and not streaming_available():
         return False

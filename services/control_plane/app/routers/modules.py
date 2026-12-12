@@ -47,6 +47,7 @@ from app.models.modules import Module, ModuleOverride
 from app.security.keycloak import Principal, get_current_principal, require_admin
 from app.services.stats.cache import cached, invalidate_prefix
 from app.services.stats.finops_client import finops_available
+from app.services.stats.motherduck import motherduck_stats_available
 from app.services.streaming import streaming_available
 
 logger = logging.getLogger("control_plane.modules")
@@ -141,7 +142,7 @@ async def _effective_modules(
             mod_overrides=overrides.get(m.key, {}),
             user_groups=user_groups,
         )
-        if m.key == "stats" and not finops_available():
+        if m.key == "stats" and not (finops_available() or motherduck_stats_available()):
             enabled = False
         if m.key in {"streaming", "streaming-init"} and not streaming_available():
             enabled = False

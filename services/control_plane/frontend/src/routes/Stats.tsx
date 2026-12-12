@@ -13,6 +13,7 @@ import {
   type FinopsConfig,
 } from "@/routes/stats/finops";
 import { ComputeTab, DbtTab, OverviewTab, SavingsTab, StorageTab, UsersTab } from "@/routes/stats/tabs";
+import { MotherduckStats, useMotherduckConfig } from "@/routes/stats/motherduck";
 
 const PRESETS = [
   { range: "7d", days: 7 },
@@ -28,17 +29,21 @@ function isoDaysAgo(days: number): string {
 
 export function Stats() {
   const config = useFinopsConfig();
+  const motherduck = useMotherduckConfig();
   const { filters, tab, update } = useFinopsState();
 
-  if (config.isLoading) {
+  if (config.isLoading || (!config.data && motherduck.isLoading)) {
     return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  }
+  if (!config.data && motherduck.data) {
+    return <MotherduckStats config={motherduck.data} />;
   }
   if (config.error || !config.data) {
     return (
       <div className="p-6">
         <Card>
           <CardContent className="p-6 text-sm text-muted-foreground">
-            BigQuery FinOps statistics are not available for this platform.
+            Warehouse statistics are not available for this platform.
           </CardContent>
         </Card>
       </div>

@@ -1,9 +1,14 @@
-"""BigQuery FinOps statistics, mounted under ``/api/stats``.
+"""Warehouse statistics, mounted under ``/api/stats``.
 
-Available only when the platform warehouse is BigQuery and FinOps is enabled
-(``finops_available``); otherwise every endpoint answers 404 and the SPA hides
-``/stats``. Data comes from the monitoring dbt marts built by the
-``warehouse-stats`` CronJob, which reports each run to ``POST /finops/warm``.
+``/finops/*``: BigQuery FinOps, available when the platform warehouse is BigQuery
+and FinOps is enabled (``finops_available``). Data comes from the monitoring dbt
+marts built by the ``warehouse-stats`` CronJob, which reports each run to
+``POST /finops/warm``.
+
+``/motherduck/*``: storage, query activity and dbt run times when the platform
+warehouse is MotherDuck (see ``app.services.stats.motherduck``).
+
+Endpoints of the other warehouse answer 404 and the SPA hides them.
 """
 from __future__ import annotations
 
@@ -20,6 +25,7 @@ from app.config import settings
 from app.deps import Principal, require_group
 from app.security.rbac_map import DATA_PLATFORM_STATS_GROUP
 from app.services.stats import finops_views as fv
+from app.services.stats import motherduck as md
 from app.services.stats.cache import cached, cache_get, cache_set, invalidate_prefix
 from app.services.stats.finops_client import (
     FinopsNotConfigured,
@@ -248,3 +254,106 @@ async def finops_warm(
                 logger.warning("finops warm %s failed: %s", key, str(exc)[:300])
     logger.info("finops run reported %s, warmed=%s failed=%s", run_status, warmed, len(failed))
     return {"status": run_status, "warmed": warmed, "failed": failed}
+
+
+# MotherDuck ---------------------------------------------------------------
+
+_MD_PREFIX = "stats:motherduck:"
+_MD_TTL = 60 * 60
+
+
+def _require_motherduck() -> None:
+    if not md.motherduck_stats_available():
+        raise HTTPException(status_code=404, detail="MotherDuck statistics are not enabled")
+
+
+async def _md_query(sql: str, params: list[Any] | None = None) -> list[dict[str, Any]]:
+    try:
+        return await md.run_query(sql, params)
+    except md.MotherduckNotConfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except md.QueryHistoryUnavailable:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("motherduck stats query failed: %s", str(exc)[:500])
+        raise HTTPException(status_code=502, detail="MotherDuck query failed") from exc
+
+
+@router.get("/motherduck/config")
+async def motherduck_config(_p: Principal = Depends(require_group(DATA_PLATFORM_STATS_GROUP))) -> dict[str, Any]:
+    _require_motherduck()
+
+    async def produce() -> dict[str, Any]:
+        try:
+            return {"query_history": await md.query_history_available()}
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("motherduck query history probe failed: %s", str(exc)[:300])
+            return {"query_history": False}
+
+    probe = await cached(f"{_MD_PREFIX}probe", ttl=6 * _MD_TTL, producer=produce)
+    return {
+        "warehouse": "motherduck",
+        "database": settings.motherduck_database,
+        "query_history": probe["query_history"],
+        "max_days": md.MAX_DAYS,
+    }
+
+
+@router.get("/motherduck/storage")
+async def motherduck_storage(_p: Principal = Depends(require_group(DATA_PLATFORM_STATS_GROUP))) -> dict[str, Any]:
+    _require_motherduck()
+
+    async def produce() -> dict[str, Any]:
+        rows = await _md_query(md.STORAGE_SQL)
+        return {"rows": rows, "count": len(rows)}
+
+    return await cached(f"{_MD_PREFIX}storage", ttl=_MD_TTL, producer=produce)
+
+
+@router.get("/motherduck/storage_trend")
+async def motherduck_storage_trend(
+    days: int | None = None,
+    _p: Principal = Depends(require_group(DATA_PLATFORM_STATS_GROUP)),
+) -> dict[str, Any]:
+    _require_motherduck()
+    n = md.clamp_days(days)
+
+    async def produce() -> dict[str, Any]:
+        rows = await _md_query(md.STORAGE_TREND_SQL, [n])
+        return {"days": n, "rows": rows, "count": len(rows)}
+
+    return await cached(f"{_MD_PREFIX}storage_trend:{n}", ttl=_MD_TTL, producer=produce)
+
+
+@router.get("/motherduck/queries")
+async def motherduck_queries(
+    days: int | None = None,
+    _p: Principal = Depends(require_group(DATA_PLATFORM_STATS_GROUP)),
+) -> dict[str, Any]:
+    _require_motherduck()
+    n = md.clamp_days(days)
+
+    async def produce() -> dict[str, Any]:
+        try:
+            return {
+                "available": True,
+                "days": n,
+                "daily": await _md_query(md.QUERIES_DAILY_SQL, [n]),
+                "users": await _md_query(md.QUERIES_USERS_SQL, [n]),
+                "slowest": await _md_query(md.QUERIES_SLOWEST_SQL, [n]),
+            }
+        except md.QueryHistoryUnavailable:
+            return {"available": False, "days": n, "reason": "Query history needs the MotherDuck Business plan."}
+
+    return await cached(f"{_MD_PREFIX}queries:{n}", ttl=_MD_TTL, producer=produce)
+
+
+@router.get("/motherduck/dbt")
+async def motherduck_dbt(
+    days: int | None = None,
+    _p: Principal = Depends(require_group(DATA_PLATFORM_STATS_GROUP)),
+) -> dict[str, Any]:
+    _require_motherduck()
+    n = md.clamp_days(days)
+    rows = await md.dbt_runs(n)
+    return {"days": n, "rows": rows, "count": len(rows)}

@@ -546,6 +546,39 @@ class DbtStepResult:
     ok: bool = False
     error: Optional[str] = None
     allow_failure: bool = False
+    # Rows returned by a ``dbt show`` step, as JSON-ready dicts.
+    rows: Optional[list[dict[str, Any]]] = None
+
+
+def _jsonable(value: Any) -> Any:
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    return str(value)
+
+
+def _rows_from_runner(resp: Any) -> Optional[list[dict[str, Any]]]:
+    try:
+        table = resp.result.results[0].agate_table
+    except (AttributeError, IndexError, TypeError):
+        return None
+    if table is None:
+        return None
+    names = list(table.column_names)
+    return [{n: _jsonable(v) for n, v in zip(names, row)} for row in table.rows]
+
+
+def _rows_from_stdout(stdout: str) -> Optional[list[dict[str, Any]]]:
+    for line in reversed(stdout.splitlines()):
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            payload = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(payload, dict) and isinstance(payload.get("show"), list):
+            return payload["show"]
+    return None
 
 
 def run_dbt_steps(
@@ -640,6 +673,10 @@ def run_dbt_steps(
             # Subprocess path needs an explicit --profiles-dir; dbtRunner
             # gets it via the profiles_dir= kwarg below.
             argv_with_profiles = _ensure_profiles_dir_flag(argv, profiles_dir)
+            is_show = bool(argv) and argv[0] == "show"
+            if is_show:
+                argv_with_profiles = [*argv_with_profiles, "--output", "json", "--quiet"]
+            rows: Optional[list[dict[str, Any]]] = None
             if use_runner and runner is not None:
                 try:
                     # Pass project_dir via the click kwargs so dbtRunner
@@ -654,6 +691,8 @@ def run_dbt_steps(
                         profiles_dir=str(profiles_dir),
                     )
                     rc = 0 if resp.success else 1
+                    if is_show and resp.success:
+                        rows = _rows_from_runner(resp)
                     # dbtRunnerResult exposes only ``success``/``exception``/
                     # ``result``; capture the underlying dbt logger output via
                     # the RunExecutionResult when present so failures are
@@ -693,6 +732,8 @@ def run_dbt_steps(
                         check=False,
                     )
                     rc = proc.returncode
+                    if is_show and rc == 0:
+                        rows = _rows_from_stdout(proc.stdout)
                     stdout_tail = proc.stdout[-2000:]
                     stderr_tail = proc.stderr[-2000:]
             else:
@@ -705,6 +746,8 @@ def run_dbt_steps(
                     check=False,
                 )
                 rc = proc.returncode
+                if is_show and rc == 0:
+                    rows = _rows_from_stdout(proc.stdout)
                 stdout_tail = proc.stdout[-2000:]
                 stderr_tail = proc.stderr[-2000:]
 
@@ -719,6 +762,7 @@ def run_dbt_steps(
                 ok=(rc == 0),
                 error=None if rc == 0 else f"dbt {step.args[0] if step.args else '?'} failed (rc={rc})",
                 allow_failure=step.allow_failure,
+                rows=rows,
             )
             results.append(result)
             if rc != 0:
