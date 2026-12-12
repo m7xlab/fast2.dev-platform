@@ -160,12 +160,6 @@ def save_chart(
 
     if existing is None:
         chart = CreateChartCommand(payload).run()
-        form_data["slice_id"] = chart.id
-        if query_context is None:
-            UpdateChartCommand(chart.id, {
-                "params": json.dumps(form_data),
-                "query_context": json.dumps(build_query_context(dataset_id, form_data)),
-            }).run()
     else:
         chart = UpdateChartCommand(existing.id, payload).run()
     return {
@@ -376,7 +370,10 @@ def set_dashboard_filters(
         if not isinstance(spec, dict):
             return _error(f"filters must be objects, got {spec!r}")
         if spec.get("scope_chart_ids") is not None:
-            scope = [cid for cid in spec["scope_chart_ids"] if cid in chart_ids]
+            unknown = [cid for cid in spec["scope_chart_ids"] if cid not in chart_ids]
+            if unknown:
+                return _error(f"filter '{spec.get('name')}': charts {unknown} are not on dashboard {dashboard_id}; place them with set_dashboard_layout first")
+            scope = list(spec["scope_chart_ids"])
         elif spec.get("scope_dataset_ids") is not None:
             wanted = set(spec["scope_dataset_ids"])
             scope = [s.id for s in slices if s.datasource_id in wanted]
@@ -388,6 +385,8 @@ def set_dashboard_filters(
             ]
         else:
             scope = chart_ids
+        if not scope:
+            return _error(f"filter '{spec.get('name')}' would apply to no chart on dashboard {dashboard_id}; check its column, dataset or scope")
         configuration.append(build_native_filter(spec, chart_ids, scope, existing_ids.get(str(spec.get("name", "")).strip())))
     names = [f["name"] for f in configuration]
     if len(names) != len(set(names)):
