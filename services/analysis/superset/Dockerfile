@@ -7,7 +7,7 @@ COPY requirements.txt constraints.txt overrides.txt /tmp/
 
 RUN set -eux; \
     apt-get update; \
-    apt-get upgrade -y --no-install-recommends; \
+    DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends -o Dpkg::Options::=--force-confold; \
     apt-get install -y --no-install-recommends gcc libpq-dev python3-dev; \
     /usr/local/bin/python -m pip install --no-cache-dir --upgrade uv==0.13.15; \
     uv pip install --no-cache --python /app/.venv/bin/python -r /tmp/requirements.txt -c /tmp/constraints.txt --override /tmp/overrides.txt; \
