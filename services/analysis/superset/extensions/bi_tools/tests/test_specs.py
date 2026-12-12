@@ -42,6 +42,15 @@ def test_timeseries_axis_and_table_sort():
     assert "all_columns" not in str(build_query_context(1, {"all_columns": ["x"]})["queries"][0]["columns"])
 
 
+def test_pie_sort_by_metric_flag():
+    metric = {"aggregate": "COUNT", "column": {"column_name": "v"}, "expressionType": "SIMPLE", "label": "Vehicles"}
+    q = build_query_context(1, {"viz_type": "pie", "groupby": ["p"], "metric": metric, "sort_by_metric": True})["queries"][0]
+    assert q["metrics"] == [metric]
+    assert q["orderby"] == [[metric, False]]
+    unsorted = build_query_context(1, {"viz_type": "pie", "groupby": ["p"], "metric": "m", "sort_by_metric": False})
+    assert unsorted["queries"][0]["orderby"] == []
+
+
 def test_select_filter_scope_and_default():
     f = build_native_filter({"name": "Market", "type": "select", "dataset_id": 3, "column": "market", "default": "EU"},
                             [1, 2, 3], [1, 3])

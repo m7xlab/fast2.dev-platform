@@ -109,8 +109,13 @@ def _orderby(form_data: dict[str, Any]) -> list[Any]:
             continue
         if isinstance(parsed, list) and len(parsed) == 2:
             orderby.append(parsed)
-    sort_metric = form_data.get("timeseries_limit_metric") or form_data.get("sort_by_metric")
-    if sort_metric and not orderby:
+    if orderby:
+        return orderby
+    sort_metric = form_data.get("timeseries_limit_metric")
+    if not sort_metric and form_data.get("sort_by_metric") is True:
+        metrics = _metrics(form_data)
+        sort_metric = metrics[0] if metrics else None
+    if isinstance(sort_metric, (dict, str)) and sort_metric:
         orderby.append([sort_metric, not form_data.get("order_desc", True)])
     return orderby
 
