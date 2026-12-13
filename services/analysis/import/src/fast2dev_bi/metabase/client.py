@@ -62,6 +62,21 @@ class MetabaseClient:
         info(f"created Metabase database {name} (id={db_id})")
         return int(db_id)
 
+    def hide_other_schemas(self, db_id: int, keep: list[str]) -> list[int]:
+        """Hide synced tables outside the project's schemas, for drivers without a schema filter."""
+        response = self.session.get(f"{self.url}/api/database/{db_id}/metadata", params={"include_hidden": "true"})
+        self._raise(response, f"read Metabase database {db_id} metadata")
+        wanted = {s.lower() for s in keep}
+        ids = [
+            int(t["id"]) for t in response.json().get("tables") or []
+            if str(t.get("schema") or "").lower() not in wanted and t.get("visibility_type") != "hidden"
+        ]
+        if ids:
+            response = self.session.put(f"{self.url}/api/table", json={"ids": ids, "visibility_type": "hidden"})
+            self._raise(response, f"hide tables outside {sorted(wanted)}")
+        info(f"hid {len(ids)} Metabase table(s) outside schemas {sorted(wanted)}")
+        return ids
+
     def delete(self, name: str) -> None:
         db_id = self.find_id(name)
         if not db_id:

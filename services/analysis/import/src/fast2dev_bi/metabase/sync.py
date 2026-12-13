@@ -35,7 +35,7 @@ def sync(project: Project) -> None:
     info(f"Metabase connection {name} schemas={schemas}")
 
     client = MetabaseClient(creds["METABASE_URL"], creds["METABASE_API_KEY"])
-    client.upsert(name, schemas)
+    db_id = client.upsert(name, schemas)
     run(
         [
             "dbt-metabase",
@@ -54,6 +54,8 @@ def sync(project: Project) -> None:
         ],
         cwd=project.path,
     )
+    if dwh == "motherduck" and not project.is_test_target():
+        client.hide_other_schemas(db_id, schemas)
     if project.is_test_target():
         info("test target: removing the temporary Metabase connection")
         client.delete(name)

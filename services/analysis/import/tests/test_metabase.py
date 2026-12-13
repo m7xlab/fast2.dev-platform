@@ -69,3 +69,46 @@ def test_motherduck_missing_database(monkeypatch):
     monkeypatch.delenv("MOTHERDUCK_DATABASE", raising=False)
     with pytest.raises(BIError, match="MOTHERDUCK_DATABASE"):
         details(["marts"])
+
+
+class _Resp:
+    def __init__(self, payload=None):
+        self.payload = payload or {}
+        self.status_code = 200
+        self.text = ""
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self.payload
+
+
+def test_motherduck_tables_outside_project_schemas_are_hidden():
+    from fast2dev_bi.metabase.client import MetabaseClient
+
+    client = MetabaseClient("http://mb", "key")
+    calls = []
+    tables = [
+        {"id": 1, "schema": "marts", "visibility_type": None},
+        {"id": 2, "schema": "dev_feature_x", "visibility_type": None},
+        {"id": 3, "schema": "e2e_test_main", "visibility_type": None},
+        {"id": 4, "schema": "e2e_test_old", "visibility_type": "hidden"},
+        {"id": 5, "schema": "Staging", "visibility_type": None},
+    ]
+    client.session.get = lambda url, params=None: calls.append(("GET", url, params)) or _Resp({"tables": tables})
+    client.session.put = lambda url, json=None: calls.append(("PUT", url, json)) or _Resp()
+    assert client.hide_other_schemas(7, ["marts", "staging"]) == [2, 3]
+    assert calls == [
+        ("GET", "http://mb/api/database/7/metadata", {"include_hidden": "true"}),
+        ("PUT", "http://mb/api/table", {"ids": [2, 3], "visibility_type": "hidden"}),
+    ]
+
+
+def test_nothing_to_hide_sends_no_update():
+    from fast2dev_bi.metabase.client import MetabaseClient
+
+    client = MetabaseClient("http://mb", "key")
+    client.session.get = lambda url, params=None: _Resp({"tables": [{"id": 1, "schema": "marts"}]})
+    client.session.put = lambda *a, **k: pytest.fail("no update expected")
+    assert client.hide_other_schemas(7, ["marts"]) == []
