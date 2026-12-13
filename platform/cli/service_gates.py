@@ -104,10 +104,12 @@ def _current_sgscript_entries(cluster, ns, kc):
     """(script id, version) pairs each managed-SQL entry of the cluster still runs, keyed by entry id.
 
     The cluster status keeps results of script entries that were removed later; those must not
-    fail the gate."""
+    fail the gate. Returns None when an SGScript cannot be read, so the gate keeps every failure."""
     entries = {}
     for ref in ((cluster.get("spec") or {}).get("managedSql") or {}).get("scripts") or []:
-        script = r.get_json(["get", "sgscript", ref.get("sgScript", ""), "-n", ns], kc) or {}
+        script = r.get_json(["get", "sgscript", ref.get("sgScript", ""), "-n", ns], kc)
+        if script is None:
+            return None
         entries[ref.get("id")] = {(s.get("id"), s.get("version")) for s in (script.get("spec") or {}).get("scripts") or []}
     return entries
 
@@ -124,7 +126,7 @@ def _gate_stackgres(service, ns, kc, log):
         failed = [s.get("failure", "") for run in runs
                   if run.get("failedAt") and run.get("failedAt") > (run.get("completedAt") or "")
                   for s in run.get("scripts") or [] if s.get("failure")
-                  and (s.get("id"), s.get("version")) in current.get(run.get("id"), set())]
+                  and (current is None or (s.get("id"), s.get("version")) in current.get(run.get("id"), set()))]
         if failed:
             raise r.GateError("database init script failed: " + " | ".join(failed)[:500])
         expected = len(((cluster.get("spec") or {}).get("managedSql") or {}).get("scripts") or [])

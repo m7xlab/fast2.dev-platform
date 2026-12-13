@@ -1,5 +1,6 @@
 """External sidebar links match the environment's warehouse and cloud."""
 import importlib
+from pathlib import Path
 
 import pytest
 
@@ -48,5 +49,5 @@ def test_warehouse_console_defaults_without_chart_value(monkeypatch, dwh, url):
 
 
 def test_external_links_without_url_are_not_listed():
-    src = open("app/routers/iframes.py").read()
+    src = (Path(__file__).resolve().parents[1] / "app" / "routers" / "iframes.py").read_text()
     assert 'if spec.external and not item["base_url"]:' in src

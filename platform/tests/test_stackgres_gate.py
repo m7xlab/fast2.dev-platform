@@ -46,6 +46,14 @@ def test_failure_of_a_current_script_entry_fails_the_gate(monkeypatch):
         gates._gate_stackgres("5.0_stackgres_postgresql", "global-postgresql", "kc", print)
 
 
+def test_unreadable_sgscript_keeps_every_failure(monkeypatch):
+    _patch(monkeypatch, [0])
+    real = gates.r.get_json
+    monkeypatch.setattr(gates.r, "get_json", lambda args, kc: None if args[1] == "sgscript" else real(args, kc))
+    with pytest.raises(gates.r.GateError, match="keycloak"):
+        gates._gate_stackgres("5.0_stackgres_postgresql", "global-postgresql", "kc", print)
+
+
 def test_data_replication_waits_for_the_destination_job(monkeypatch):
     waited = []
     monkeypatch.setattr(gates.r, "wait_job_complete", lambda ns, job, kc, t, log: waited.append((ns, job)))

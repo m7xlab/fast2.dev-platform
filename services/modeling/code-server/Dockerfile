@@ -109,8 +109,12 @@ RUN curl -fsSLO https://sfc-repo.snowflakecomputing.com/snowsql/bootstrap/1.5/li
   && rm snowsql-${SNOWSQL_VERSION}-linux_x86_64.bash
 
 ARG DUCKDB_VERSION=1.5.5
+ARG DUCKDB_CLI_SHA256_AMD64=08c0ca117111fcede14239d0093792352befdc174218c344d232c13279643d05
+ARG DUCKDB_CLI_SHA256_ARM64=02163197027a42149147364d31fa67cac82108517a4be43304a1cc226eaef07a
 ARG TARGETARCH=amd64
 RUN curl -fsSL -o /tmp/duckdb_cli.zip https://github.com/duckdb/duckdb/releases/download/v${DUCKDB_VERSION}/duckdb_cli-linux-${TARGETARCH}.zip \
+  && if [ "${TARGETARCH}" = "arm64" ]; then sum="${DUCKDB_CLI_SHA256_ARM64}"; else sum="${DUCKDB_CLI_SHA256_AMD64}"; fi \
+  && echo "${sum}  /tmp/duckdb_cli.zip" | sha256sum -c - \
   && unzip -o /tmp/duckdb_cli.zip -d /usr/local/bin \
   && chmod 755 /usr/local/bin/duckdb \
   && rm /tmp/duckdb_cli.zip \
