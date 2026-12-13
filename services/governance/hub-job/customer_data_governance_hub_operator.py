@@ -1136,6 +1136,9 @@ class DataGovernanceHubIngestionManager:
 
     def create_data_analysis_ingestion(self):
         """Create data analysis ingestion if it doesn't exist"""
+        if (self.bi_system or "").lower() == "none":
+            logger.info("No BI tool is installed (data analysis platform 'none'). Skipping data analysis ingestion.")
+            return True
         try:
             ingestion_name = "DataAnalysis - Ingest"
             if self.check_existing_ingestion(ingestion_name):

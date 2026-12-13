@@ -37,7 +37,7 @@ infrastructure_deployment:
 
 # Secrets Configuration (Phase 2)
 secrets:
-  data_analysis_platform: "*lightdash"  # * Options: lightdash, superset, metabase
+  data_analysis_platform: "*lightdash"  # * Options: lightdash, superset, metabase, none (external BI)
   data_warehouse_platform: "bigquery"  # * Options: bigquery, snowflake, redshift, motherduck
   orchestrator_platform: "*Airflow"  # * Options: Airflow, Composer
   git_provider: "*fast2dev"  # * Options: github, gitlab, bitbucket, fast2dev

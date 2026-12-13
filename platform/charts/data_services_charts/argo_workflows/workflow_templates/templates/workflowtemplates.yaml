@@ -8,6 +8,7 @@ need no escaping. Helm only substitutes the __PLACEHOLDER__ tokens below.
   "__VERSION__" .Chart.AppVersion
   "__RUNNER_IMAGE__" (printf "%s:%s" $v.images.runner.repository $v.images.runner.tag)
   "__BI_IMAGE__" (printf "%s:%s" $v.images.bi.repository $v.images.bi.tag)
+  "__BI_ENABLED__" (ternary "true" "false" (ne (toString $v.biEnabled) "false"))
   "__PULL_POLICY__" $v.images.pullPolicy
   "__SERVICE_ACCOUNT__" $v.serviceAccountName
   "__CI_SECRET__" $v.secrets.ci

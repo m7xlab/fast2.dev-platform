@@ -780,13 +780,14 @@ When choosing different data analysis platforms, ensure compatible versions:
 ```yaml
 # In your deployment_configuration.yaml
 secrets:
-  data_analysis_platform: "*superset"  # Options: lightdash, superset, metabase
+  data_analysis_platform: "*superset"  # Options: lightdash, superset, metabase, none (external BI: no BI tool is deployed)
 ```
 
 **Supported Platforms:**
 - **Lightdash**: Open-source BI platform
 - **Superset**: Apache Superset (default)
 - **Metabase**: User-friendly BI tool
+- **none**: No BI tool. Use your own (Looker, Power BI, ThoughtSpot and others). The installer skips the data-analysis service, the control plane hides Data Analysis, Argo pipelines skip the BI sync steps, DataHub skips BI ingestion and the MCP hub has no Superset backend.
 
 #### 2. **Data Warehouse Platform Selection**
 Different warehouse platforms require specific configurations:

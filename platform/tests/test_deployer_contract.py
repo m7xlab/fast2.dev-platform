@@ -230,3 +230,13 @@ def test_cli_kwargs_are_accepted_by_phase_operators(module_name, class_name):
     required = {name for name, p in signature.parameters.items() if p.default is p.empty}
     assert passed <= set(signature.parameters)
     assert required <= passed
+
+
+@pytest.mark.parametrize("platform,expected", [("superset", True), ("none", False), ("", True)])
+def test_bi_choice_reaches_control_plane_argo_and_hub(manager, platform, expected):
+    manager.state.config["secrets_data_analysis_platform"] = platform
+    for service_file, key in (("12.0_control_plane", "analysis_enabled"),
+                              ("3.0_data_cicd_workflows", "bi_enabled"),
+                              ("13.0_data_mcp_hub", "bi_enabled")):
+        params = manager._prepare_data_service_parameters(service_file, DATA_CONFIG[service_file], {})
+        assert params[key] is expected, service_file

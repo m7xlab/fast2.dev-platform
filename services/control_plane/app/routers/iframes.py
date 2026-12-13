@@ -247,6 +247,8 @@ IFRAMES: list[IframeSpec] = [
     # SPA keeps /vault as a no-op stub so legacy links don't 404, but it
     # is no longer listed by /api/iframes/specs.
 ]
+if not settings.analysis_enabled:
+    IFRAMES = [spec for spec in IFRAMES if spec.path != "/data-analysis"]
 
 
 @router.get("/specs")

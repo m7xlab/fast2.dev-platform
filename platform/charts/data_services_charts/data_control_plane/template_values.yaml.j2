@@ -140,6 +140,12 @@ airbyteApiPassword: "RENDERED_FROM_VAULT"
 mcpHub:
   url: "https://data-mcp-hub.{{ base }}/mcp"
   internalUrl: "http://data-mcp-hub.data-mcp-hub.svc.cluster.local/mcp"
+{%- if analysis_enabled != 'true' %}
+  services: "controlplane,airflow,datahub,grafana,airbyte,argo,kubernetes"
+{%- endif %}
+
+analysis:
+  enabled: {{ analysis_enabled }}
 
 streaming:
   enabled: {{ streaming_enabled }}
@@ -155,7 +161,7 @@ iframeUrls:
   dataManipulation: "https://ide.{{ base }}"
   dataManipulationAdmin: "https://ide.{{ base }}/hub/admin"
   datahubFrontend: "https://datahub.{{ base }}"
-  bi: "https://bi.{{ base }}/login/Fast2.Dev-SSO?next="
+  bi: "{{ 'https://bi.' ~ base ~ '/login/Fast2.Dev-SSO?next=' if analysis_enabled == 'true' else '' }}"
   grafana: "https://monitoring.{{ base }}"
   minioConsole: "https://rustfs.{{ base }}/rustfs/admin/v3/oidc/authorize/default"
   argoWorkflows: "https://workflows.{{ base }}/oauth2/redirect?redirect=https://workflows.{{ base }}/workflows/data-cicd-workflows"

@@ -66,6 +66,7 @@ class ControlPlaneDeployer:
         bq_region: str | None = None,
         finops: dict[str, Any] | None = None,
         streaming_enabled: bool = False,
+        analysis_enabled: bool = True,
         **_extra: Any,
     ):
         self.chart_version = chart_version
@@ -97,6 +98,7 @@ class ControlPlaneDeployer:
         self.bq_project_id = bq_project_id or self.project_id
         self.bq_region = bq_region or ""
         self.streaming_enabled = bool(streaming_enabled)
+        self.analysis_enabled = bool(analysis_enabled)
 
         finops = dict(finops or {})
         self.finops_enabled = dwh_type == "bigquery" and bool(finops.get("finops_enabled"))
@@ -212,6 +214,7 @@ class ControlPlaneDeployer:
             bq_region=self.bq_region,
             finops=self.finops,
             streaming_enabled=str(self.streaming_enabled).lower(),
+            analysis_enabled=str(self.analysis_enabled).lower(),
             warehouse_stats_archive=self._warehouse_stats_archive(),
             bigquery_service_account_json=self.bigquery_service_account_json,
             data_orchestrator_repo_url=self.data_orchestrator_repo_url,

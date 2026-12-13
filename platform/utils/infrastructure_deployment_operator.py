@@ -662,6 +662,8 @@ class InfrastructureDeploymentOperator:
         for tool in self.BI_TOOLS:
             if tool != selected:
                 mapping.pop(f'data_analysis/{tool}', None)
+        if selected == 'none':
+            mapping.pop('data_analysis', None)
         return mapping
 
     def _k8s_data_services_mapping(self) -> dict:

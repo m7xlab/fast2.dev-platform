@@ -475,6 +475,7 @@ async def usage(ctx: Ctx) -> Payload:
         "modeling": "sum(jupyterhub_running_servers)",
         "bi": 'sum(increase(superset_DashboardRestApi_get_success[24h]))',
     })
+    bi = [stat("BI dashboard views 24h", int(total(r["bi"]) or 0))] if settings.analysis_enabled else []
     active = {m.get("period"): int(v) for m, v in r["active"]}
     from app.services.presence import online_count
 
@@ -482,8 +483,7 @@ async def usage(ctx: Ctx) -> Payload:
         "ok", await online_count(), "", "Signed in now",
         stats=[stat("Active 24h", active.get("24h", 0)), stat("Active 7d", active.get("7d", 0)),
                stat("Active 30d", active.get("30d", 0)), stat("Users", int(total(r["users"]) or 0)),
-               stat("Data Modeling now", int(total(r["modeling"]) or 0)),
-               stat("BI dashboard views 24h", int(total(r["bi"]) or 0))],
+               stat("Data Modeling now", int(total(r["modeling"]) or 0))] + bi,
     )
 
 

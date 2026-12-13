@@ -88,6 +88,7 @@ class Settings(BaseSettings):
 
     # --- Data streaming (SeaTunnel) ---
     streaming_enabled: bool = False
+    analysis_enabled: bool = True
     data_streaming_url: Optional[str] = None
     seatunnel_internal_url: Optional[str] = None
     seatunnel_rest_user: Optional[str] = None

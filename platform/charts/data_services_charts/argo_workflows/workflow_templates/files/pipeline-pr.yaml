@@ -156,6 +156,7 @@ spec:
               artifacts: [{name: repo, from: "{{inputs.artifacts.repo}}"}]
           - name: bi-validate
             depends: e2e-run.Succeeded
+            when: "'__BI_ENABLED__' == 'true'"
             templateRef: {name: f2d-bi-sync, template: main}
             arguments:
               parameters: [{name: project, value: "{{inputs.parameters.project}}"}, {name: mode, value: validate}]
