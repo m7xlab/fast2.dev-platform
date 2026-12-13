@@ -27,7 +27,7 @@ _PLAN_ERROR = "not available on your plan"
 _DBT_TASK_PREFIXES = ("models.", "seeds.", "snapshots.")
 
 
-DUCKDB_HOME = "/tmp/duckdb-home"
+DUCKDB_HOME = os.getenv("DUCKDB_HOME_DIR") or "/tmp/duckdb-home"
 
 
 class MotherduckNotConfigured(RuntimeError):
@@ -56,6 +56,7 @@ def connect(database: str):
         raise MotherduckNotConfigured("no MotherDuck token mounted")
     import duckdb
 
+    Path(DUCKDB_HOME, "extensions").mkdir(parents=True, exist_ok=True)
     return duckdb.connect(
         f"md:{database}",
         config={

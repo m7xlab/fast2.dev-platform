@@ -150,7 +150,7 @@ def test_stats_route_follows_the_warehouse(monkeypatch: pytest.MonkeyPatch, dwh:
     assert nav._route_visible(route, admin, flags) is visible
 
 
-def test_connect_keeps_duckdb_files_out_of_the_read_only_home(monkeypatch):
+def test_connect_keeps_duckdb_files_out_of_the_read_only_home(monkeypatch, tmp_path):
     import sys
     import types
 
@@ -158,7 +158,9 @@ def test_connect_keeps_duckdb_files_out_of_the_read_only_home(monkeypatch):
     fake = types.SimpleNamespace(connect=lambda path, config: seen.update(path=path, config=config) or "con")
     monkeypatch.setitem(sys.modules, "duckdb", fake)
     monkeypatch.setattr(md, "_token", lambda: "tok")
+    monkeypatch.setattr(md, "DUCKDB_HOME", str(tmp_path / "duckdb-home"))
     assert md.connect("analytics") == "con"
+    assert (tmp_path / "duckdb-home" / "extensions").is_dir()
     assert seen["path"] == "md:analytics"
-    assert seen["config"]["home_directory"].startswith("/tmp/")
+    assert seen["config"]["home_directory"] == str(tmp_path / "duckdb-home")
     assert seen["config"]["extension_directory"].startswith(seen["config"]["home_directory"])
