@@ -39,7 +39,7 @@ def test_no_pipeline_step_waits_on_bi_sync():
 
 
 def _render_control_plane(analysis_enabled, mcp_hub_services="controlplane,superset,airflow"):
-    from jinja2 import Environment, FileSystemLoader, Undefined
+    from jinja2 import Environment, FileSystemLoader, Undefined, select_autoescape
 
     class _Blank(Undefined):
         def __str__(self):
@@ -51,7 +51,8 @@ def _render_control_plane(analysis_enabled, mcp_hub_services="controlplane,super
         def __getitem__(self, _):
             return self
 
-    env = Environment(loader=FileSystemLoader(str(CONTROL_PLANE_TEMPLATE.parent)), undefined=_Blank)
+    env = Environment(loader=FileSystemLoader(str(CONTROL_PLANE_TEMPLATE.parent)), undefined=_Blank,
+                      autoescape=select_autoescape(default_for_string=False, default=False))
     text = env.get_template(CONTROL_PLANE_TEMPLATE.name).render(
         analysis_enabled=analysis_enabled, streaming_enabled="false", customer="acme", domain_name="example.com",
         data_model_repo_url="https://git.example.com/acme/data.git", finops={}, mcp_hub_services=mcp_hub_services,
