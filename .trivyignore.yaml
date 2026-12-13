@@ -3,6 +3,16 @@ vulnerabilities:
     paths:
       - usr/local/bin/gosu
     statement: gosu ships inside the official postgres image and does not use crypto/tls
+  - id: CVE-2026-75595
+    paths:
+      - opt/seatunnel/connectors/connector-*.jar
+      - opt/seatunnel/lib/seatunnel-transforms-v2.jar
+      - opt/seatunnel/lib/aws-java-sdk-bundle-*.jar
+    statement: netty is used only as a client here; the flaw is in server-side SNI routing (SniHandler) and SeaTunnel's REST API runs on Jetty
+  - id: CVE-2026-107726
+    paths:
+      - opt/seatunnel/starter/seatunnel-starter.jar
+    statement: hazelcast is embedded in SeaTunnel 3.1.0 (latest upstream); the cluster port only accepts SeaTunnel pods via the chart NetworkPolicy
 secrets:
   - id: gcp-service-account
     paths:

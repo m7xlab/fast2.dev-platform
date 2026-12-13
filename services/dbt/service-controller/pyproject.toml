@@ -21,7 +21,6 @@ dependencies = [
     "apiflask==2.3.2",
     "flask-cors==5.0.0",
     # Auth
-    "python-jose==3.3.0",
     "passlib==1.7.4",
     "bcrypt==4.2.0",
     "python-multipart==0.0.20",
@@ -74,8 +73,8 @@ python_version = "3.11"
 strict = true
 warn_unreachable = true
 [[tool.mypy.overrides]]
-# apiflask, kubernetes, jose, passlib ship incomplete or no stubs.
-module = ["apiflask.*", "kubernetes.*", "jose.*", "passlib.*"]
+# apiflask, kubernetes, passlib ship incomplete or no stubs.
+module = ["apiflask.*", "kubernetes.*", "passlib.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

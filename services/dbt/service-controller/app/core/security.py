@@ -1,9 +1,7 @@
-from datetime import datetime, timedelta
-from typing import Optional
-from jose import JWTError, jwt
+import hmac
+
 from passlib.context import CryptContext
 from apiflask import HTTPTokenAuth
-from flask import current_app
 from app.core.config import Config
 
 # Password hashing
@@ -20,23 +18,8 @@ def get_password_hash(password: str) -> str:
     """Generate password hash."""
     return pwd_context.hash(password)
 
-def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
-    """Create a JWT access token."""
-    to_encode = data.copy()
-    if expires_delta:
-        expire = datetime.utcnow() + expires_delta
-    else:
-        expire = datetime.utcnow() + timedelta(minutes=15)
-    to_encode.update({"exp": expire})
-    encoded_jwt = jwt.encode(
-        to_encode,
-        current_app.config['SECRET_KEY'],
-        algorithm="HS256"
-    )
-    return encoded_jwt
-
 def verify_token(token):
     """Verify the token against the configured secret key."""
-    return token == Config.SECRET_KEY
+    return bool(token) and bool(Config.SECRET_KEY) and hmac.compare_digest(str(token), str(Config.SECRET_KEY))
 
 token_auth.verify_token(verify_token) 

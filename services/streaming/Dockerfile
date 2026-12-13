@@ -25,11 +25,19 @@ RUN set -eu; \
 FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/maven:3.9-eclipse-temurin-11 AS drivers
 ARG DUCKDB_JDBC_VERSION=1.5.6.0
 ARG DUCKDB_JDBC_SHA256=04ae3375d7c40dc88dc9bf0014b82ba5e66715564584af4e3abea39c7ba144d3
+ARG POSTGRESQL_JDBC_VERSION=42.7.15
+ARG POSTGRESQL_JDBC_SHA256=9776fca62dfc84f312d5c1aff9791f6f3cf56d518a8eca4a3a8dca7a95ef8881
+ARG AWS_SDK_BUNDLE_VERSION=1.12.797
+ARG AWS_SDK_BUNDLE_SHA256=251115656f2b66ad644b6fc69152db5275ed26d8747fecabe59ac59bc1a4b42b
 RUN set -eu; \
     mkdir -p /out/lib; \
-    curl -fsSL --retry 5 -o /out/lib/duckdb_jdbc-${DUCKDB_JDBC_VERSION}.jar \
-      "https://repo1.maven.org/maven2/org/duckdb/duckdb_jdbc/${DUCKDB_JDBC_VERSION}/duckdb_jdbc-${DUCKDB_JDBC_VERSION}.jar"; \
-    echo "${DUCKDB_JDBC_SHA256}  /out/lib/duckdb_jdbc-${DUCKDB_JDBC_VERSION}.jar" | sha256sum -c -
+    fetch() { \
+      curl -fsSL --retry 5 -o "/out/lib/$2-$3.jar" "https://repo1.maven.org/maven2/$1/$2/$3/$2-$3.jar"; \
+      echo "$4  /out/lib/$2-$3.jar" | sha256sum -c -; \
+    }; \
+    fetch org/duckdb duckdb_jdbc "${DUCKDB_JDBC_VERSION}" "${DUCKDB_JDBC_SHA256}"; \
+    fetch org/postgresql postgresql "${POSTGRESQL_JDBC_VERSION}" "${POSTGRESQL_JDBC_SHA256}"; \
+    fetch com/amazonaws aws-java-sdk-bundle "${AWS_SDK_BUNDLE_VERSION}" "${AWS_SDK_BUNDLE_SHA256}"
 
 FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/node:20 AS ui
 COPY --from=connectors /src/seatunnel-engine/seatunnel-engine-ui /ui
@@ -72,7 +80,10 @@ RUN set -eu; \
     mv /opt/connectors-keep /opt/seatunnel/connectors; \
     cp /opt/connectors-patched/connector-bigquery.jar "$(ls /opt/seatunnel/connectors/connector-bigquery-*.jar)"; \
     rm -rf /opt/connectors-patched; \
-    rm -f /opt/seatunnel/lib/opengauss-jdbc-*.jar /opt/seatunnel/lib/ojdbc8-*.jar /opt/seatunnel/lib/duckdb_jdbc-*.jar; \
+    cd /opt/seatunnel/lib; \
+    rm -f opengauss-jdbc-*.jar ojdbc8-*.jar duckdb_jdbc-*.jar postgresql-*.jar aws-java-sdk-bundle-*.jar \
+          redshift-jdbc42-*.jar ali-phoenix-shaded-thin-client-*.jar tikv-client-java-*.jar hive-exec-*.jar; \
+    cd /; \
     mv /opt/drivers/*.jar /opt/seatunnel/lib/; \
     rm -rf /opt/drivers; \
     mkdir -p /opt/seatunnel/logs /opt/seatunnel/config-template
