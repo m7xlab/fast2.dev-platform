@@ -66,7 +66,7 @@ DUCKDB_TYPES = {
     "array": "json",
 }
 
-# Column names that usually carry personal data; staging stubs leave them out.
+# Column names that usually carry personal data; MotherDuck staging stubs leave them out.
 PERSONAL_DATA_RE = re.compile(
     r"(^|_)(lat|latitude|lon|lng|longitude|geo|geolocation|email|e_mail|phone|mobile|"
     r"password|passwd|pwd|secret|token|api_key|apikey|totp|ssn|iban|card_number|ip|ip_address|"
@@ -406,7 +406,7 @@ async def generate_schemas_from_airbyte(
                         kept: list[dict] = []
                         for col in model_dict["columns"]:
                             col_name = col.pop("identifier", None)
-                            if is_personal_data_column(col_name) and not col.get("data_tests"):
+                            if warehouse == "motherduck" and is_personal_data_column(col_name) and not col.get("data_tests"):
                                 excluded.append(col["name"])
                                 continue
                             kept.append(col)

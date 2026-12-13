@@ -105,6 +105,15 @@ def test_staging_stub_leaves_out_personal_data(tmp_path: Path, monkeypatch):
     assert "email" not in {c["name"] for c in model["models"][0]["columns"]}
 
 
+def test_other_warehouses_keep_every_column(tmp_path: Path, monkeypatch):
+    _airbyte(monkeypatch)
+    asyncio.run(gen.generate_schemas_from_airbyte(
+        tmp_path, workspace_id="w1", connection_ids=["c1"], data_warehouse_platform="bigquery"))
+    sql = next((tmp_path / "models" / "staging").rglob("stg_trips.sql")).read_text()
+    assert "Left out as possible personal data" not in sql
+    assert "email" in sql and "home_lat" in sql
+
+
 def test_two_connections_into_one_schema_share_one_source(tmp_path: Path, monkeypatch):
     other = {**TRIPS, "stream": {**TRIPS["stream"], "name": "users"}}
     conns = {"connections": [
