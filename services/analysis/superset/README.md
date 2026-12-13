@@ -30,4 +30,8 @@ Enable them with `FEATURE_FLAGS["ENABLE_EXTENSIONS"] = True` and
 The tag is `v<superset version>-<fast2.dev build>`. Pins live in `requirements.txt`;
 SQLAlchemy stays on 1.4.x (`constraints.txt`) because Superset 6.1 needs it.
 
+The image builds on Superset's official Python 3.11 variant (`apache/superset:6.1.0-py311`)
+so security fixes that need a newer Python can be applied. Pillow is pinned past
+Superset's own upper bound in `overrides.txt` for the same reason.
+
 Source: [m7xlab/fast2.dev-platform](https://github.com/m7xlab/fast2.dev-platform/tree/main/services/analysis/superset). Licence: Apache-2.0.

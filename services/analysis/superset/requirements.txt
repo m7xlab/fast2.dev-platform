@@ -1,4 +1,7 @@
-authlib==1.8.0
+authlib==1.9.11
+pyjwt==2.15.1
+brotli==1.2.1
+certifi==2026.11.20
 prophet==1.4.0
 holidays==0.82
 psycopg2-binary==2.9.13
