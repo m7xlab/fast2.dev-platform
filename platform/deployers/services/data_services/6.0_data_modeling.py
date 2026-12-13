@@ -30,6 +30,7 @@ class PlatformDataModeling:
         self.deployment_environment = "data-services"
         self.cloud_provider = cloud_provider
         self.dwh_type = dwh_type or ""
+        self.state = None
         self.domain_name = domain_name
         self.namespace = namespace
         self.customer = customer
@@ -135,6 +136,10 @@ class PlatformDataModeling:
         # Validate template paths
         self._validate_template_paths()
 
+
+    def _dns_provider(self):
+        state = getattr(self, "state", None)
+        return (state.config.get("secrets_dns_provider") or "") if state is not None else ""
     def _validate_template_paths(self):
         """Validate that all required template files exist"""
         required_paths = [
@@ -353,6 +358,7 @@ class PlatformDataModeling:
                 'customer_root_domain': self.customer_root_domain,
                 'domain_name': self.domain_name,
                 'cloud_provider': self.cloud_provider,
+                'dns_provider': self._dns_provider(),
                 'chart_name': self.data_modeling_chart_repo_name,
                 'chart_repo': self.data_modeling_chart_repo,
                 'chart_version': self.data_modeling_chart_version,
@@ -407,6 +413,7 @@ class PlatformDataModeling:
                 'customer': self.customer,
                 'domain_name': self.domain_name,
                 'cloud_provider': self.cloud_provider,
+                'dns_provider': self._dns_provider(),
                 'superset_mcp_enabled': self.superset_mcp_enabled
             }
             # Ensure output directory exists

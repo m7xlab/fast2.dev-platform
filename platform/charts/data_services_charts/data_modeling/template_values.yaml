@@ -668,7 +668,7 @@ singleuser:
               - 'PREFIX=/user/$JH_USER; if [ -n "$JH_SERVER" ]; then PREFIX=$PREFIX/$JH_SERVER; fi; mkdir -p /tmp/nginx; sed "s|__PREFIX__|$PREFIX|g" /etc/shim/code-server-shim.conf > /tmp/nginx.conf; exec nginx -c /tmp/nginx.conf -g "daemon off;"'
         init_containers:
           - name: chown-working-dir
-            image: busybox
+            image: busybox:1.38.0
             imagePullPolicy: IfNotPresent
             command: ['sh', '-c', '
               mkdir -p /home/coder/fast2dev_notebook/ &&
@@ -740,7 +740,7 @@ singleuser:
               - name: volume-{username}{servername}
                 mountPath: /home/coder
           - name: chown-working-dir-finalise
-            image: busybox
+            image: busybox:1.38.0
             imagePullPolicy: IfNotPresent
             command: ['sh', '-c', 'if [ -f "/home/coder/.ssh/id_ed25519" ]; then chown 1000:100 /home/coder/.ssh/id_ed25519 /home/coder/.ssh/id_ed25519.pub /home/coder/.ssh/known_hosts; fi']
             volumeMounts:
@@ -791,7 +791,7 @@ singleuser:
           MCP_GIT_PROVIDER: "{{ mcp_git_provider }}"
         init_containers:
           - name: chown-working-dir
-            image: busybox
+            image: busybox:1.38.0
             imagePullPolicy: IfNotPresent
             command: ['sh', '-c', '
               mkdir -p /home/jovyan/fast2dev_notebook &&
@@ -859,7 +859,7 @@ singleuser:
               - name: volume-{username}{servername}
                 mountPath: /home/jovyan
           - name: chown-working-dir-finalise
-            image: busybox
+            image: busybox:1.38.0
             imagePullPolicy: IfNotPresent
             command: ['sh', '-c', 'if [ -f "/home/jovyan/.ssh/id_ed25519" ]; then chown 1000:100 /home/jovyan/.ssh/id_ed25519 /home/jovyan/.ssh/id_ed25519.pub /home/jovyan/.ssh/known_hosts; fi']
             volumeMounts:
@@ -1118,7 +1118,7 @@ prePuller:
       tag: 1.27-alpine
     working-dir-init:
       name: busybox
-      tag: latest
+      tag: 1.38.0
   pause:
     containerSecurityContext:
       runAsNonRoot: true

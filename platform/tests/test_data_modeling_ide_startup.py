@@ -37,7 +37,15 @@ def test_images_are_pre_pulled_in_the_background_without_blocking_deploys():
     assert pre["continuous"]["enabled"] is True
     assert pre["pullProfileListImages"] is True
     assert {(i["name"], i["tag"]) for i in pre["extraImages"].values()} == {
-        ("nginxinc/nginx-unprivileged", "1.27-alpine"), ("busybox", "latest")}
+        ("nginxinc/nginx-unprivileged", "1.27-alpine"), ("busybox", "1.38.0")}
+
+
+def test_pre_pulled_init_image_is_the_one_the_init_containers_run():
+    import re
+    source = (PLATFORM_DIR / "charts/data_services_charts/data_modeling/template_values.yaml").read_text()
+    used = set(re.findall(r"image: (busybox\S*)", source))
+    pre = _values(cloud_provider="gcp")["prePuller"]["extraImages"]["working-dir-init"]
+    assert used == {f"{pre['name']}:{pre['tag']}"}
 
 
 def test_slow_first_start_is_not_killed():

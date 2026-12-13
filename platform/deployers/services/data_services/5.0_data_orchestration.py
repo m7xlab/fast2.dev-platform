@@ -134,6 +134,10 @@ class PlatformDataOrchestration:
         # Validate template paths
         self._validate_template_paths()
 
+
+    def _dns_provider(self):
+        state = getattr(self, "state", None)
+        return (state.config.get("secrets_dns_provider") or "") if state is not None else ""
     def _validate_template_paths(self):
         """Validate that all required template files exist"""
         for path in (self.data_orchestration_render_template_values_path,
@@ -288,6 +292,7 @@ class PlatformDataOrchestration:
                 'data_orchestration_basic_user_last_name': self.data_orchestration_basic_user_last_name,
                 'data_orchestration_basic_user_role': self.data_orchestration_basic_user_role,
                 'cloud_provider': self.cloud_provider,
+                'dns_provider': self._dns_provider(),
                 'customer': self.customer,
                 'default_git_branch': default_git_branch,
                 'keycloak_token_exchange_clients': keycloak_token_exchange_clients
@@ -329,6 +334,7 @@ class PlatformDataOrchestration:
                 'customer': self.customer,
                 'domain_name': self.domain_name,
                 'cloud_provider': self.cloud_provider,
+                'dns_provider': self._dns_provider(),
                 'data_orchestration_dbt_server_k8s_sa': self.data_orchestration_dbt_server_k8s_sa,
                 'airflow_database_metadata_connection': airflow_database_metadata_connection,
                 'airflow_redis_metadata_connection': airflow_redis_metadata_connection,
@@ -359,7 +365,8 @@ class PlatformDataOrchestration:
                 'namespace': self.data_dbt_server_namespace,
                 'customer': self.customer,
                 'domain_name': self.domain_name,
-                'cloud_provider': self.cloud_provider
+                'cloud_provider': self.cloud_provider,
+                'dns_provider': self._dns_provider()
             }
             
             # Ensure output directory exists

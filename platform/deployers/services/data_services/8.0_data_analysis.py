@@ -29,6 +29,7 @@ class DataAnalysisDeployer:
         self.deployment_environment = "data-services"
         self.cloud_provider = cloud_provider
         self.dwh_type = (dwh_type or '').lower()
+        self.state = None
         self.domain_name = domain_name
         self.namespace = namespace
         self.customer = customer
@@ -126,6 +127,10 @@ class DataAnalysisDeployer:
         # Validate template paths
         self._validate_template_paths()
 
+
+    def _dns_provider(self):
+        state = getattr(self, "state", None)
+        return (state.config.get("secrets_dns_provider") or "") if state is not None else ""
     def _initialize_bi_system(self):
         """Initialize BI system specific variables"""
         if self.bi_system == "superset":
@@ -271,6 +276,7 @@ class DataAnalysisDeployer:
                 'customer_root_domain': self.customer_root_domain,
                 'domain_name': self.domain_name,
                 'cloud_provider': self.cloud_provider,
+                'dns_provider': self._dns_provider(),
                 'dwh_type': self.dwh_type,
                 'chart_name': chart_name,
                 'chart_repo': chart_repo,
@@ -330,6 +336,7 @@ class DataAnalysisDeployer:
                 'customer': self.customer,
                 'domain_name': self.domain_name,
                 'cloud_provider': self.cloud_provider,
+                'dns_provider': self._dns_provider(),
                 'data_analysis_deployment_name': self.data_analysis_deployment_name,
                 'data_analysis_app_name': self.app_name,
                 'data_analysis_app_version': self.app_version,
