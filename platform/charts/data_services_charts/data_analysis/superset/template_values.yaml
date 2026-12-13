@@ -256,7 +256,9 @@ configOverrides:
   extra_config: |
     FEATURE_FLAGS =  {
       "EMBEDDED_SUPERSET": True, 
+      "ENABLE_EXTENSIONS": True,
     }
+    LOCAL_EXTENSIONS = ["/app/fast2dev_extensions/bi-tools"]
     OVERRIDE_HTTP_HEADERS = {'X-Frame-Options': 'ALLOWALL'}
     TALISMAN_ENABLED = False
     ENABLE_CORS = True
