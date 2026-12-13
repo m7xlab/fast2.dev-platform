@@ -31,3 +31,8 @@ def test_scheduler_has_three_minutes_to_start():
     probe = text[text.index("startupProbe:", text.index("\nscheduler:")):]
     probe = yaml.safe_load("startupProbe:" + probe[len("startupProbe:"):probe.index("command:")])["startupProbe"]
     assert probe["failureThreshold"] * probe["periodSeconds"] >= 180
+
+
+def test_failed_migration_wait_stops_the_job():
+    script = _create_user_script()
+    assert script.index("set -e") < script.index("airflow db check-migrations")

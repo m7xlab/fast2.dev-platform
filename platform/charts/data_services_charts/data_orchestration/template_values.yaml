@@ -2431,6 +2431,7 @@ createUserJob:
   # Command to use when running the create user job (templated).
   args:
     - |-
+      set -e
       airflow db check-migrations --migration-wait-timeout 600
       echo "Creating Airflow user ${username}"
       airflow users create \

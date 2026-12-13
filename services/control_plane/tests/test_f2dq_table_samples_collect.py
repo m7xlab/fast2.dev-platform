@@ -48,8 +48,27 @@ def f2dq_dir(tmp_path: Path) -> Path:
 def test_queries_sample_text_and_numeric_columns_only(f2dq_dir: Path) -> None:
     assert gen._sample_queries(f2dq_dir) == [(
         "m7xlab_data.marts.trips",
-        f"select distance_km, trip_id from {REL} order by started_at desc",
+        f'select {{{{ adapter.quote("distance_km") }}}}, {{{{ adapter.quote("trip_id") }}}} from {REL} order by started_at desc',
     )]
+
+
+@pytest.mark.parametrize("adapter,expected", [
+    ("duckdb", 'select "Total", "end", "order id" from t'),
+    ("postgres", 'select "Total", "end", "order id" from t'),
+])
+def test_reserved_and_spaced_column_names_are_quoted_by_the_adapter(adapter: str, expected: str, tmp_path: Path) -> None:
+    import jinja2
+    d = tmp_path / "f2dq"
+    d.mkdir()
+    (d / "overview.json").write_text(json.dumps([
+        _schema_row("t", "end", "VARCHAR"), _schema_row("t", "order id", "INTEGER"), _schema_row("t", "Total", "DOUBLE"),
+    ]))
+    (d / "monitored.json").write_text(json.dumps([{"model": "t", "time_filter": None}]))
+    [(_, sql)] = gen._sample_queries(d)
+    quote = {"duckdb": lambda c: f'"{c}"', "postgres": lambda c: f'"{c}"'}[adapter]
+    rendered = jinja2.Environment(autoescape=jinja2.select_autoescape(default_for_string=False, default=False)).from_string(sql).render(
+        adapter=type("A", (), {"quote": staticmethod(quote)}))
+    assert rendered == expected
 
 
 @pytest.mark.parametrize("data_type,sampled", [

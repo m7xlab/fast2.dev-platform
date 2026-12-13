@@ -543,7 +543,9 @@ def _sample_queries(f2dq_dir: Path) -> list[tuple[str, str]]:
         cols = sorted(c for c, t in columns.get(relation, {}).items() if _sampled_type(t))
         if not cols:
             continue
-        sql = f"select {', '.join(cols)} from {relation}"
+        # Inline SQL is Jinja-rendered by dbt, so the adapter quotes each column for its warehouse.
+        selected = ", ".join("{{ adapter.quote(%s) }}" % json.dumps(c) for c in cols)
+        sql = f"select {selected} from {relation}"
         if row.get("time_filter"):
             sql += f" order by {row['time_filter']} desc"
         # ``dbt show --limit`` adds the row limit itself.
