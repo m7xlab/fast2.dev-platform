@@ -140,9 +140,7 @@ airbyteApiPassword: "RENDERED_FROM_VAULT"
 mcpHub:
   url: "https://data-mcp-hub.{{ base }}/mcp"
   internalUrl: "http://data-mcp-hub.data-mcp-hub.svc.cluster.local/mcp"
-{%- if analysis_enabled != 'true' %}
-  services: "controlplane,airflow,datahub,grafana,airbyte,argo,kubernetes"
-{%- endif %}
+  services: "{{ mcp_hub_services }}"
 
 analysis:
   enabled: {{ analysis_enabled }}

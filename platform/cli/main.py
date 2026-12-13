@@ -3672,7 +3672,7 @@ class DeploymentManager:
                 git_access_token=finalization_config['git_access_token'],
                 dry_run=self.dry_run,
                 state_file=getattr(self.state, 'path', None),
-                bi_tool=self.state.config.get('data_bi_system') or self.state.config.get('secrets_data_analysis_platform'),
+                bi_tool=self._bi_platform() or None,
             )
 
             argo_token = self._fetch_argo_workflow_sa_token() or ""
@@ -4301,8 +4301,14 @@ class DeploymentManager:
     BI_CHOICES = ('superset', 'lightdash', 'metabase', 'none')
 
     def _bi_platform(self) -> str:
-        return (self.state.config.get('data_bi_system')
-                or self.state.config.get('secrets_data_analysis_platform') or '').strip().lower()
+        """BI tool of this install. data_services.bi_system overrides secrets.data_analysis_platform."""
+        chosen = (self.state.config.get('data_bi_system') or '').strip().lower()
+        secrets = (self.state.config.get('secrets_data_analysis_platform') or '').strip().lower()
+        if chosen and secrets and chosen != secrets and not getattr(self, '_bi_mismatch_reported', False):
+            self._bi_mismatch_reported = True
+            click.echo(f"⚠️ data_services.bi_system is '{chosen}' but secrets.data_analysis_platform is '{secrets}'; "
+                       f"using '{chosen}'. Set both to the same value.")
+        return chosen or secrets
 
     def _bi_enabled(self) -> bool:
         return self._bi_platform() != 'none'

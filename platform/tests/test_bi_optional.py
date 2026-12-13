@@ -38,7 +38,7 @@ def test_no_pipeline_step_waits_on_bi_sync():
         assert "bi-deploy" not in str(task.get("depends", ""))
 
 
-def _render_control_plane(analysis_enabled):
+def _render_control_plane(analysis_enabled, mcp_hub_services="controlplane,superset,airflow"):
     from jinja2 import Environment, FileSystemLoader, Undefined
 
     class _Blank(Undefined):
@@ -54,20 +54,19 @@ def _render_control_plane(analysis_enabled):
     env = Environment(loader=FileSystemLoader(str(CONTROL_PLANE_TEMPLATE.parent)), undefined=_Blank)
     text = env.get_template(CONTROL_PLANE_TEMPLATE.name).render(
         analysis_enabled=analysis_enabled, streaming_enabled="false", customer="acme", domain_name="example.com",
-        data_model_repo_url="https://git.example.com/acme/data.git", finops={},
+        data_model_repo_url="https://git.example.com/acme/data.git", finops={}, mcp_hub_services=mcp_hub_services,
     )
     return yaml.safe_load(text)
 
 
-def test_control_plane_hides_analysis_and_superset_mcp_without_bi():
+def test_control_plane_hides_analysis_without_bi():
     values = _render_control_plane("false")
     assert values["analysis"]["enabled"] is False
     assert values["iframeUrls"]["bi"] == ""
-    assert "superset" not in values["mcpHub"]["services"].split(",")
 
 
 def test_control_plane_keeps_analysis_with_bi():
     values = _render_control_plane("true")
     assert values["analysis"]["enabled"] is True
     assert values["iframeUrls"]["bi"].startswith("https://bi.acme.example.com/")
-    assert "services" not in values["mcpHub"]
+    assert values["mcpHub"]["services"] == "controlplane,superset,airflow"
