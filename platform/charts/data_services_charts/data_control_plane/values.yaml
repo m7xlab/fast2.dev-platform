@@ -312,6 +312,9 @@ mcpHub:
   internalUrl: "http://data-mcp-hub.data-mcp-hub.svc.cluster.local/mcp"
   services: "controlplane,superset,airflow,datahub,grafana,airbyte,argo,kubernetes"
 
+analysis:
+  enabled: true
+
 streaming:
   enabled: false
   url: ""

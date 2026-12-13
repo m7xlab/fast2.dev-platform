@@ -73,6 +73,7 @@ data:
   AIRBYTE_API_URL: {{ .Values.airbyteApiUrl | quote }}
   AIRBYTE_INTERNAL_API_URL: {{ .Values.airbyteInternalApiUrl | default "http://data-replication-airbyte-server-svc.data-replication.svc.cluster.local:8001" | quote }}
   STREAMING_ENABLED: {{ .Values.streaming.enabled | quote }}
+  ANALYSIS_ENABLED: {{ .Values.analysis.enabled | quote }}
   DATA_STREAMING_URL: {{ .Values.streaming.url | quote }}
   SEATUNNEL_INTERNAL_URL: {{ .Values.streaming.internalUrl | quote }}
   MCP_HUB_URL: {{ .Values.mcpHub.url | quote }}

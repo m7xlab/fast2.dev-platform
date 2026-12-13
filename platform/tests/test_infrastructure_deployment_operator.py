@@ -140,6 +140,12 @@ def test_bi_mapping_keeps_every_tool_when_unknown(secret_file, bi_tool):
     assert {"data_analysis/superset", "data_analysis/lightdash", "data_analysis/metabase"} <= set(mapping)
 
 
+def test_bi_mapping_drops_data_analysis_when_none(secret_file):
+    mapping = _operator(bi_tool="none")._get_k8s_data_services_mapping()
+    assert not {k for k in mapping if k.startswith("data_analysis")}
+    assert "data_control_plane" in mapping
+
+
 def test_source_path_of_bi_tool_uses_data_services_charts(secret_file):
     operator = _operator(bi_tool="lightdash")
     assert operator._get_source_path("data_analysis/lightdash", "values.yaml") == \

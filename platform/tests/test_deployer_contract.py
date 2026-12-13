@@ -230,3 +230,40 @@ def test_cli_kwargs_are_accepted_by_phase_operators(module_name, class_name):
     required = {name for name, p in signature.parameters.items() if p.default is p.empty}
     assert passed <= set(signature.parameters)
     assert required <= passed
+
+
+@pytest.mark.parametrize("platform,expected", [("superset", True), ("none", False), ("", True)])
+def test_bi_choice_reaches_control_plane_argo_and_hub(manager, platform, expected):
+    manager.state.config["secrets_data_analysis_platform"] = platform
+    for service_file, key in (("12.0_control_plane", "analysis_enabled"),
+                              ("3.0_data_cicd_workflows", "bi_enabled"),
+                              ("13.0_data_mcp_hub", "bi_enabled")):
+        params = manager._prepare_data_service_parameters(service_file, DATA_CONFIG[service_file], {})
+        assert params[key] is expected, service_file
+
+
+@pytest.mark.parametrize("platform,has_superset", [("superset", True), ("none", False)])
+def test_control_plane_mcp_hub_list_follows_the_chart_default(manager, offline, tmp_path, platform, has_superset):
+    import yaml
+
+    manager.state.config["secrets_data_analysis_platform"] = platform
+    params = manager._prepare_data_service_parameters("12.0_control_plane", DATA_CONFIG["12.0_control_plane"], {})
+    deployer = getattr(_load("data_services", "12.0_control_plane"), DATA_SERVICES["12.0_control_plane"])(**params)
+    deployer.chart_dir = tmp_path
+    (tmp_path / "values.yaml").write_text(
+        (PLATFORM_DIR / "charts/data_services_charts/data_control_plane/values.yaml").read_text())
+    deployer._session_secret = lambda: "s"
+    deployer._warehouse_stats_archive = lambda: ""
+    values = yaml.safe_load(deployer._render_values().read_text())
+    default = yaml.safe_load((tmp_path / "values.yaml").read_text())["mcpHub"]["services"].split(",")
+    services = values["mcpHub"]["services"].split(",")
+    assert ("superset" in services) is has_superset
+    assert set(default) - set(services) == (set() if has_superset else {"superset"})
+    assert values["analysis"]["enabled"] is has_superset
+
+
+def test_bi_choice_mismatch_is_reported_once(manager, capsys):
+    manager.state.config.update(data_bi_system="Superset ", secrets_data_analysis_platform="none")
+    assert manager._bi_platform() == "superset"
+    assert manager._bi_platform() == "superset"
+    assert capsys.readouterr().out.count("Set both to the same value") == 1

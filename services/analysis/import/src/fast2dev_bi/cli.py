@@ -42,8 +42,8 @@ def platform() -> str:
 def main(mode: str, project_dir: Path) -> None:
     """Push dbt metadata of one project into DATA_ANALYSIS_PLATFORM."""
     bi = platform()
-    if not bi:
-        info("DATA_ANALYSIS_PLATFORM is not set; nothing to do")
+    if not bi or bi == "none":
+        info(f"DATA_ANALYSIS_PLATFORM is {bi or 'not set'}; nothing to do")
         return
     if bi not in SUPPORTED:
         raise BIError(f"unsupported DATA_ANALYSIS_PLATFORM: {bi}")

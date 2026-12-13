@@ -27,8 +27,9 @@ class PlatformDataCicdWorkflows:
     def __init__(self, chart_version, customer, metadata_collector, cloud_provider, domain_name,
                  project_id=None, cluster_name=None, kube_config_path=None,
                  namespace="data-cicd-workflows", dry_run=False, platform_environment=None, state=None,
-                 app_version=None):
+                 app_version=None, bi_enabled=True):
         self.app_version = app_version
+        self.bi_enabled = bool(bi_enabled)
         self.deployment_environment = "data-services"
         self.cloud_provider = cloud_provider
         self.domain_name = domain_name
@@ -218,6 +219,7 @@ class PlatformDataCicdWorkflows:
             "--set", f"settings.ARGO_UI_URL=https://{self.ingress_host}",
             "--set", f"settings.CONSOLE_API_URL={console_api_url}",
             "--set", f"settings.CONSOLE_OIDC_TOKEN_URL={self.oauth_end_point_host}/protocol/openid-connect/token",
+            "--set", f"biEnabled={str(self.bi_enabled).lower()}",
             "--kubeconfig", self.kube_config,
         ]
         self.execute_command(helm_command)

@@ -123,6 +123,7 @@ spec:
               artifacts: [{name: repo, from: "{{inputs.artifacts.repo}}"}]
           - name: bi-deploy
             depends: &published "tags.Succeeded && (deploy.Succeeded || deploy.Skipped) && (refresh.Succeeded || refresh.Omitted)"
+            when: "'__BI_ENABLED__' == 'true'"
             templateRef: {name: f2d-bi-sync, template: main}
             arguments:
               parameters: [{name: project, value: "{{inputs.parameters.project}}"}, {name: mode, value: deploy}]

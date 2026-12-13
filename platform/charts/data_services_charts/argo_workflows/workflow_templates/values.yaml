@@ -10,6 +10,8 @@ images:
     tag: "v1.0.1"
   pullPolicy: IfNotPresent
 
+biEnabled: true
+
 # Identity of the workflow pods (bound to fast2dev-cicd-workflows-cluster-role).
 serviceAccountName: fast2dev-cicd-workflows-controller
 

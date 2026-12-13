@@ -53,7 +53,7 @@ class PlatformMcpHub:
                  app_version=None, grafana_mcp_version="2.4.0", kubernetes_mcp_version="v0.1.3",
                  airbyte_mcp_version="v1.0.0", airbyte_workspace_id=None, airbyte_safe_mode="1",
                  backends=None, size=None, namespace="data-mcp-hub", dry_run=False,
-                 platform_environment=None, **_extra):
+                 platform_environment=None, bi_enabled=True, **_extra):
         self.deployment_environment = "data-services"
         self.cloud_provider = cloud_provider
         self.domain_name = domain_name
@@ -81,6 +81,7 @@ class PlatformMcpHub:
         self.airbyte_workspace_id = airbyte_workspace_id or ""
         self.airbyte_safe_mode = str(airbyte_safe_mode)
         self.requested_backends = [b.strip() for b in backends.split(",")] if isinstance(backends, str) and backends else backends
+        self.bi_enabled = bool(bi_enabled)
         self.platform_environment = resolve_environment(platform_environment, cloud_provider)
         self.size = {**service_size("data_mcp_hub", self.platform_environment), **(size or {})}
 
@@ -186,6 +187,9 @@ class PlatformMcpHub:
         targets = []
         for name, spec in self.backend_catalog.items():
             if self.requested_backends is not None and name not in self.requested_backends:
+                continue
+            if name == "superset" and not self.bi_enabled:
+                logger.info("No BI tool is installed; leaving 'superset' out of the hub.")
                 continue
             service = None
             if not spec.get("always"):

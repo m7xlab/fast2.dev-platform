@@ -66,6 +66,7 @@ class ControlPlaneDeployer:
         bq_region: str | None = None,
         finops: dict[str, Any] | None = None,
         streaming_enabled: bool = False,
+        analysis_enabled: bool = True,
         **_extra: Any,
     ):
         self.chart_version = chart_version
@@ -97,6 +98,7 @@ class ControlPlaneDeployer:
         self.bq_project_id = bq_project_id or self.project_id
         self.bq_region = bq_region or ""
         self.streaming_enabled = bool(streaming_enabled)
+        self.analysis_enabled = bool(analysis_enabled)
 
         finops = dict(finops or {})
         self.finops_enabled = dwh_type == "bigquery" and bool(finops.get("finops_enabled"))
@@ -190,7 +192,11 @@ class ControlPlaneDeployer:
         # Image defaults come from the chart's own values.yaml (single source
         # of truth, bumped together with the chart) unless explicitly given.
         import yaml  # local import: only needed at render time
-        chart_image = (yaml.safe_load((self.chart_dir / "values.yaml").read_text()) or {}).get("image", {})
+        chart_values = yaml.safe_load((self.chart_dir / "values.yaml").read_text()) or {}
+        chart_image = chart_values.get("image", {})
+        hub_services = [s.strip() for s in ((chart_values.get("mcpHub") or {}).get("services") or "").split(",") if s.strip()]
+        if not self.analysis_enabled:
+            hub_services = [s for s in hub_services if s != "superset"]
         self.image_repository = chart_image.get("repository", "docker.io/m7xlab/fast2dev-control-plane")
         self.image_version = self._explicit_image_version or chart_image.get("tag") or self.chart_version
         logger.info("control-plane image %s:%s", self.image_repository, self.image_version)
@@ -212,6 +218,8 @@ class ControlPlaneDeployer:
             bq_region=self.bq_region,
             finops=self.finops,
             streaming_enabled=str(self.streaming_enabled).lower(),
+            analysis_enabled=str(self.analysis_enabled).lower(),
+            mcp_hub_services=",".join(hub_services),
             warehouse_stats_archive=self._warehouse_stats_archive(),
             bigquery_service_account_json=self.bigquery_service_account_json,
             data_orchestrator_repo_url=self.data_orchestrator_repo_url,

@@ -121,3 +121,14 @@ def test_resources_are_named_after_the_release(hub):
     assert hub.namespace == "data-mcp-hub"
     local = [t["url"] for t in targets if t["name"] in ("grafana", "airbyte", "kubernetes")]
     assert local and all("//data-mcp-hub-" in url and ".data-mcp-hub.svc" in url for url in local)
+
+
+def test_superset_is_left_out_when_no_bi_tool_is_installed(hub):
+    hub.bi_enabled = False
+    targets, _ = _render(hub, {"data-control-plane", "data-analysis"})
+    assert "superset" not in [t["name"] for t in targets]
+
+
+def test_superset_is_exposed_when_bi_is_deployed(hub):
+    targets, _ = _render(hub, {"data-control-plane", "data-analysis"})
+    assert "superset" in [t["name"] for t in targets]

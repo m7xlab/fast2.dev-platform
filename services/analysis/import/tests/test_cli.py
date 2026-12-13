@@ -20,6 +20,13 @@ def test_no_platform_is_noop(tmp_path):
     assert "nothing to do" in result.output
 
 
+def test_external_bi_is_noop(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_ANALYSIS_PLATFORM", "None")
+    result = CliRunner().invoke(main, ["--mode", "deploy", "--project-dir", str(tmp_path)])
+    assert result.exit_code == 0
+    assert "nothing to do" in result.output
+
+
 def test_disabled_project_skips(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_ANALYSIS_PLATFORM", "lightdash")
     path = make_project(tmp_path, values={"DATA_ANALYSIS_PROJECT": "false", "DBT_PROJECT_NAME": "ivdrive"})

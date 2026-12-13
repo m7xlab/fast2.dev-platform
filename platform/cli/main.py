@@ -978,8 +978,8 @@ class DeploymentManager:
         # Data analysis platform
         if 'secrets_data_analysis_platform' not in self.state.config:
             secrets_config['data_analysis_platform'] = safe_select(
-                "Select data analysis platform:",
-                ['superset', 'lightdash', 'metabase']
+                "Select data analysis platform (none = external BI such as Looker, Power BI or ThoughtSpot):",
+                list(self.BI_CHOICES)
             )
             self.state.config['secrets_data_analysis_platform'] = secrets_config['data_analysis_platform']
         else:
@@ -3148,6 +3148,12 @@ class DeploymentManager:
             ]
             if not self.state.config.get('streaming_enabled'):
                 services_to_deploy = [s for s in services_to_deploy if s[1] != "4.5_data_streaming"]
+            if not self._bi_enabled():
+                services_to_deploy = [s for s in services_to_deploy if s[1] != "8.0_data_analysis"]
+                click.echo("ℹ️ Data analysis platform is 'none': skipping the BI tool (use your external BI)")
+                if self.state.is_service_deployed("data_services", "8.0_data_analysis"):
+                    click.echo("   A BI tool from an earlier install is still running and is left in place. "
+                               "To remove it: helm uninstall data-analysis-hub -n data-analysis")
             
             click.echo("🚀 Deploying data services...")
             
@@ -3666,7 +3672,7 @@ class DeploymentManager:
                 git_access_token=finalization_config['git_access_token'],
                 dry_run=self.dry_run,
                 state_file=getattr(self.state, 'path', None),
-                bi_tool=self.state.config.get('data_bi_system') or self.state.config.get('secrets_data_analysis_platform'),
+                bi_tool=self._bi_platform() or None,
             )
 
             argo_token = self._fetch_argo_workflow_sa_token() or ""
@@ -4205,8 +4211,8 @@ class DeploymentManager:
                 click.echo(f"✅ Using BI system from secrets: {data_config['bi_system']}")
             else:
                 data_config['bi_system'] = safe_select(
-                    "Select BI system for data analysis:",
-                    ['superset', 'lightdash', 'metabase']
+                    "Select BI system for data analysis (none = external BI):",
+                    list(self.BI_CHOICES)
                 )
                 self.state.config['data_bi_system'] = data_config['bi_system']
         else:
@@ -4291,6 +4297,21 @@ class DeploymentManager:
             return {}
         
         return data_config
+
+    BI_CHOICES = ('superset', 'lightdash', 'metabase', 'none')
+
+    def _bi_platform(self) -> str:
+        """BI tool of this install. data_services.bi_system overrides secrets.data_analysis_platform."""
+        chosen = (self.state.config.get('data_bi_system') or '').strip().lower()
+        secrets = (self.state.config.get('secrets_data_analysis_platform') or '').strip().lower()
+        if chosen and secrets and chosen != secrets and not getattr(self, '_bi_mismatch_reported', False):
+            self._bi_mismatch_reported = True
+            click.echo(f"⚠️ data_services.bi_system is '{chosen}' but secrets.data_analysis_platform is '{secrets}'; "
+                       f"using '{chosen}'. Set both to the same value.")
+        return chosen or secrets
+
+    def _bi_enabled(self) -> bool:
+        return self._bi_platform() != 'none'
 
     FINOPS_KEYS = (
         'finops_enabled',
@@ -4480,6 +4501,7 @@ class DeploymentManager:
         if service_file == "12.0_control_plane":
             params['dwh_type'] = self.state.config.get('data_replication_destination_type') or 'bigquery'
             params['streaming_enabled'] = bool(self.state.config.get('streaming_enabled'))
+            params['analysis_enabled'] = self._bi_enabled()
             params['dwh_database'] = self.state.config.get('secrets_motherduck_database') or '' if params['dwh_type'] == 'motherduck' else ''
             params['bq_region'] = self.state.config.get('secrets_bigquery_region') or self.state.config.get('project_region')
             params['finops'] = {key: data_config.get(key, self.state.config.get(key)) for key in self.FINOPS_KEYS}
@@ -4579,6 +4601,8 @@ class DeploymentManager:
         if service_file in ("5.0_data_orchestration", "3.0_data_cicd_workflows"):
             if 'app_version' in service_config:
                 params['app_version'] = service_config['app_version']
+        if service_file in ("3.0_data_cicd_workflows", "13.0_data_mcp_hub"):
+            params['bi_enabled'] = self._bi_enabled()
         
         # Remove skip_metadata from params as it's not a constructor parameter
         # It's handled by the metadata collector
