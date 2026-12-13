@@ -4,7 +4,7 @@
 ARG SEATUNNEL_VERSION=3.1.0
 
 ARG CONNECTOR_REPO=https://github.com/m7xlab/fast2.dev-data-streaming-seatunnel.git
-ARG CONNECTOR_REF=4c5ec80c9b9bb6ebe38176cbab72ed4b15c4d4a4
+ARG CONNECTOR_REF=2312a38d248dd95337ac75f78d1ea1fcb3f7820c
 
 FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/maven:3.9-eclipse-temurin-11 AS connectors
 ARG CONNECTOR_REPO
@@ -14,9 +14,10 @@ RUN set -eu; \
     git init -q /src; cd /src; \
     git fetch -q --depth 1 "${CONNECTOR_REPO}" "${CONNECTOR_REF}"; \
     git checkout -q FETCH_HEAD; \
-    mvn -B -ntp -q -pl seatunnel-connectors-v2/connector-bigquery,seatunnel-engine/seatunnel-engine-server -am -DskipTests -Dspotless.check.skip=true -Dcheckstyle.skip=true package; \
+    mvn -B -ntp -q -pl seatunnel-connectors-v2/connector-bigquery,seatunnel-connectors-v2/connector-jdbc,seatunnel-engine/seatunnel-engine-server -am -DskipTests -Dspotless.check.skip=true -Dcheckstyle.skip=true package; \
     mkdir -p /out/connectors /out/engine-classes; \
     cp "$(ls seatunnel-connectors-v2/connector-bigquery/target/connector-bigquery-*.jar | grep -v -e sources -e tests | head -1)" /out/connectors/connector-bigquery.jar; \
+    cp "$(ls seatunnel-connectors-v2/connector-jdbc/target/connector-jdbc-*.jar | grep -v -e sources -e tests | head -1)" /out/connectors/connector-jdbc.jar; \
     cd seatunnel-engine/seatunnel-engine-server/target/classes; \
     for class in JettyService rest/service/LogService rest/servlet/AllNodeLogServlet; do \
       cp --parents org/apache/seatunnel/engine/server/"$class"*.class /out/engine-classes/; \
@@ -79,6 +80,7 @@ RUN set -eu; \
     rm -rf /opt/seatunnel/connectors; \
     mv /opt/connectors-keep /opt/seatunnel/connectors; \
     cp /opt/connectors-patched/connector-bigquery.jar "$(ls /opt/seatunnel/connectors/connector-bigquery-*.jar)"; \
+    cp /opt/connectors-patched/connector-jdbc.jar "$(ls /opt/seatunnel/connectors/connector-jdbc-*.jar)"; \
     rm -rf /opt/connectors-patched; \
     cd /opt/seatunnel/lib; \
     rm -f opengauss-jdbc-*.jar ojdbc8-*.jar duckdb_jdbc-*.jar postgresql-*.jar aws-java-sdk-bundle-*.jar \

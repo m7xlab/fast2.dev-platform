@@ -302,10 +302,15 @@ def _motherduck_build(cfg: dict[str, Any]) -> dict[str, Any]:
         "plugin_input": ["cdc"],
         "url": f"jdbc:duckdb:md:{cfg['project']}",
         "driver": MOTHERDUCK_DRIVER,
+        # SeaTunnel's DuckDB catalog connects as user "duckdb" with an empty password; DuckDB
+        # refuses a second connection to the same database with different settings.
+        "user": "duckdb",
+        "password": "",
         "database": cfg["project"],
         "table": f"{schema}.{cfg.get('table_prefix') or ''}${{table_name}}",
         "generate_sink_sql": True,
         "enable_upsert": False,
+        "create_index": False,
         "batch_size": MOTHERDUCK_BATCH_SIZE,
         "schema_save_mode": "CREATE_SCHEMA_WHEN_NOT_EXIST",
         "data_save_mode": "APPEND_DATA",
@@ -334,6 +339,13 @@ SINKS: dict[str, SinkType] = {
     "bigquery": SinkType("bigquery", "BigQuery", _bigquery_normalize, _bigquery_build, _bigquery_describe),
     "motherduck": SinkType("motherduck", "MotherDuck", _motherduck_normalize, _motherduck_build, _motherduck_describe),
 }
+
+
+def target_schemas(sink: dict[str, Any], tables: list[str]) -> list[str]:
+    """Warehouse schemas (datasets) a pipeline writes to."""
+    if sink.get("dataset_per_schema"):
+        return sorted({f"{sink['dataset']}_{table.split('.')[0]}" for table in tables})
+    return [sink["dataset"]]
 
 
 def sink_for_warehouse() -> SinkType | None:

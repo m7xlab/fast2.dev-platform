@@ -27,6 +27,9 @@ _PLAN_ERROR = "not available on your plan"
 _DBT_TASK_PREFIXES = ("models.", "seeds.", "snapshots.")
 
 
+DUCKDB_HOME = "/tmp/duckdb-home"
+
+
 class MotherduckNotConfigured(RuntimeError):
     pass
 
@@ -44,6 +47,23 @@ def _token() -> str:
         return (Path(secrets_dir) / "MOTHERDUCK_TOKEN").read_text(encoding="utf-8").strip()
     except OSError:
         return ""
+
+
+def connect(database: str):
+    """Open MotherDuck with the mounted token and a writable DuckDB home (the pod's HOME is read-only)."""
+    token = _token()
+    if not token:
+        raise MotherduckNotConfigured("no MotherDuck token mounted")
+    import duckdb
+
+    return duckdb.connect(
+        f"md:{database}",
+        config={
+            "motherduck_token": token,
+            "home_directory": DUCKDB_HOME,
+            "extension_directory": f"{DUCKDB_HOME}/extensions",
+        },
+    )
 
 
 def motherduck_stats_available() -> bool:
@@ -69,12 +89,7 @@ def _plain(value: Any) -> Any:
 
 
 def _query_sync(sql: str, params: list[Any] | None = None) -> list[dict[str, Any]]:
-    token = _token()
-    if not token:
-        raise MotherduckNotConfigured("no MotherDuck token mounted")
-    import duckdb
-
-    con = duckdb.connect("md:", config={"motherduck_token": token})
+    con = connect("")
     try:
         cur = con.execute(sql, params or [])
         names = [d[0] for d in cur.description]

@@ -426,6 +426,8 @@ def test_discovered_tables_are_marked_when_they_cannot_be_streamed():
     assert discovery._row("public", "orders", [])["name"] == "public.orders"
     assert "pdfs (_bytea)" in discovery._row("m", "shipments", ["pdfs (_bytea)"])["blocked"]
     assert "characters" in discovery._row("public", "my-table", [])["blocked"]
+    assert 'ALTER TABLE "public"."orders" REPLICA IDENTITY FULL' in discovery._row("public", "orders", [], "d")["blocked"]
+    assert discovery._row("public", "orders", [], "f")["blocked"] is None
 
 
 def test_table_listing_is_postgres_only_for_now():
@@ -549,6 +551,8 @@ def test_motherduck_job_appends_through_the_duckdb_jdbc_sink(monkeypatch):
     assert md["driver"] == "org.duckdb.DuckDBDriver"
     assert md["table"] == "raw_shop_${schema_name}.cdc_${table_name}"
     assert md["enable_upsert"] is False
+    assert md["create_index"] is False
+    assert (md["user"], md["password"]) == ("duckdb", "")
     assert md["data_save_mode"] == "APPEND_DATA"
     assert "token" not in str(md).lower()
     assert md["plugin_input"] == [job["transform"][1]["plugin_output"]]
@@ -565,3 +569,48 @@ def test_motherduck_sink_needs_a_database(monkeypatch):
     monkeypatch.setattr(settings, "motherduck_database", "")
     with pytest.raises(connectors.InvalidPipeline, match="database"):
         connectors.SINKS["motherduck"].normalize({})
+
+
+def test_motherduck_target_schemas_follow_the_source_schemas():
+    sink = {"dataset": "raw_shop", "dataset_per_schema": True}
+    assert connectors.target_schemas(sink, ["public.orders", "sales.customers", "public.items"]) == [
+        "raw_shop_public", "raw_shop_sales"]
+    assert connectors.target_schemas({"dataset": "raw_shop"}, ["orders"]) == ["raw_shop"]
+
+
+def test_motherduck_pipeline_creates_its_schemas_before_the_engine_starts(make_client, engine, monkeypatch):
+    from app.services.streaming import motherduck
+
+    calls: list[tuple[str, list[str]]] = []
+
+    async def ensure_schemas(database: str, schemas: list[str]) -> None:
+        calls.append((database, schemas))
+
+    monkeypatch.setattr(settings, "platform_dwh", "motherduck")
+    monkeypatch.setattr(settings, "motherduck_database", "analytics")
+    monkeypatch.setattr(motherduck, "ensure_schemas", ensure_schemas)
+    body = make_client(ENGINEER).post("/api/streaming/pipelines", json=PG).json()
+    assert body["sink_type"] == "motherduck" and body["start_error"] is None
+    assert calls == [("analytics", ["raw_shop_public", "raw_shop_sales"])]
+    assert engine["submitted"][0]["config"]["sink"][0]["url"] == "jdbc:duckdb:md:analytics"
+
+
+def test_motherduck_schema_failure_keeps_the_pipeline_stopped(make_client, engine, monkeypatch):
+    from app.services.streaming import motherduck
+
+    async def ensure_schemas(database: str, schemas: list[str]) -> None:
+        raise motherduck.MotherDuckError("could not create the MotherDuck schemas raw_shop_public: denied")
+
+    monkeypatch.setattr(settings, "platform_dwh", "motherduck")
+    monkeypatch.setattr(settings, "motherduck_database", "analytics")
+    monkeypatch.setattr(motherduck, "ensure_schemas", ensure_schemas)
+    body = make_client(ENGINEER).post("/api/streaming/pipelines", json=PG).json()
+    assert body["job_id"] is None and "denied" in body["start_error"]
+    assert engine["submitted"] == []
+
+
+def test_replica_identity_is_read_as_text():
+    from app.services.streaming import discovery
+
+    assert "c.relreplident::text AS replica_identity" in discovery._POSTGRES_TABLES
+    assert "c.relreplident <> 'f'" in discovery._POSTGRES_NO_IDENTITY

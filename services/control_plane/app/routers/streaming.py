@@ -25,6 +25,7 @@ from app.deps import Principal, require_group
 from app.models.streaming import StreamingPipeline
 from app.security.rbac_map import DATA_STREAMING_GROUP
 from app.services.streaming import connectors, discovery, seatunnel, streaming_available
+from app.services.streaming import motherduck
 from app.services.streaming import vault as vault_store
 
 logger = logging.getLogger("control_plane.streaming")
@@ -120,6 +121,11 @@ async def _start(row: StreamingPipeline) -> None:
                 f"{len(blocked)} chosen table{'' if len(blocked) == 1 else 's'} cannot be streamed, "
                 f"remove {'it' if len(blocked) == 1 else 'them'} from the pipeline: {listed}"
             )
+        if row.sink_type == "motherduck":
+            await motherduck.ensure_schemas(
+                row.sink_config["project"],
+                connectors.target_schemas(row.sink_config, row.source_config["tables"]),
+            )
         job = connectors.build_job(
             name=row.name,
             source_type=row.source_type,
@@ -129,7 +135,9 @@ async def _start(row: StreamingPipeline) -> None:
             credentials=credentials,
         )
         result = await seatunnel.submit_job(job, job_name=row.name, restore_job_id=row.job_id)
-    except (vault_store.VaultError, connectors.InvalidPipeline, seatunnel.SeaTunnelError) as exc:
+    except (
+        vault_store.VaultError, connectors.InvalidPipeline, seatunnel.SeaTunnelError, motherduck.MotherDuckError
+    ) as exc:
         row.last_error = str(exc)[:2000]
         raise HTTPException(status_code=502, detail=row.last_error) from exc
     row.job_id = str(result["jobId"])

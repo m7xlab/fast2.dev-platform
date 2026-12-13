@@ -148,3 +148,17 @@ def test_stats_route_follows_the_warehouse(monkeypatch: pytest.MonkeyPatch, dwh:
     admin = Principal(sub="a", username="admin", realm_roles=["Admin"])
     flags = {route["feature_flag"]: True}
     assert nav._route_visible(route, admin, flags) is visible
+
+
+def test_connect_keeps_duckdb_files_out_of_the_read_only_home(monkeypatch):
+    import sys
+    import types
+
+    seen = {}
+    fake = types.SimpleNamespace(connect=lambda path, config: seen.update(path=path, config=config) or "con")
+    monkeypatch.setitem(sys.modules, "duckdb", fake)
+    monkeypatch.setattr(md, "_token", lambda: "tok")
+    assert md.connect("analytics") == "con"
+    assert seen["path"] == "md:analytics"
+    assert seen["config"]["home_directory"].startswith("/tmp/")
+    assert seen["config"]["extension_directory"].startswith(seen["config"]["home_directory"])

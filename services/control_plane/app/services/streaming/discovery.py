@@ -21,6 +21,7 @@ _POSTGRES_TYPES = (
 _POSTGRES_TABLES = """
 SELECT n.nspname AS schema_name,
        c.relname AS table_name,
+       c.relreplident::text AS replica_identity,
        COALESCE(
            array_agg(a.attname || ' (' || t.typname || ')' ORDER BY a.attnum)
                FILTER (WHERE t.typtype <> 'e' AND t.typname <> ALL($1::text[])),
@@ -35,7 +36,7 @@ WHERE c.relkind IN ('r', 'p')
   AND NOT c.relispartition
   AND n.nspname NOT IN ('pg_catalog', 'information_schema')
   AND n.nspname NOT LIKE 'pg\\_%'
-GROUP BY n.nspname, c.relname
+GROUP BY n.nspname, c.relname, c.relreplident
 ORDER BY n.nspname, c.relname
 LIMIT $2
 """
@@ -45,12 +46,14 @@ class DiscoveryError(Exception):
     pass
 
 
-def _row(schema: str, table: str, unsupported: list[str]) -> dict[str, Any]:
+def _row(schema: str, table: str, unsupported: list[str], replica_identity: str = "f") -> dict[str, Any]:
     reason: str | None = None
     if not connectors._IDENT.match(schema) or not connectors._IDENT.match(table):
         reason = "the name contains characters a pipeline cannot use"
     elif unsupported:
         reason = "unsupported column type: " + ", ".join(unsupported)
+    elif replica_identity != "f":
+        reason = f'replica identity is not FULL; run ALTER TABLE "{schema}"."{table}" REPLICA IDENTITY FULL'
     return {"schema": schema, "table": table, "name": f"{schema}.{table}", "blocked": reason}
 
 
@@ -78,7 +81,7 @@ async def _postgres(host: str, port: int, database: str, username: str, password
         raise DiscoveryError(f"could not list the tables: {str(exc) or type(exc).__name__}"[:300]) from exc
     finally:
         await conn.close(timeout=5)
-    return [_row(r["schema_name"], r["table_name"], list(r["unsupported"])) for r in rows]
+    return [_row(r["schema_name"], r["table_name"], list(r["unsupported"]), r["replica_identity"]) for r in rows]
 
 
 async def list_tables(
@@ -139,9 +142,7 @@ SELECT count(*) FROM pg_publication_tables t
 JOIN pg_namespace n ON n.nspname = t.schemaname
 JOIN pg_class c ON c.relnamespace = n.oid AND c.relname = t.tablename
 WHERE t.pubname = $1
-  AND (c.relreplident = 'n'
-       OR (c.relreplident = 'd'
-           AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = c.oid AND i.indisprimary)))
+  AND c.relreplident <> 'f'
 """
 
 
@@ -212,8 +213,8 @@ def postgres_checks(
                 "identity",
                 "Replica identity",
                 "warn",
-                f"{no_identity} published table{'' if no_identity == 1 else 's'} have no primary key or replica "
-                "identity, so their updates and deletes cannot be captured.",
+                f"{no_identity} published table{'' if no_identity == 1 else 's'} do not have REPLICA IDENTITY "
+                "FULL. Run ALTER TABLE ... REPLICA IDENTITY FULL on each before streaming it.",
             )
         )
     free = int(facts["max_slots"]) - int(facts["used_slots"])
