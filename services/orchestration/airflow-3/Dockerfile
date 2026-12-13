@@ -37,7 +37,10 @@ RUN set -ex && \
         inotify-tools \
         libopenmpi-dev && \
     # Security: pull patched OS libs (gnutls CVE-2026-33845/42010, openssl CVE-2026-31789)
-    apt-get install -y --only-upgrade libgnutls30t64 libssl3t64 openssl && \
+    apt-get install -y --only-upgrade libgnutls30t64 libssl3t64 openssl linux-libc-dev && \
+    for pkg in libgnutls30t64 libssl3t64 openssl linux-libc-dev; do \
+        if [ -f "/var/lib/dpkg/status.d/${pkg}" ]; then dpkg-query -s "${pkg}" > "/var/lib/dpkg/status.d/${pkg}"; fi; \
+    done && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
