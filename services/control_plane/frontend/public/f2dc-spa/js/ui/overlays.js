@@ -154,10 +154,12 @@ export function initCommandPalette() {
     if (!q) {
       var actions = [
         { label: "Catalog overview", icon: "catalog", action: "overview" },
-        { label: "Entity-relationship diagram", icon: "schema", action: "erd" },
         { label: "Lineage / DAG", icon: "dag", action: "dag" },
         { label: "Toggle theme", icon: "info", action: "toggle-theme" },
       ];
+      if (svc.erdShown()) {
+        actions.splice(1, 0, { label: "Entity-relationship diagram", icon: "schema", action: "erd" });
+      }
       if (svc.healthEnabled()) {
         actions.splice(3, 0, { label: "Health Check", icon: "health", action: "health" });
       }

@@ -90,6 +90,7 @@ class ProjectSummary:
     model_count: int = 0
     column_count: int = 0
     has_erd: bool = False
+    erd_enabled: bool = True
     last_built_size_bytes: int = 0
     # Trigger of the newest build ("ci" / "manual" / …) and the timestamp
     # of the newest build that came from the CI sync — f2dc has no schedule
@@ -110,6 +111,7 @@ class ProjectSummary:
             "model_count": self.model_count,
             "column_count": self.column_count,
             "has_erd": self.has_erd,
+            "erd_enabled": self.erd_enabled,
             "last_built_size_bytes": self.last_built_size_bytes,
             "last_build_trigger": self.last_build_trigger,
             "last_ci_build_at": (
@@ -322,6 +324,7 @@ def _build_summary(row: CatalogProject) -> ProjectSummary:
         model_count=row.model_count or 0,
         column_count=row.column_count or 0,
         has_erd=bool(row.has_erd),
+        erd_enabled=row.erd_enabled is not False,
         last_built_size_bytes=row.last_built_size_bytes or 0,
         last_build_trigger=last_build_trigger,
         last_ci_build_at=last_ci_build_at,

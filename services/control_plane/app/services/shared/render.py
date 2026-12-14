@@ -123,8 +123,8 @@ def render_f2dc_page(
     if site_exists:
         body_parts.append(
             '<section class="f2-card">'
-            '<h2>Upstream site present</h2>'
-            '<p class="f2-sub">The legacy dbdocs / dbt-docs SPA bundle is on disk '
+            '<h2>Catalog site present</h2>'
+            '<p class="f2-sub">A previous f2dc catalog build is on disk '
             'at <span class="f2-mono">' + escape(str(site_dir)) + '</span>. '
             'fast2.dev no longer embeds it as an iframe — open it in a new tab '
             'via the SPA\'s "Open viewer" button on the project page.</p>'

@@ -322,6 +322,19 @@ export function healthDimensions() {
   });
 }
 
+/* ERD: the project switch (metadata.erd_enabled) and whether any relationship
+   was found. The diagram is shown only when both hold. */
+export function erdEnabled() { return DATA.metadata.erd_enabled !== false; }
+export function erdEdges() { return (DATA.erd && DATA.erd.edges) || []; }
+export function erdShown() { return erdEnabled() && erdEdges().length > 0; }
+export function erdEdgesFor(id) {
+  return erdEdges().filter(function (e) { return e.from_id === id || e.to_id === id; });
+}
+export function erdLabel(id) {
+  var n = ((DATA.erd && DATA.erd.nodes) || []).find(function (x) { return x.id === id; });
+  return (n && n.label) || String(id).split(".").pop();
+}
+
 /* The Health Check is always built; surface its nav entry + overview card when
    any dimension has findings. (Per-test pass/fail detail lives on model pages.) */
 export function healthEnabled() {

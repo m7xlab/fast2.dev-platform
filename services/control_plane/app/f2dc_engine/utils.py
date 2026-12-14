@@ -8,7 +8,12 @@ from pathlib import Path
 from typing import Any
 
 #: Engine version reported in the data-dict metadata and the CLI.
-F2DC_VERSION = "1.0.0"
+F2DC_VERSION = "1.1.0"
+
+#: Upstream releases this engine and the vendored viewer bundle are in sync with
+#: (datnguye/dbt-docs and datnguye/dbterd). Compare against these when updating.
+UPSTREAM_DBDOCS_VERSION = "1.9.0"
+UPSTREAM_DBTERD_VERSION = "1.38.0"
 
 _SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9_.-]+")
 

@@ -161,8 +161,18 @@ def _serialize(value: Any) -> bytes:
 # ---------------------------------------------------------------------------
 
 
-def build_data(project_dir: "str | Path", *, project_name: "str | None" = None) -> dict:
-    """Build the full data dict (the ONE payload) for one dbt project."""
+def build_data(
+    project_dir: "str | Path",
+    *,
+    project_name: "str | None" = None,
+    erd_enabled: bool = True,
+) -> dict:
+    """Build the full data dict (the ONE payload) for one dbt project.
+
+    ``erd_enabled=False`` skips the entity-relationship diagram: the payload
+    carries an empty ``erd`` and ``metadata.erd_enabled = False`` so the
+    viewer hides the ERD sections.
+    """
     project = Path(project_dir).resolve()
     target = resolve_target_dir(project)
     name = project_name or project.name
@@ -171,7 +181,11 @@ def build_data(project_dir: "str | Path", *, project_name: "str | None" = None) 
     nodes = build_nodes(manifest, catalog)
     tree = build_tree(nodes)
     graph = LineageGraph(manifest, node_ids=set(nodes)).build()
-    erd = build_erd(manifest, catalog)
+    erd = (
+        build_erd(manifest, catalog, target)
+        if erd_enabled
+        else {"nodes": [], "edges": [], "algo": "off", "algos": [], "failed_algos": []}
+    )
 
     dialect = adapter_type(target)
     cl_extractor = ColumnLineageExtractor(manifest, catalog, dialect=dialect)
@@ -188,6 +202,9 @@ def build_data(project_dir: "str | Path", *, project_name: "str | None" = None) 
             "adapter_type": dialect or "",
             "dialect": dialect or "",
             "erd_algo": erd.get("algo") or "none",
+            "erd_enabled": erd_enabled,
+            "erd_algos": erd.get("algos") or [],
+            "erd_failed_algos": erd.get("failed_algos") or [],
             "engine_version": F2DC_VERSION,
             "versioned": False,
             "counts": _counts(manifest),
@@ -215,6 +232,7 @@ def generate(
     *,
     project_name: "str | None" = None,
     build_info: "dict[str, Any] | None" = None,
+    erd_enabled: bool = True,
 ) -> GenerateResult:
     """Build the f2dc payload + REST tree for one dbt project.
 
@@ -232,7 +250,7 @@ def generate(
     name = project_name or project.name
 
     try:
-        data = build_data(project, project_name=name)
+        data = build_data(project, project_name=name, erd_enabled=erd_enabled)
     except FileNotFoundError as exc:
         return GenerateResult(
             ok=False,
@@ -280,6 +298,7 @@ def generate(
         "column_lineage_no_columns": cl_meta.get("no_columns", 0),
         "erd_edges": len(erd.get("edges") or []),
         "erd_algo": data["metadata"].get("erd_algo") or "none",
+        "erd_enabled": erd_enabled,
         "adapter_type": data["metadata"].get("adapter_type") or "",
         "files": len(written),
     }

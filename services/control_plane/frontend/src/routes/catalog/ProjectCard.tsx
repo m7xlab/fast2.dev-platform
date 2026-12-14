@@ -20,6 +20,7 @@ import { toast } from "@/components/Toast";
 import { api } from "@/lib/api";
 import { cn, formatBytes, formatDateRelative } from "@/lib/utils";
 import { useCapabilities } from "@/stores/auth";
+import { ErdSwitch } from "./ErdSwitch";
 import {
   type RegenStatus,
   isRegenRunning,
@@ -38,6 +39,7 @@ export interface CatalogProject {
   model_count: number;
   column_count: number;
   has_erd: boolean;
+  erd_enabled?: boolean;
   last_built_size_bytes: number;
 }
 
@@ -234,7 +236,7 @@ export function ProjectCard({ project }: Props) {
         </Badge>
       </header>
 
-      <dl className="grid grid-cols-3 gap-3 rounded-md border border-border bg-background/40 p-3 text-xs">
+      <dl className="grid grid-cols-4 gap-3 rounded-md border border-border bg-background/40 p-3 text-xs">
         <div>
           <dt className="text-muted-foreground">Models</dt>
           <dd className="mt-0.5 font-mono text-base tabular-nums">
@@ -255,6 +257,26 @@ export function ProjectCard({ project }: Props) {
               : "—"}
           </dd>
         </div>
+        <div>
+          <dt
+            className="text-muted-foreground"
+            title={
+              project.erd_enabled !== false && !project.has_erd
+                ? "On, but no relationships are declared in this project"
+                : "Entity-relationship diagram"
+            }
+          >
+            ERD
+          </dt>
+          <dd className="mt-1.5 text-base">
+            <ErdSwitch
+              name={project.name}
+              enabled={project.erd_enabled !== false}
+              editable={canRemove}
+              disabled={busy}
+            />
+          </dd>
+        </div>
       </dl>
 
       <footer className="mt-auto space-y-2 pt-1">
@@ -270,12 +292,6 @@ export function ProjectCard({ project }: Props) {
             last run {formatDateRelative(liveRunAt)}
             {project.last_build_trigger ? ` (${project.last_build_trigger})` : ""}
           </span>
-          {project.has_erd && (
-            <>
-              <span aria-hidden>·</span>
-              <span className="text-info">ERD</span>
-            </>
-          )}
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
           {busy ? (

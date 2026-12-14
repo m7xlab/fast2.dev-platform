@@ -90,6 +90,12 @@ class CatalogProject(Base):
         Boolean, default=True, server_default="true"
     )
 
+    # --- Entity-relationship diagram switch --------------------------------
+    # When false the catalog build skips the ERD and the viewer hides it.
+    erd_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="true"
+    )
+
     # --- Summary metrics (computed at build time by the registry) ----------
     # ``model_count`` is the count of ``model.*`` unique_ids in
     # ``target/manifest.json``; ``column_count`` is the sum of

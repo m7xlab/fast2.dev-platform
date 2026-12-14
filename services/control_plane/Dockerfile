@@ -106,6 +106,7 @@ RUN uv pip install --system \
         tzdata==2024.2 \
         croniter==5.0.1 \
         "sqlglot>=26.2.0,<32.0.0" \
+        dbterd==1.38.0 \
         # dbt-core 1.9.2 had a buggy test dispatcher (wrapped every
         # generic test in ``dbt_macro__<name>`` and rejected the
         # ``arguments:`` test config). 1.12.x ships the

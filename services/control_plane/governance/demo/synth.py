@@ -75,6 +75,8 @@ def _model(
         "name": name,
         "resource_type": "model",
         "package_name": PACKAGE_NAME,
+        "fqn": [PACKAGE_NAME, name],
+        "checksum": {"name": "sha256", "checksum": name},
         "original_file_path": f"models/{name}.sql",
         "path": f"{name}.sql",
         "language": "sql",
@@ -106,12 +108,17 @@ def _test(
     column_name: str,
     test_type: str,
     kwargs: dict[str, Any],
+    refs: "list[str] | None" = None,
 ) -> dict[str, Any]:
     return {
         "unique_id": unique_id,
         "name": name,
         "resource_type": "test",
         "package_name": PACKAGE_NAME,
+        "fqn": [PACKAGE_NAME, name],
+        "checksum": {"name": "none", "checksum": ""},
+        "alias": name,
+        "path": f"{name}.sql",
         "original_file_path": f"tests/{name}.sql",
         "raw_code": "select 1",
         "compiled_code": "select 1",
@@ -125,7 +132,8 @@ def _test(
         "attached_node": attached_node,
         "column_name": column_name,
         "test_metadata": {"name": test_type, "kwargs": kwargs, "namespace": None},
-        "depends_on": {"macros": [], "nodes": [attached_node]},
+        # Like dbt, a relationships test depends on the referenced node too.
+        "depends_on": {"macros": [], "nodes": [*(refs or []), attached_node]},
     }
 
 
@@ -302,6 +310,7 @@ def _build_manifest() -> dict[str, Any]:
             "to": "ref('dim_customers')",
             "field": "customer_id",
         },
+        refs=[dim_customers_id],
     )
     nodes[f"test.{PACKAGE_NAME}.relationships_dim_customers_customer_id"] = _test(
         f"test.{PACKAGE_NAME}.relationships_dim_customers_customer_id",
@@ -314,6 +323,7 @@ def _build_manifest() -> dict[str, Any]:
             "to": "ref('stg_customers')",
             "field": "customer_id",
         },
+        refs=[stg_customers_id],
     )
 
     sources = {
@@ -321,6 +331,10 @@ def _build_manifest() -> dict[str, Any]:
             "unique_id": src_customers_id,
             "name": "pos_customers",
             "source_name": "raw",
+            "fqn": [PACKAGE_NAME, "raw", "pos_customers"],
+            "path": "models/sources.yml",
+            "original_file_path": "models/sources.yml",
+            "source_description": "",
             "resource_type": "source",
             "package_name": PACKAGE_NAME,
             "description": "Raw POS customer feed.",
@@ -339,6 +353,10 @@ def _build_manifest() -> dict[str, Any]:
             "unique_id": src_orders_id,
             "name": "pos_orders",
             "source_name": "raw",
+            "fqn": [PACKAGE_NAME, "raw", "pos_orders"],
+            "path": "models/sources.yml",
+            "original_file_path": "models/sources.yml",
+            "source_description": "",
             "resource_type": "source",
             "package_name": PACKAGE_NAME,
             "description": "Raw POS order feed.",

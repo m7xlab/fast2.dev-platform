@@ -418,6 +418,7 @@ class CatalogRegenerationRunner:
             out_dir,
             project_name=name,
             build_info={"build_id": build_id, "trigger": trigger},
+            erd_enabled=self._db_erd_enabled(name),
         )
         if not result.ok:
             raise RegenerationError(result.error or "f2dc generate failed")
@@ -572,6 +573,19 @@ class CatalogRegenerationRunner:
                 session.commit()
         except Exception:  # noqa: BLE001
             logger.exception("could not mark CatalogProject finished for %s", name)
+
+    def _db_erd_enabled(self, name: str) -> bool:
+        """The project's ERD switch; defaults to on when the row can't be read."""
+        factory = _get_sync_session_factory()
+        try:
+            with factory() as session:
+                value = session.execute(
+                    select(CatalogProject.erd_enabled).where(CatalogProject.name == name)
+                ).scalar_one_or_none()
+        except Exception:  # noqa: BLE001
+            logger.exception("could not read erd_enabled for %s; building the ERD", name)
+            return True
+        return value is not False
 
     def _db_update_metrics(
         self,

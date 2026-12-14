@@ -537,31 +537,71 @@ async def regenerate(
 # SETTINGS + SCAN
 # ---------------------------------------------------------------------------
 
+_SCHEDULE_KEYS = {"cron", "schedule_enabled", "enabled"}
+
+
+async def _set_erd_enabled(name: str, erd_enabled: bool) -> "bool | None":
+    """Persist the ERD switch. Returns whether it changed, or None if unknown."""
+    async with SessionLocal() as session:
+        row = (
+            await session.execute(
+                select(CatalogProject).where(CatalogProject.name == name)
+            )
+        ).scalar_one_or_none()
+        if row is None:
+            return None
+        changed = row.erd_enabled is not erd_enabled
+        row.erd_enabled = erd_enabled
+        await session.commit()
+        return changed
+
+
 @router.patch("/projects/{name}/settings")
 async def patch_settings(
     name: str,
     payload: dict[str, Any],
     _p: Principal = Depends(require_admin),
 ) -> dict[str, Any]:
-    """Retired — the Data Catalog has no schedule anymore.
+    """Update a catalog project's settings. Only ``erd_enabled`` is accepted.
 
-    The catalog is regenerated automatically on every CI sync of the
-    dbt project (``POST /api/ci/projects/{name}/sync`` →
-    ``runner.regenerate(trigger='ci')``) and on demand via the manual
-    "Run now" button — a cron schedule just re-ran the same build
-    (product decision). f2dq keeps its schedule; f2dc does not.
+    ``erd_enabled`` switches the entity-relationship diagram on or off. A
+    change starts a rebuild in the background (poll ``/regen-status``) so the
+    viewer reflects it without waiting for the next CI sync.
 
-    The endpoint (and its ``require_admin`` gate) is kept so old
-    clients get a clear, actionable error instead of a 404; nothing is
-    persisted and no APScheduler job is ever installed for f2dc.
+    The Data Catalog has no schedule: it is rebuilt on every CI sync of the
+    dbt project and via "Run now". Schedule keys still answer 410 so old
+    clients get a clear error.
     """
-    raise HTTPException(
-        status_code=410,
-        detail=(
-            "scheduling not applicable — the Data Catalog updates on "
-            "every CI/CD sync (and via Run now)"
-        ),
-    )
+    if payload and set(payload) <= _SCHEDULE_KEYS:
+        raise HTTPException(
+            status_code=410,
+            detail=(
+                "scheduling not applicable — the Data Catalog updates on "
+                "every CI/CD sync (and via Run now)"
+            ),
+        )
+    unknown = set(payload) - {"erd_enabled"}
+    if unknown or not isinstance(payload.get("erd_enabled"), bool):
+        raise HTTPException(
+            status_code=422,
+            detail="expected {\"erd_enabled\": true|false}",
+        )
+    erd_enabled: bool = payload["erd_enabled"]
+
+    changed = await _set_erd_enabled(name, erd_enabled)
+    if changed is None:
+        raise HTTPException(
+            status_code=404, detail=f"f2dc project {name!r} not registered"
+        )
+
+    rebuilding = False
+    if changed:
+        try:
+            get_runner().regenerate(name, trigger="settings")
+            rebuilding = True
+        except Exception:  # noqa: BLE001 — the setting is saved either way
+            logger.exception("f2dc rebuild after settings change failed to start for %s", name)
+    return {"name": name, "erd_enabled": erd_enabled, "rebuilding": rebuilding}
 
 
 @router.delete("/projects/{name}")

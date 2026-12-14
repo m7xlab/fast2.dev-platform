@@ -359,12 +359,34 @@ PACKAGE_IDS = {
 }
 
 
+def _fake_dbterd(_artifacts_dir, algo: str) -> dict:
+    """What dbterd reports for this manifest's two relationships tests.
+
+    The synthetic manifest is not a full dbt artifact, so dbterd itself is
+    stubbed; the package filter on the ERD edges is what is under test.
+    """
+    if algo != "test_relationship":
+        return {"nodes": [], "edges": []}
+    return {
+        "nodes": [],
+        "edges": [
+            {"from_id": "model.my_proj.fct_sales", "to_id": "model.pkg_utils.pkg_helper",
+             "from_columns": ["id"], "to_columns": ["id"]},
+            {"from_id": "model.my_proj.fct_sales", "to_id": "model.my_proj.stg_sales",
+             "from_columns": ["id"], "to_columns": ["id"]},
+        ],
+    }
+
+
 @pytest.fixture(scope="module")
 def data(tmp_path_factory) -> dict:
+    from app.f2dc_engine import erd
     from app.f2dc_engine.generate import build_data
 
     proj = _write_project(tmp_path_factory.mktemp("f2dc_pkg_filter"))
-    return build_data(proj, project_name="proj-dir-name")
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(erd, "_run_dbterd", _fake_dbterd)
+        return build_data(proj, project_name="proj-dir-name")
 
 
 # ---------------------------------------------------------------------------

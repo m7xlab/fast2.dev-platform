@@ -448,17 +448,25 @@ function renderOverview(erdFocus, erdSchema) {
 
   if (svc.healthEnabled()) app.appendChild(healthSummaryCard());
 
-  var erdHost = graphMount("erd", null, null, null, erdFocus || "", erdSchema || "");
-  var fsBtn = el("button", {
-    class: "fs-btn", type: "button", title: "Toggle full screen",
-    onclick: function () { toggleFullscreen(erdHost); },
-  }, [icon("fullscreen", 15), " Full screen"]);
-  var erdHeader = el("div", { class: "page-head" }, [
-    el("h2", { id: "erd-heading", tabindex: "-1" }, ["Entity-relationship diagram"]),
-    el("div", { class: "page-head-actions" }, [fsBtn]),
-  ]);
-  app.appendChild(erdHeader);
-  app.appendChild(erdHost);
+  if (svc.erdShown()) {
+    var erdHost = graphMount("erd", null, null, null, erdFocus || "", erdSchema || "");
+    var fsBtn = el("button", {
+      class: "fs-btn", type: "button", title: "Toggle full screen",
+      onclick: function () { toggleFullscreen(erdHost); },
+    }, [icon("fullscreen", 15), " Full screen"]);
+    var erdHeader = el("div", { class: "page-head" }, [
+      el("h2", { id: "erd-heading", tabindex: "-1" }, ["Entity-relationship diagram"]),
+      el("div", { class: "page-head-actions" }, [fsBtn]),
+    ]);
+    app.appendChild(erdHeader);
+    app.appendChild(erdHost);
+  } else if (svc.erdEnabled()) {
+    app.appendChild(el("p", { class: "erd-empty", id: "erd-heading", tabindex: "-1" }, [
+      "No relationships are declared in this project. Add relationships tests, " +
+      "foreign-key constraints on contracted models, or semantic model entities " +
+      "to draw the entity-relationship diagram.",
+    ]));
+  }
 
   var README = svc.readme();
   if (README) app.appendChild(renderReadme(README));
@@ -976,7 +984,20 @@ function _testsSection(n) {
   });
 }
 
+function _erdRelations(edges) {
+  return el("ul", { class: "erd-rels" }, edges.map(function (e) {
+    var from = svc.erdLabel(e.from_id) + ((e.from_columns || []).length ? "." + e.from_columns.join(", ") : "");
+    var to = svc.erdLabel(e.to_id) + ((e.to_columns || []).length ? "." + e.to_columns.join(", ") : "");
+    return el("li", {}, [
+      el("code", {}, [from]), " \u2192 ", el("code", {}, [to]),
+      e.label ? el("span", { class: "erd-rel-src" }, [e.label]) : "",
+    ]);
+  }));
+}
+
 function _erdSection(n) {
+  var edges = svc.erdShown() ? svc.erdEdgesFor(n.id) : [];
+  if (!edges.length) return null;
   var host = el("div", { class: "erd-section-host" });
   var mounted = false;
   var fsBtn = el("button", {
@@ -987,8 +1008,8 @@ function _erdSection(n) {
     },
   }, [icon("fullscreen", 15), " Full screen"]);
   var sec = nodeSection({
-    nodeId: n.id, id: "erd", title: "Related ERD",
-    defaultOpen: true, actions: fsBtn, body: host,
+    nodeId: n.id, id: "erd", title: "Related ERD", count: edges.length,
+    defaultOpen: true, actions: fsBtn, body: [_erdRelations(edges), host],
   });
   function ensureMounted() {
     if (sec.open && !mounted) {
@@ -1032,7 +1053,8 @@ function renderPhysicalNode(n) {
   var testSec = _testsSection(n);
   if (testSec) app.appendChild(testSec);
 
-  app.appendChild(_erdSection(n));
+  var erdSec = _erdSection(n);
+  if (erdSec) app.appendChild(erdSec);
 
   _appendDepsSections(n);
 

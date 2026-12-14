@@ -1,14 +1,11 @@
 import { useParams, Link, useLocation } from "react-router-dom";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Loader2,
   AlertTriangle,
   Database,
-  Clock,
-  CheckCircle2,
-  FileSearch,
   Play,
   RefreshCw,
   ExternalLink,
@@ -26,6 +23,7 @@ import {
   regenLiveState,
 } from "@/routes/catalog/regenStatus";
 import { CatalogSpa } from "./catalog/spa/CatalogSpa";
+import { ErdSwitch } from "./catalog/ErdSwitch";
 
 interface CatalogProjectFull {
   name: string;
@@ -37,6 +35,7 @@ interface CatalogProjectFull {
   model_count: number;
   column_count: number;
   has_erd: boolean;
+  erd_enabled?: boolean;
   last_built_size_bytes: number;
   last_build_trigger?: string | null;
   last_ci_build_at?: string | null;
@@ -71,7 +70,7 @@ export function CatalogProjectDetail() {
   // RBAC — "Run now" is a run capability (Administrators + Users);
   // Viewers get the read-only page. Declared with the other hooks so the
   // hook count never depends on the early returns below (React #310).
-  const { canRun } = useCapabilities();
+  const { canRun, canEditSchedule } = useCapabilities();
 
   const regen = useMutation({
     mutationFn: () =>
@@ -171,15 +170,31 @@ export function CatalogProjectDetail() {
       ? "info"
       : "neutral";
 
+  const isAdmin = canEditSchedule;
+  const stat = (label: string, value: ReactNode, hint?: string) => (
+    <div className="flex items-baseline gap-2" title={hint}>
+      <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
+        {label}
+      </span>
+      <span className="text-sm tabular-nums">{value}</span>
+    </div>
+  );
+
   return (
-    <div className="flex h-full flex-col space-y-6 p-6">
-      <div className="flex items-center justify-between gap-3">
-        <Button asChild variant="ghost" size="sm">
-          <Link to="/f2dc">
-            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-            Back to projects
-          </Link>
-        </Button>
+    <div className="flex h-full flex-col gap-4 p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <Button asChild variant="ghost" size="icon" title="Back to projects">
+            <Link to="/f2dc" aria-label="Back to projects">
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+          </Button>
+          <Database className="h-5 w-5 shrink-0 text-primary" />
+          <h1 className="truncate text-xl font-semibold tracking-tight">{p.name}</h1>
+          <span className="hidden truncate font-mono text-xs text-muted-foreground md:inline">
+            {p.path}
+          </span>
+        </div>
         <div className="flex items-center gap-2">
           <Badge tone={tone}>
             {generating && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
@@ -232,14 +247,6 @@ export function CatalogProjectDetail() {
         </div>
       </div>
 
-      <header className="space-y-1">
-        <div className="flex items-center gap-2">
-          <Database className="h-5 w-5 text-primary" />
-          <h1 className="text-xl font-semibold tracking-tight">{p.name}</h1>
-        </div>
-        <p className="font-mono text-xs text-muted-foreground">{p.path}</p>
-      </header>
-
       {busy ? (
         /* Locked while a run is queued or in flight — the same
            in-progress overlay the f2dq detail page shows. Deep-linking
@@ -251,59 +258,37 @@ export function CatalogProjectDetail() {
       ) : (
         <>
           {!focusView && (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              <Card className="p-4">
-                <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-muted-foreground">
-                  <Clock className="h-3.5 w-3.5" />
-                  Last build
-                </div>
-                <p className="mt-2 text-sm">
-                  {formatDateRelative(p.last_build_at)}
-                </p>
-                {p.last_build_at && (
-                  <p className="font-mono text-xs text-muted-foreground">
-                    {formatDateShort(p.last_build_at)}
-                  </p>
+            /* One compact stat strip (was three cards): the viewer below
+               already carries the detailed counts. */
+            <Card className="flex flex-wrap items-center gap-x-8 gap-y-2 px-4 py-2.5">
+              {stat(
+                "Last build",
+                formatDateRelative(p.last_build_at),
+                p.last_build_at ? formatDateShort(p.last_build_at) : undefined,
+              )}
+              {stat("Models", p.model_count ?? 0)}
+              {stat("Columns", p.column_count ?? 0)}
+              {stat(
+                "Size",
+                p.last_built_size_bytes > 0 ? formatBytes(p.last_built_size_bytes) : "—",
+              )}
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  ERD
+                </span>
+                <ErdSwitch
+                  name={p.name}
+                  enabled={p.erd_enabled !== false}
+                  editable={isAdmin}
+                  disabled={busy}
+                />
+                {p.erd_enabled !== false && !p.has_erd && (
+                  <span className="text-xs text-muted-foreground">
+                    no relationships declared
+                  </span>
                 )}
-              </Card>
-              <Card className="p-4">
-                <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-muted-foreground">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Counts
-                </div>
-                <dl className="mt-2 grid grid-cols-3 gap-2 text-xs">
-                  <div>
-                    <dt className="text-muted-foreground">Models</dt>
-                    <dd className="font-mono text-base tabular-nums">
-                      {p.model_count ?? 0}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Columns</dt>
-                    <dd className="font-mono text-base tabular-nums">
-                      {p.column_count ?? 0}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">ERD</dt>
-                    <dd className="font-mono text-base">
-                      {p.has_erd ? "yes" : "no"}
-                    </dd>
-                  </div>
-                </dl>
-              </Card>
-              <Card className="p-4">
-                <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-muted-foreground">
-                  <FileSearch className="h-3.5 w-3.5" />
-                  Site
-                </div>
-                <p className="mt-2 text-sm">
-                  {p.last_built_size_bytes > 0
-                    ? formatBytes(p.last_built_size_bytes)
-                    : "—"}
-                </p>
-              </Card>
-            </div>
+              </div>
+            </Card>
           )}
 
           {p.has_site ? (

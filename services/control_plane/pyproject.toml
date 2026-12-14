@@ -86,10 +86,8 @@ dependencies = [
   "croniter==5.0.1",
 
   # --- DBT / catalog / quality ---
-  # dbterd is pinned to pydantic<2 in its current releases; we make it an
-  # optional extra and install on-demand from the catalog API at runtime
-  # rather than baking it into the container image.
   "sqlglot>=26.2.0,<32.0.0",
+  "dbterd==1.38.0",
   # dbt-core 1.9.2 had a buggy test dispatcher that wrapped every
   # generic test in ``dbt_macro__<test_name>`` and rejected the
   # ``arguments:`` test config used by our
@@ -193,12 +191,6 @@ dev = [
   "ruff==0.8.4",
   "mypy==1.13.0",
   "types-PyYAML",
-]
-catalog = [
-  # dbterd is constrained to pydantic<2.0 in its current releases; install
-  # this extra into a side-car venv if you need ERD generation from dbt
-  # artifacts.
-  "dbterd==1.6.0",
 ]
 
 [tool.setuptools]
