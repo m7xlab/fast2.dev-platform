@@ -600,7 +600,8 @@ async def patch_settings(
             get_runner().regenerate(name, trigger="settings")
             rebuilding = True
         except Exception:  # noqa: BLE001 — the setting is saved either way
-            logger.exception("f2dc rebuild after settings change failed to start for %s", name)
+            safe_name = name.replace("\r", "").replace("\n", "")
+            logger.exception("f2dc rebuild after settings change failed to start for %s", safe_name)
     return {"name": name, "erd_enabled": erd_enabled, "rebuilding": rebuilding}
 
 
