@@ -33,6 +33,11 @@ import re
 from pathlib import Path
 from typing import Any, Optional
 
+import sqlglot
+from sqlglot import exp
+from sqlglot.errors import SqlglotError
+from sqlglot.optimizer.scope import build_scope
+
 logger = logging.getLogger("f2dc_engine.health")
 
 # ---------------------------------------------------------------------------
@@ -61,8 +66,10 @@ NON_PHYSICAL = {"view", "ephemeral"}
 LAYER_PREFIXES = {
     "staging": ("stg_",),
     "intermediate": ("int_",),
-    "marts": ("fct_", "dim_"),
+    "marts": (),
 }
+
+SOURCE_DIRECTORIES = ("staging", "sources")
 
 
 def docs_url(category: str, rule: str) -> str:
@@ -94,7 +101,6 @@ class ManifestGraph:
         self._nodes: dict = m.get("nodes") or {}
         self._sources: dict = m.get("sources") or {}
         self._exposures: dict = m.get("exposures") or {}
-        self._unit_tests: dict = m.get("unit_tests") or {}
 
         self.models = [
             dict(n, unique_id=uid)
@@ -113,7 +119,7 @@ class ManifestGraph:
             for uid, n in self._nodes.items()
             if str(uid).startswith("test.")
             and isinstance(n, dict)
-            and not (n.get("test_metadata"))
+            and n.get("test_metadata") is None
         ]
 
         self._thresholds = {**DEFAULT_THRESHOLDS, **(thresholds or {})}
@@ -131,11 +137,13 @@ class ManifestGraph:
         return self._thresholds[name]
 
     def _build_adjacency(self) -> None:
-        everything = [n for n in self._nodes.values() if isinstance(n, dict)] + self.exposures
+        everything = [
+            dict(n, unique_id=n.get("unique_id") or uid)
+            for uid, n in self._nodes.items()
+            if isinstance(n, dict)
+        ] + self.exposures
         for node in everything:
             uid = str(node.get("unique_id") or "")
-            if not uid:
-                uid = str(node.get("id") or "")
             if not uid:
                 continue
             parents = list((node.get("depends_on") or {}).get("nodes") or [])
@@ -150,8 +158,8 @@ class ManifestGraph:
             attached = str(node.get("attached_node") or "")
             if not attached:
                 continue
-            metadata = node.get("test_metadata") or {}
-            test_type = str(metadata.get("name") or "") if metadata else "singular"
+            metadata = node.get("test_metadata")
+            test_type = str((metadata or {}).get("name") or "") if metadata else "singular"
             self._tests_by_model.setdefault(attached, set()).add(test_type)
 
     def tests_for(self, unique_id: str) -> set:
@@ -166,49 +174,98 @@ class ManifestGraph:
         return self._children.get(unique_id, [])
 
     def node(self, unique_id: str) -> "dict | None":
-        return (
-            self._nodes.get(unique_id)
-            or self._sources.get(unique_id)
-            or self._unit_tests.get(unique_id)
-            or None
-        )
+        found = self._nodes.get(unique_id) or self._sources.get(unique_id)
+        if not isinstance(found, dict):
+            return None
+        return dict(found, unique_id=found.get("unique_id") or unique_id)
 
     # -- node metadata -------------------------------------------------------
 
-    def layer(self, node: dict) -> str:
-        name = str(node.get("name") or "")
-        for layer, prefixes in LAYER_PREFIXES.items():
-            if name.startswith(prefixes):
+    @staticmethod
+    def layer(model: dict) -> str:
+        """staging/intermediate/marts/other, from the folder segments of ``fqn``."""
+        fqn = [str(p).lower() for p in (model.get("fqn") or [])]
+        for layer in ("staging", "intermediate", "marts"):
+            if layer in fqn:
                 return layer
+        if "stg" in fqn:
+            return "staging"
+        if "int" in fqn:
+            return "intermediate"
+        if "mart" in fqn or "marts" in fqn:
+            return "marts"
         return "other"
 
-    def materialization(self, node: dict) -> str:
+    @staticmethod
+    def materialization(node: dict) -> str:
         config = node.get("config") or {}
-        return str(config.get("materialized") or node.get("materialized") or "")
+        return str(config.get("materialized") or node.get("materialized") or "").lower()
 
-    def access(self, node: dict) -> str:
-        config = node.get("config") or {}
-        return str(node.get("access") or config.get("access") or "")
+    @staticmethod
+    def access(model: dict) -> str:
+        config = model.get("config") or {}
+        access = config.get("access") or model.get("access")
+        return str(access or "protected").lower()
 
-    def contract_enforced(self, node: dict) -> bool:
+    @staticmethod
+    def has_source_freshness(source: dict) -> bool:
+        """A ``loaded_at_field`` plus a ``warn_after``/``error_after`` count."""
+        config = source.get("config") or {}
+        loaded_at = source.get("loaded_at_field") or config.get("loaded_at_field")
+        if not str(loaded_at or "").strip():
+            return False
+        freshness = source.get("freshness") or config.get("freshness")
+        if not isinstance(freshness, dict):
+            return False
+        for bound in ("warn_after", "error_after"):
+            period = freshness.get(bound)
+            if isinstance(period, dict) and period.get("count") is not None:
+                return True
+        return False
+
+    @staticmethod
+    def contract_enforced(node: dict) -> bool:
         return bool((node.get("contract") or {}).get("enforced"))
 
-    def raw_code(self, node: dict) -> str:
+    @staticmethod
+    def raw_code(node: dict) -> str:
         return str(node.get("raw_code") or node.get("raw_sql") or "")
 
     def non_physical_chain_depth(self, unique_id: str) -> int:
-        """Depth of the view/ephemeral chain ending at *unique_id* (memoized)."""
-        if unique_id in self._chain_cache:
-            return self._chain_cache[unique_id]
-        # Guard against cycles by seeding a base value first.
-        self._chain_cache[unique_id] = 0
-        depth = 0
-        for parent in self.parents(unique_id):
-            pnode = self.node(parent)
-            if pnode is not None and self.materialization(pnode) in NON_PHYSICAL:
-                depth = max(depth, self.non_physical_chain_depth(parent) + 1)
-        self._chain_cache[unique_id] = depth
-        return depth
+        """Longest run of consecutive view/ephemeral models ending at (and counting) *unique_id*."""
+        cache = self._chain_cache
+        if unique_id in cache:
+            return cache[unique_id]
+        stack = [unique_id]
+        on_stack = {unique_id}
+        while stack:
+            uid = stack[-1]
+            node = self._nodes.get(uid)
+            if not isinstance(node, dict) or self.materialization(node) not in NON_PHYSICAL:
+                cache[uid] = 0
+                stack.pop()
+                on_stack.discard(uid)
+                continue
+            best = 0
+            pending = None
+            for parent in self.parents(uid):
+                if parent in cache:
+                    best = max(best, cache[parent])
+                elif parent not in on_stack:
+                    pending = parent
+                    break
+            if pending is not None:
+                stack.append(pending)
+                on_stack.add(pending)
+                continue
+            cache[uid] = 1 + best
+            stack.pop()
+            on_stack.discard(uid)
+        return cache[unique_id]
+
+
+def _description(node: dict) -> str:
+    return str(node.get("description") or "").strip()
 
 
 # ---------------------------------------------------------------------------
@@ -226,72 +283,44 @@ def test_coverage(graph: ManifestGraph) -> "list[dict]":
                     "testing",
                     model["unique_id"],
                     "model",
-                    "Model has no data tests attached.",
+                    "Model has no data tests.",
                 )
             )
     return out
+
+
+_PK_TEST_TYPES = {"unique", "not_null", "unique_combination_of_columns"}
 
 
 def missing_primary_key_tests(graph: ManifestGraph) -> "list[dict]":
     out = []
     for model in graph.models:
-        uid = model["unique_id"]
-        tested = graph.tests_for(uid)
-        if not tested:
-            continue
-        has_pk = any("unique" in t and "not_null" in t for t in _column_test_pairs(graph, uid))
-        if not has_pk and "unique" not in tested and "not_null" not in tested:
+        if not (_PK_TEST_TYPES & graph.tests_for(model["unique_id"])):
             out.append(
                 finding(
                     "missing_primary_key_tests",
                     "testing",
-                    uid,
+                    model["unique_id"],
                     "model",
-                    "Model has no primary-key tests (unique + not_null on a column).",
+                    "No unique/not_null test — primary key is not enforced.",
                 )
             )
     return out
 
 
-def _column_test_pairs(graph: ManifestGraph, unique_id: str) -> "set[tuple[str, str]]":
-    """``{(column_lower, test_type)}`` declared on *unique_id* in the manifest."""
-    pairs: set = set()
-    for uid, node in graph._nodes.items():
-        if not str(uid).startswith("test.") or not isinstance(node, dict):
-            continue
-        if str(node.get("attached_node") or "") != unique_id:
-            continue
-        metadata = node.get("test_metadata") or {}
-        test_type = str(metadata.get("name") or "")
-        column = str(node.get("column_name") or "").lower()
-        if test_type:
-            pairs.add((column, test_type))
-    return pairs
-
-
 def missing_source_freshness(graph: ManifestGraph) -> "list[dict]":
     out = []
-    seen_paths: set = set()
     for src in graph.sources:
-        path = str(src.get("path") or "")
-        if path in seen_paths:
-            continue
-        seen_paths.add(path)
-        def _cfg(node: dict, key: str):
-            return node.get(key) or (node.get("config") or {}).get(key)
-
-        freshness = _cfg(src, "freshness") or {}
-        tables = [t for t in (src.get("tables") or []) if isinstance(t, dict)]
-        table_freshness = any(_cfg(t, "freshness") for t in tables)
-        loaded_at = any(_cfg(t, "loaded_at_field") for t in tables)
-        if not freshness and not table_freshness and not loaded_at:
+        if not graph.has_source_freshness(src):
+            name = str(src.get("source_name") or "") or src["unique_id"]
+            table = str(src.get("name") or "")
             out.append(
                 finding(
                     "missing_source_freshness",
                     "testing",
                     src["unique_id"],
                     "source",
-                    "Source has no freshness configuration.",
+                    f"Source '{name}.{table}' has no freshness check configured.",
                 )
             )
     return out
@@ -305,14 +334,14 @@ def missing_source_freshness(graph: ManifestGraph) -> "list[dict]":
 def undocumented_models(graph: ManifestGraph) -> "list[dict]":
     out = []
     for model in graph.models:
-        if not str(model.get("description") or "").strip():
+        if not _description(model):
             out.append(
                 finding(
                     "undocumented_models",
                     "documentation",
                     model["unique_id"],
                     "model",
-                    "Model has no description.",
+                    "No model-level description.",
                 )
             )
     return out
@@ -320,15 +349,20 @@ def undocumented_models(graph: ManifestGraph) -> "list[dict]":
 
 def undocumented_sources(graph: ManifestGraph) -> "list[dict]":
     out = []
+    seen: set = set()
     for src in graph.sources:
-        if not str(src.get("description") or "").strip():
+        source_name = str(src.get("source_name") or "")
+        if source_name in seen:
+            continue
+        if not str(src.get("source_description") or "").strip():
+            seen.add(source_name)
             out.append(
                 finding(
                     "undocumented_sources",
                     "documentation",
-                    src["unique_id"],
+                    "source." + source_name if source_name else src["unique_id"],
                     "source",
-                    "Source has no description.",
+                    f"Source '{source_name or src['unique_id']}' has no description.",
                 )
             )
     return out
@@ -338,18 +372,18 @@ def documentation_coverage(graph: ManifestGraph) -> "list[dict]":
     models = graph.models
     if not models:
         return []
-    documented = sum(1 for m in models if str(m.get("description") or "").strip())
-    pct = round(100 * documented / len(models))
-    limit = graph.threshold("documentation_coverage")
-    if pct >= limit:
+    documented = sum(1 for m in models if _description(m))
+    coverage = round(documented * 100 / len(models), 1)
+    if coverage >= graph.threshold("documentation_coverage"):
         return []
     return [
         finding(
             "documentation_coverage",
             "documentation",
-            "",
             "project",
-            f"Documentation coverage is {pct}% ({documented}/{len(models)} models documented) — target {limit}%.",
+            "project",
+            f"Only {coverage}% of models are documented "
+            f"({documented}/{len(models)}) — below the configured target.",
         )
     ]
 
@@ -357,19 +391,16 @@ def documentation_coverage(graph: ManifestGraph) -> "list[dict]":
 def undocumented_source_tables(graph: ManifestGraph) -> "list[dict]":
     out = []
     for src in graph.sources:
-        for table in src.get("tables") or []:
-            if not isinstance(table, dict):
-                continue
-            if not str(table.get("description") or "").strip():
-                out.append(
-                    finding(
-                        "undocumented_source_tables",
-                        "documentation",
-                        src["unique_id"],
-                        "source",
-                        f"Source table '{table.get('name') or '?'}' has no description.",
-                    )
+        if not _description(src):
+            out.append(
+                finding(
+                    "undocumented_source_tables",
+                    "documentation",
+                    src["unique_id"],
+                    "source",
+                    "Source table has no description.",
                 )
+            )
     return out
 
 
@@ -377,49 +408,52 @@ def undocumented_source_tables(graph: ManifestGraph) -> "list[dict]":
 # Rules — modeling
 # ---------------------------------------------------------------------------
 
+_REF_SENTINEL_PREFIX = "__dbt_ref_"
+_REF_OR_SOURCE = re.compile(r"{{[-\s]*(?:ref|source)\s*\(.*?\)[-\s]*}}", re.IGNORECASE | re.DOTALL)
+_OTHER_JINJA = re.compile(r"{[{%].*?[%}]}", re.DOTALL)
+
 
 def direct_join_to_source(graph: ManifestGraph) -> "list[dict]":
     out = []
     for model in graph.models:
-        if graph.layer(model) == "staging":
-            continue
-        for parent in graph.parents(model["unique_id"]):
-            if parent.startswith("source."):
-                out.append(
-                    finding(
-                        "direct_join_to_source",
-                        "modeling",
-                        model["unique_id"],
-                        "model",
-                        "Model joins directly to a source — route through a staging model.",
-                    )
+        parents = graph.parents(model["unique_id"])
+        has_model = any(p.startswith("model.") for p in parents)
+        has_source = any(p.startswith("source.") for p in parents)
+        if has_model and has_source:
+            out.append(
+                finding(
+                    "direct_join_to_source",
+                    "modeling",
+                    model["unique_id"],
+                    "model",
+                    "References a model and a source in the same query — add a staging model.",
                 )
-                break
+            )
     return out
 
 
 def duplicate_sources(graph: ManifestGraph) -> "list[dict]":
-    out = []
-    seen: dict = {}
+    by_relation: dict = {}
     for src in graph.sources:
         key = (
-            str(src.get("database") or ""),
-            str(src.get("schema") or ""),
-            str(src.get("name") or ""),
+            str(src.get("database") or "").lower(),
+            str(src.get("schema") or "").lower(),
+            str(src.get("identifier") or src.get("name") or "").lower(),
         )
-        if key in seen:
-            out.append(
-                finding(
-                    "duplicate_sources",
-                    "modeling",
-                    src["unique_id"],
-                    "source",
-                    f"Duplicate source definition of {'.'.join(k for k in key if k)} "
-                    f"(also defined as {seen[key]}).",
+        by_relation.setdefault(key, []).append(src["unique_id"])
+    out = []
+    for ids in by_relation.values():
+        if len(ids) > 1:
+            for uid in ids:
+                out.append(
+                    finding(
+                        "duplicate_sources",
+                        "modeling",
+                        uid,
+                        "source",
+                        "Multiple source definitions point at the same database location.",
+                    )
                 )
-            )
-        else:
-            seen[key] = src["unique_id"]
     return out
 
 
@@ -435,7 +469,8 @@ def model_fanout(graph: ManifestGraph) -> "list[dict]":
                     "modeling",
                     model["unique_id"],
                     "model",
-                    f"Model is referenced by {len(kids)} downstream models (threshold {limit}).",
+                    f"{len(kids)} direct model children (> {limit}) — "
+                    "consider pushing logic into BI or consolidating.",
                 )
             )
     return out
@@ -452,7 +487,7 @@ def multiple_sources_joined(graph: ManifestGraph) -> "list[dict]":
                     "modeling",
                     model["unique_id"],
                     "model",
-                    f"Model joins {len(src_parents)} sources directly.",
+                    f"Joins {len(src_parents)} sources — split into one staging model per source.",
                 )
             )
     return out
@@ -460,21 +495,22 @@ def multiple_sources_joined(graph: ManifestGraph) -> "list[dict]":
 
 def rejoining_of_upstream_concepts(graph: ManifestGraph) -> "list[dict]":
     out = []
-    for model in graph.models:
-        parents = [p for p in graph.parents(model["unique_id"]) if p.startswith("model.")]
-        for i, a in enumerate(parents):
-            for b in parents[i + 1 :]:
-                if set(graph.parents(a)) & set(graph.parents(b)):
-                    out.append(
-                        finding(
-                            "rejoining_of_upstream_concepts",
-                            "modeling",
-                            model["unique_id"],
-                            "model",
-                            "Model rejoins two upstream concepts that share a common ancestor.",
-                        )
-                    )
-                    return out
+    for b in graph.models:
+        b_children = [c for c in graph.children(b["unique_id"]) if c.startswith("model.")]
+        if len(b_children) != 1:
+            continue
+        b_parents = set(graph.parents(b["unique_id"]))
+        c_parents = set(graph.parents(b_children[0]))
+        if b_parents & c_parents:
+            out.append(
+                finding(
+                    "rejoining_of_upstream_concepts",
+                    "modeling",
+                    b["unique_id"],
+                    "model",
+                    "Its only child also depends on a shared upstream — a redundant DAG loop.",
+                )
+            )
     return out
 
 
@@ -483,48 +519,62 @@ def downstream_models_dependent_on_source(graph: ManifestGraph) -> "list[dict]":
     for model in graph.models:
         if graph.layer(model) == "staging":
             continue
-        stack = list(graph.parents(model["unique_id"]))
-        seen: set = set()
-        while stack:
-            uid = stack.pop()
-            if uid in seen:
-                continue
-            seen.add(uid)
-            if uid.startswith("source."):
-                out.append(
-                    finding(
-                        "downstream_models_dependent_on_source",
-                        "modeling",
-                        model["unique_id"],
-                        "model",
-                        "Non-staging model transitively depends on a source.",
-                    )
+        if any(p.startswith("source.") for p in graph.parents(model["unique_id"])):
+            out.append(
+                finding(
+                    "downstream_models_dependent_on_source",
+                    "modeling",
+                    model["unique_id"],
+                    "model",
+                    "A non-staging model selects from a source — route it through a staging model.",
                 )
-                break
-            stack.extend(graph.parents(uid))
+            )
     return out
 
 
-_QUOTED_RELATION_RE = re.compile(
-    r"""(?:from|join)\s+["`']?\w+["`']?\.["`']?\w+["`']?\.["`']?\w+["`']?""",
-    re.IGNORECASE,
-)
+def _number_refs(raw_code: str) -> str:
+    out = []
+    last = 0
+    for index, match in enumerate(_REF_OR_SOURCE.finditer(raw_code)):
+        out.append(raw_code[last : match.start()])
+        out.append(f"{_REF_SENTINEL_PREFIX}{index}__")
+        last = match.end()
+    out.append(raw_code[last:])
+    return "".join(out)
+
+
+def _hard_coded_relations(raw_code: str) -> "list[str]":
+    """Real tables the raw SQL selects from outside ref()/source() (CTEs excluded)."""
+    sql = _OTHER_JINJA.sub(" ", _number_refs(raw_code))
+    if not sql.strip():
+        return []
+    try:
+        root = build_scope(sqlglot.parse_one(sql))
+        if root is None:
+            return []
+        return [
+            source.sql()
+            for scope in root.traverse()
+            for _alias, (_node, source) in scope.selected_sources.items()
+            if isinstance(source, exp.Table) and not source.name.startswith(_REF_SENTINEL_PREFIX)
+        ]
+    except SqlglotError:
+        return []
 
 
 def hard_coded_references(graph: ManifestGraph) -> "list[dict]":
     out = []
     for model in graph.models:
-        code = graph.raw_code(model)
-        if not code:
-            continue
-        if _QUOTED_RELATION_RE.search(code) and "ref(" not in code and "source(" not in code:
+        relations = _hard_coded_relations(graph.raw_code(model))
+        if relations:
+            shown = ", ".join(sorted(set(relations)))
             out.append(
                 finding(
                     "hard_coded_references",
                     "modeling",
                     model["unique_id"],
                     "model",
-                    "Model SQL hard-codes a relation instead of ref()/source().",
+                    f"Hard-coded relation(s) {shown} — replace with ref()/source().",
                 )
             )
     return out
@@ -540,28 +590,37 @@ def root_models(graph: ManifestGraph) -> "list[dict]":
                     "modeling",
                     model["unique_id"],
                     "model",
-                    "Model has no parents (root of the DAG).",
+                    "No refs or sources — cannot be traced to a declared origin.",
                 )
             )
     return out
 
 
 def source_fanout(graph: ManifestGraph) -> "list[dict]":
-    limit = graph.threshold("model_fanout")
     out = []
     for src in graph.sources:
         kids = [c for c in graph.children(src["unique_id"]) if c.startswith("model.")]
-        if len(kids) > limit:
+        if len(kids) > 1:
             out.append(
                 finding(
                     "source_fanout",
                     "modeling",
                     src["unique_id"],
                     "source",
-                    f"Source is referenced by {len(kids)} models (threshold {limit}).",
+                    f"Referenced by {len(kids)} models — route all but one through staging.",
                 )
             )
     return out
+
+
+def _staging_parent_layers(graph: ManifestGraph, model: dict, layers: tuple) -> bool:
+    for parent in graph.parents(model["unique_id"]):
+        if not parent.startswith("model."):
+            continue
+        pnode = graph.node(parent)
+        if pnode is not None and graph.layer(pnode) in layers:
+            return True
+    return False
 
 
 def staging_dependent_on_staging(graph: ManifestGraph) -> "list[dict]":
@@ -569,19 +628,16 @@ def staging_dependent_on_staging(graph: ManifestGraph) -> "list[dict]":
     for model in graph.models:
         if graph.layer(model) != "staging":
             continue
-        for parent in graph.parents(model["unique_id"]):
-            pnode = graph.node(parent)
-            if pnode is not None and graph.layer(pnode) == "staging":
-                out.append(
-                    finding(
-                        "staging_dependent_on_staging",
-                        "modeling",
-                        model["unique_id"],
-                        "model",
-                        "Staging model depends on another staging model.",
-                    )
+        if _staging_parent_layers(graph, model, ("staging",)):
+            out.append(
+                finding(
+                    "staging_dependent_on_staging",
+                    "modeling",
+                    model["unique_id"],
+                    "model",
+                    "A staging model depends on another staging model.",
                 )
-                break
+            )
     return out
 
 
@@ -590,33 +646,49 @@ def staging_dependent_on_marts_or_intermediate(graph: ManifestGraph) -> "list[di
     for model in graph.models:
         if graph.layer(model) != "staging":
             continue
-        for parent in graph.parents(model["unique_id"]):
-            pnode = graph.node(parent)
-            if pnode is not None and graph.layer(pnode) in ("marts", "intermediate"):
-                out.append(
-                    finding(
-                        "staging_dependent_on_marts_or_intermediate",
-                        "modeling",
-                        model["unique_id"],
-                        "model",
-                        "Staging model depends on a downstream (marts/intermediate) model.",
-                    )
+        if _staging_parent_layers(graph, model, ("intermediate", "marts")):
+            out.append(
+                finding(
+                    "staging_dependent_on_marts_or_intermediate",
+                    "modeling",
+                    model["unique_id"],
+                    "model",
+                    "A staging model depends on an intermediate/marts model.",
                 )
-                break
+            )
     return out
 
 
 def unused_sources(graph: ManifestGraph) -> "list[dict]":
     out = []
     for src in graph.sources:
-        if not any(c.startswith("model.") for c in graph.children(src["unique_id"])):
+        if not graph.children(src["unique_id"]):
             out.append(
                 finding(
                     "unused_sources",
                     "modeling",
                     src["unique_id"],
                     "source",
-                    "Source is not referenced by any model.",
+                    "Declared but never referenced — remove the unused source.",
+                )
+            )
+    return out
+
+
+def too_many_joins(graph: ManifestGraph) -> "list[dict]":
+    limit = graph.threshold("too_many_joins")
+    out = []
+    for model in graph.models:
+        parents = graph.parents(model["unique_id"])
+        if len(parents) >= limit:
+            out.append(
+                finding(
+                    "too_many_joins",
+                    "modeling",
+                    model["unique_id"],
+                    "model",
+                    f"{len(parents)} upstream dependencies (≥ {limit}) — "
+                    "split into intermediate models.",
                 )
             )
     return out
@@ -694,14 +766,14 @@ def source_directories(graph: ManifestGraph) -> "list[dict]":
         if path in seen:
             continue
         seen.add(path)
-        if "staging" not in path.split("/"):
+        if not set(path.split("/")) & set(SOURCE_DIRECTORIES):
             out.append(
                 finding(
                     "source_directories",
                     "structure",
                     src["unique_id"],
                     "source",
-                    "Source definition is not under a 'staging/' directory.",
+                    "Source definition is not under a 'staging/' or 'sources/' directory.",
                 )
             )
     return out
@@ -786,7 +858,7 @@ def public_models_without_contracts(graph: ManifestGraph) -> "list[dict]":
 def undocumented_public_models(graph: ManifestGraph) -> "list[dict]":
     out = []
     for model in graph.models:
-        if graph.access(model) == "public" and not str(model.get("description") or "").strip():
+        if graph.access(model) == "public" and not _description(model):
             out.append(
                 finding(
                     "undocumented_public_models",
@@ -830,30 +902,31 @@ def exposures_dependent_on_private_models(graph: ManifestGraph) -> "list[dict]":
 DIMENSION_RULES: "dict[str, list]" = {
     "testing": [test_coverage, missing_primary_key_tests, missing_source_freshness],
     "documentation": [
+        documentation_coverage,
         undocumented_models,
         undocumented_sources,
-        documentation_coverage,
         undocumented_source_tables,
     ],
     "modeling": [
         direct_join_to_source,
+        downstream_models_dependent_on_source,
         duplicate_sources,
+        hard_coded_references,
         model_fanout,
         multiple_sources_joined,
         rejoining_of_upstream_concepts,
-        downstream_models_dependent_on_source,
-        hard_coded_references,
         root_models,
         source_fanout,
         staging_dependent_on_staging,
         staging_dependent_on_marts_or_intermediate,
         unused_sources,
+        too_many_joins,
     ],
     "structure": [
         model_naming_conventions,
         model_directories,
-        test_directories,
         source_directories,
+        test_directories,
     ],
     "performance": [chained_view_dependencies, exposure_parents_materializations],
     "governance": [
@@ -874,7 +947,8 @@ class DimensionAnalyzer:
 
     def __init__(self, manifest: "dict | None", config: "dict | None" = None) -> None:
         config = config or {}
-        self._graph = ManifestGraph(manifest, thresholds=config.get("thresholds"))
+        thresholds = config.get("thresholds") if isinstance(config.get("thresholds"), dict) else {}
+        self._graph = ManifestGraph(manifest, thresholds=thresholds)
         self._disabled_rules = set(config.get("disable") or [])
         self._disabled_dimensions = set(config.get("disable_dimensions") or [])
 
@@ -911,6 +985,7 @@ class DimensionAnalyzer:
         if dimension in ("modeling", "documentation", "structure"):
             return model_count + source_count
         return model_count
+
 
 
 # ---------------------------------------------------------------------------
