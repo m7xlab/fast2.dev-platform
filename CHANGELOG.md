@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.0](https://github.com/m7xlab/fast2.dev-platform/compare/v1.0.5...v1.1.0) (2026-12-14)
+
+
+### Features
+
+* MotherDuck as a data warehouse ([#28](https://github.com/m7xlab/fast2.dev-platform/issues/28)) ([aa97b76](https://github.com/m7xlab/fast2.dev-platform/commit/aa97b76dc95bebcc4fe331c2c66db5c945484f41))
+
 ## [1.0.5](https://github.com/m7xlab/fast2.dev-platform/compare/v1.0.4...v1.0.5) (2026-12-08)
 
 

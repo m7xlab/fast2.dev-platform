@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/m7xlab/fast2.dev-platform/compare/orchestration-airflow-v1.0.0...orchestration-airflow-v1.1.0) (2026-12-14)
+
+
+### Features
+
+* MotherDuck as a data warehouse ([#28](https://github.com/m7xlab/fast2.dev-platform/issues/28)) ([aa97b76](https://github.com/m7xlab/fast2.dev-platform/commit/aa97b76dc95bebcc4fe331c2c66db5c945484f41))
+
 ## 3.0.0 — Airflow 2 → 3 plugin port (2026-08-30)
 
 ### Breaking changes
