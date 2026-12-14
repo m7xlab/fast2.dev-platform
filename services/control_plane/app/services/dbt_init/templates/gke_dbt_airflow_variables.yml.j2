@@ -22,7 +22,7 @@ GKE_SECRETS_DBT_PRJ_{{ dbt_project_name|upper }}:
     - '{{ dbt_dag_tag | default('gke_operator_dbt') }}'
   PROJECT_ID: '{{ gcp_project_id or '' }}'
   PROJECT_LEVEL: '{{ project_level }}'
-  IMAGE: '{{ tsb_dbt_core_image_version | default('docker.io/m7xlab/fast2dev-dbt-workflow-core:v1.0.0') }}'
+  IMAGE: '{{ tsb_dbt_core_image_version | default('docker.io/m7xlab/fast2dev-dbt-workflow-core:v1.1.0') }}'
   DBT_PROJECT_NAME: '{{ dbt_project_name }}'
   DBT_PROJECT_DIRECTORY: '{{ dbt_project_name }}'
   MANIFEST_NAME: '{{ dbt_project_name }}_manifest'

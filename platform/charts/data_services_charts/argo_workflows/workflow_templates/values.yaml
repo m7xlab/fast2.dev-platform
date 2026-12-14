@@ -4,10 +4,10 @@ namespace: ""
 images:
   runner:
     repository: docker.io/m7xlab/fast2dev-cicd-runner
-    tag: "v1.0.1"
+    tag: "v1.1.0"
   bi:
     repository: docker.io/m7xlab/fast2dev-analysis-import
-    tag: "v1.0.1"
+    tag: "v1.1.0"
   pullPolicy: IfNotPresent
 
 biEnabled: true

@@ -350,7 +350,7 @@ manifests:
         serviceAccountName: dbt-api-service-controller
         containers:
           - name: dbt-api-service
-            image: docker.io/m7xlab/fast2dev-dbt-controller:v1.0.0
+            image: docker.io/m7xlab/fast2dev-dbt-controller:v1.1.0
             imagePullPolicy: IfNotPresent
             ports:
               - containerPort: 6798

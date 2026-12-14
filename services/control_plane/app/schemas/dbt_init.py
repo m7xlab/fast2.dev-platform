@@ -91,7 +91,7 @@ class DbtOperatorBase(_Base):
     data_model_repository_url: Optional[HttpUrl] = None
     dbt_dag_schedule_interval: Optional[str] = "@once"
     dbt_dag_tag: str = "PROD"
-    tsb_dbt_core_image_version: str = "docker.io/m7xlab/fast2dev-dbt-workflow-core:v1.0.0"
+    tsb_dbt_core_image_version: str = "docker.io/m7xlab/fast2dev-dbt-workflow-core:v1.1.0"
     advanced_properties: Optional[str] = None
     reinit_project: bool = False
 

@@ -41,7 +41,7 @@ def _safe_context(context: dict[str, Any]) -> dict[str, Any]:
         "data_model_repository_url": ctx.get("data_model_repository_url") or "",
         "dbt_dag_schedule_interval": "@once",
         "dbt_dag_tag": "PROD",
-        "tsb_dbt_core_image_version": "docker.io/m7xlab/fast2dev-dbt-workflow-core:v1.0.0",
+        "tsb_dbt_core_image_version": "docker.io/m7xlab/fast2dev-dbt-workflow-core:v1.1.0",
         "dbt_seed_enabled": False,
         "dbt_seed_sharding_enabled": False,
         "dbt_source_enabled": False,

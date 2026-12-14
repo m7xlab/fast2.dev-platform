@@ -89,7 +89,7 @@
       "chart_version": "3.1.0",
       "app_version": "3.1.0",
       "image_repository": "docker.io/m7xlab/fast2dev-data-streaming",
-      "image_tag": "v3.1.0-1.0.0",
+      "image_tag": "v3.1.0-1.1.0",
       "oauth2_proxy_chart_version": "10.7.4",
       "namespace": "data-streaming",
       "required_params": [
@@ -105,7 +105,7 @@
       "name": "Data Orchestration",
       "chart_version": "1.22.0",
       "app_version": "v3.4.0",
-      "image_tag": "v3.4.0-1.0.0",
+      "image_tag": "v3.4.0-1.1.0",
       "namespace": "data-orchestration",
       "required_params": [
         "customer",
@@ -130,8 +130,8 @@
         "project_id"
       ],
       "image_versions": {
-        "code_server_image": "docker.io/m7xlab/fast2dev-modeling-code-server:v4.150.0-1.0.0",
-        "jupyterlab_image": "docker.io/m7xlab/fast2dev-modeling-jupyterlab:v2026-11-16-1.0.0"
+        "code_server_image": "docker.io/m7xlab/fast2dev-modeling-code-server:v4.150.0-1.1.0",
+        "jupyterlab_image": "docker.io/m7xlab/fast2dev-modeling-jupyterlab:v2026-11-16-1.1.0"
       }
     },
     "7.0_data_governance": {

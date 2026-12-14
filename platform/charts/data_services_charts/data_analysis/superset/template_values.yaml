@@ -495,7 +495,7 @@ extraConfigMountPath: "/app/configs"
 
 image:
   repository: docker.io/m7xlab/fast2dev-analysis-superset
-  tag: "v6.1.0-1.0.0"
+  tag: "v6.1.0-1.1.0"
   pullPolicy: IfNotPresent
 
 imagePullSecrets: []
