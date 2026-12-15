@@ -229,9 +229,11 @@ def patch_jsonc(text: str, old: dict, new: dict) -> str:
 def write_text(path: str, text: str) -> None:
     directory = os.path.dirname(path) or "."
     os.makedirs(directory, exist_ok=True)
+    mode = os.stat(path).st_mode & 0o777 if os.path.exists(path) else 0o644
     fd, tmp = tempfile.mkstemp(dir=directory, prefix=".settings-")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(text)
+    os.chmod(tmp, mode)
     os.replace(tmp, path)
 
 
@@ -304,7 +306,13 @@ def main(argv: list[str]) -> int:
         return 0
     if len(argv) == 5 and argv[1] == "workspace":
         path, template_path, branch = argv[2:]
-        text = read_text(path) if os.path.exists(path) else read_text(template_path)
+        if os.path.exists(path):
+            text = read_text(path)
+        elif os.path.exists(template_path):
+            text = read_text(template_path)
+        else:
+            sys.stderr.write(f"Warning: {template_path} is missing; {path} not created\n")
+            return 1
         current = parse(text)
         if current is None:
             return unreadable(path)

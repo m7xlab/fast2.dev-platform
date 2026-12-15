@@ -110,7 +110,7 @@ if [ -f "$current_path/dbt_project.yml" ]; then
         /usr/settings/vscode_settings.json "dev_${GIT_BRANCH}"; then
         echo "🛠️  File vscode - settings.json was updated in .vscode/settings.json"
     else
-        echo "⚠️  .vscode/settings.json could not be read as JSON; left unchanged."
+        echo "⚠️  .vscode/settings.json was not updated; see the warning above."
     fi
 
     # Keep this project's generated IDE folders out of commits, also in repositories without

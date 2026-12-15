@@ -152,6 +152,23 @@ def test_workspace_settings_unreadable_are_left_alone(tmp_path):
     assert path.read_text() == "{ broken"
 
 
+def test_rewritten_files_keep_their_mode(tmp_path):
+    user = tmp_path / "settings.json"
+    user.write_text("{}")
+    user.chmod(0o640)
+    run(tmp_path, "{}")
+    assert user.stat().st_mode & 0o777 == 0o640
+    created = tmp_path / "new" / "settings.json"
+    mvs.write_text(str(created), "{}")
+    assert created.stat().st_mode & 0o777 == 0o644
+
+
+def test_workspace_without_template_writes_nothing(tmp_path):
+    path = tmp_path / ".vscode/settings.json"
+    assert mvs.main(["x", "workspace", str(path), str(tmp_path / "missing.json"), "dev_x"]) == 1
+    assert not path.exists()
+
+
 def test_unreadable_settings_are_left_alone(tmp_path):
     rc, user = run(tmp_path, "{ not json")
     assert rc == 1

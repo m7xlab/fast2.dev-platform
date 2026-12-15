@@ -70,16 +70,21 @@ for f in /usr/settings/required_settings.json /usr/settings/default_settings.jso
         exit 1
     fi
 done
-python3 /usr/init/merge_vscode_settings.py settings \
+if python3 /usr/init/merge_vscode_settings.py settings \
     "$VSCODE_USER_DIR/settings.json" \
     /usr/settings/required_settings.json \
     /usr/settings/default_settings.json \
-    /home/coder/.local/share/code-server/.f2d_default_settings.json \
-    || echo "Warning: VS Code settings were not updated"
-python3 /usr/init/merge_vscode_settings.py tasks "$VSCODE_USER_DIR/tasks.json" /usr/settings/tasks.json \
-    /home/coder/.local/share/code-server/.f2d_tasks.json \
-    || echo "Warning: VS Code tasks were not updated"
-echo "VSCode settings and tasks files have been configured."
+    /home/coder/.local/share/code-server/.f2d_default_settings.json; then
+    echo "VSCode settings have been configured."
+else
+    echo "Warning: VS Code settings were not updated"
+fi
+if python3 /usr/init/merge_vscode_settings.py tasks "$VSCODE_USER_DIR/tasks.json" /usr/settings/tasks.json \
+    /home/coder/.local/share/code-server/.f2d_tasks.json; then
+    echo "VSCode tasks have been configured."
+else
+    echo "Warning: VS Code tasks were not updated"
+fi
 
 # Function to setup SSH keys from environment variables
 setup_ssh_keys() {
