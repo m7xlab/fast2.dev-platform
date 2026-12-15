@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.2.0...control-plane-v1.3.0) (2026-12-15)
+
+
+### Features
+
+* **f2dc:** agent tools for project context, viewer fills the page ([#38](https://github.com/m7xlab/fast2.dev-platform/issues/38)) ([c4914d8](https://github.com/m7xlab/fast2.dev-platform/commit/c4914d8106107f1c5924af7840f31049f2984215))
+
 ## [1.2.0](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.1.0...control-plane-v1.2.0) (2026-12-15)
 
 
