@@ -222,3 +222,12 @@ def test_fit_brief_shortens_lists_but_keeps_totals() -> None:
     assert out["shortened"] is True
     assert out["relationships"]["total"] == 400 and out["layers"]["marts"]["models"] == 900
     assert out["relationships"]["top"] and out["key_models"]
+
+
+def test_malformed_erd_does_not_sink_the_build():
+    from app.f2dc_engine.agent import build_agent_docs
+
+    docs = build_agent_docs({"nodes": {}, "sources": {}}, {"metadata": {}, "nodes": {}, "erd": {"edges": ["bad"]}},
+                            Path("/nonexistent/run_results.json"))
+    assert docs["erd"]["relationships"] == [] and docs["erd"]["total"] == 0
+    assert "brief" in docs

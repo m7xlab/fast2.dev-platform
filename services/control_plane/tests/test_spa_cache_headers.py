@@ -28,8 +28,10 @@ def test_history_route_serves_index_with_revalidation(client):
 
 
 def test_unhashed_static_file_is_revalidated(client):
+    assert (DIST / "f2dc-spa" / "js" / "app.js").is_file()
     r = client.get("/f2dc-spa/js/app.js")
     assert r.status_code == 200
+    assert "javascript" in r.headers["content-type"]
     assert r.headers["cache-control"] == "no-cache"
 
 

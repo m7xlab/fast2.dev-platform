@@ -493,7 +493,12 @@ def build_agent_docs(manifest: dict, data: dict, run_results_path: Path) -> dict
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
         logger.warning("agent docs: semantic layer skipped: %s", exc)
         docs["semantic"] = {"summary": {}, "semantic_models": [], "metrics": [], "saved_queries": []}
-    docs["erd"] = build_relationships(data.get("erd") or {}, metadata)
+    try:
+        docs["erd"] = build_relationships(data.get("erd") or {}, metadata)
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        logger.warning("agent docs: relationships skipped: %s", exc)
+        docs["erd"] = {"enabled": bool(metadata.get("erd_enabled", True)), "algorithms": [],
+                       "failed_algorithms": [], "total": 0, "relationships": []}
     try:
         docs["brief"] = fit_brief(build_brief(manifest, data, docs["tests"], docs["semantic"], docs["erd"]))
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
