@@ -26,6 +26,7 @@ QualityReport = Literal[
 FinopsFilter = Literal["range", "date_from", "date_to", "project", "user", "model", "time_zone"]
 NotificationChannel = Literal["webhook", "email"]
 
+MAX_NAMES = 200
 _NODE_STUB = ("id", "name", "resource_type", "database", "schema", "description")
 
 
@@ -49,6 +50,52 @@ def _filtered(data: Any, search: str | None, limit: int, label: str = "items") -
                 out[key] = value
         return out
     return data
+
+
+def _window(items: list[Any], offset: int, limit: int, label: str) -> dict[str, Any]:
+    """One page of *items* with an explicit ``next_offset`` so every item stays reachable."""
+    start = max(0, int(offset or 0))
+    chunk = items[start:start + limit]
+    out: dict[str, Any] = {"total": len(items), "offset": start, label: chunk}
+    if start + limit < len(items):
+        out["next_offset"] = start + limit
+    return out
+
+
+def _catalog_doc_path(project: str, doc: str) -> str:
+    return f"/api/f2dc/projects/{_seg(project)}/api/v1/{doc}.json"
+
+
+async def _catalog_doc(ctx: Context, project: str, doc: str) -> dict[str, Any]:
+    try:
+        data = await call_api(ctx, "GET", _catalog_doc_path(project, doc))
+    except ToolError as exc:
+        if "(404)" in str(exc):
+            raise ToolError(
+                f"project {project!r} has no {doc}.json yet: rebuild its catalog with regenerate_catalog"
+            ) from exc
+        raise
+    return data if isinstance(data, dict) else {}
+
+
+def _impact(lineage: dict[str, Any], start: str, direction: str, depth: int) -> list[dict[str, Any]]:
+    adjacency = lineage.get("children" if direction == "downstream" else "parents") or {}
+    seen = {start}
+    frontier = [start]
+    out: list[dict[str, Any]] = []
+    for level in range(1, depth + 1):
+        nxt: list[str] = []
+        for node in frontier:
+            for other in adjacency.get(node) or []:
+                if other in seen:
+                    continue
+                seen.add(other)
+                nxt.append(other)
+                out.append({"id": other, "distance": level, "via": node})
+        if not nxt:
+            break
+        frontier = nxt
+    return out
 
 
 def _init_fields(operator: str) -> list[dict[str, Any]]:
@@ -444,6 +491,137 @@ def register_tools(server: MCPServer) -> None:  # noqa: C901, PLR0915
                 node.pop("raw_code", None)
                 node.pop("compiled_code", None)
         return render(node)
+
+    @server.tool(annotations=READ)
+    async def get_catalog_project_brief(ctx: Context, project: str) -> str:
+        """START HERE to understand a dbt project: one document with its layers and key models, sources, declared relationships, test coverage and failing tests, health-check scores per dimension, semantic layer, exposures, project conventions (layer folders, prefixes, thresholds) and known gaps. Lists are ranked and capped; drill down with get_catalog_health, get_catalog_tests, get_catalog_relationships, get_catalog_semantic_layer, get_catalog_impact, search_catalog and get_catalog_node."""
+        return render(await _catalog_doc(ctx, project, "brief"))
+
+    @server.tool(annotations=READ)
+    async def get_catalog_health(
+        ctx: Context,
+        project: str,
+        dimension: str | None = None,
+        rule: str | None = None,
+        node: str | None = None,
+        offset: int = 0,
+        limit: int = 50,
+    ) -> str:
+        """Health-check findings of a project (dimensions: testing, documentation, modeling, structure, performance, governance). Without filters returns per-dimension score, issues and rule counts; filter by dimension, rule or node (id or name fragment) to list findings, paged with offset/next_offset."""
+        health = await _catalog_doc(ctx, project, "health")
+        dimensions = health.get("dimensions") or {}
+        if not (dimension or rule or node):
+            summary = {}
+            for key, section in dimensions.items():
+                issues, checked = int(section.get("issues") or 0), int(section.get("checked") or 0)
+                rules: dict[str, int] = {}
+                for f in section.get("findings") or []:
+                    rules[f.get("rule", "")] = rules.get(f.get("rule", ""), 0) + 1
+                summary[key] = {
+                    "score": max(0, round((1 - issues / checked) * 100)) if checked else 100,
+                    "issues": issues,
+                    "checked": checked,
+                    "rules": rules,
+                }
+            return render({"dimensions": summary, "note": health.get("note") or ""})
+        findings = []
+        for key, section in dimensions.items():
+            if dimension and key != dimension:
+                continue
+            for f in section.get("findings") or []:
+                if rule and f.get("rule") != rule:
+                    continue
+                if node and node.lower() not in str(f.get("node", "")).lower():
+                    continue
+                findings.append({"dimension": key, **{k: v for k, v in f.items() if k != "docs_url"}})
+        return render(_window(findings, offset, clamp(limit), "findings"))
+
+    @server.tool(annotations=READ)
+    async def get_catalog_tests(
+        ctx: Context,
+        project: str,
+        node: str | None = None,
+        untested_only: bool = False,
+        failing_only: bool = False,
+        offset: int = 0,
+        limit: int = 25,
+    ) -> str:
+        """Data tests, unit tests, column test coverage and last run status per model/seed/snapshot/source. Without filters returns the project summary plus the first page; filter by node (id or name fragment), untested_only or failing_only; paged with offset/next_offset."""
+        doc = await _catalog_doc(ctx, project, "tests")
+        items = doc.get("nodes") or []
+        if node:
+            items = [i for i in items if node.lower() in str(i.get("node", "")).lower()]
+        if untested_only:
+            items = [i for i in items if not i.get("data_tests") and not i.get("unit_tests")]
+        if failing_only:
+            items = [i for i in items if i.get("failing")]
+        out = _window(items, offset, clamp(limit, 25), "nodes")
+        out["summary"] = doc.get("summary") or {}
+        return render(out)
+
+    @server.tool(annotations=READ)
+    async def get_catalog_relationships(
+        ctx: Context, project: str, node: str | None = None, offset: int = 0, limit: int = 100
+    ) -> str:
+        """Declared relationships between models (from relationships tests, model contracts and semantic entities): from/to model, columns, cardinality and where it is declared. Filter by node (id or name fragment) to get one model's relationships in both directions; paged with offset/next_offset."""
+        doc = await _catalog_doc(ctx, project, "erd")
+        items = doc.get("relationships") or []
+        if node:
+            needle = node.lower()
+            items = [i for i in items if needle in str(i.get("from", "")).lower() or needle in str(i.get("to", "")).lower()]
+        out = _window(items, offset, clamp(limit, 100), "relationships")
+        out["enabled"] = doc.get("enabled")
+        out["algorithms"] = doc.get("algorithms") or []
+        return render(out)
+
+    @server.tool(annotations=READ)
+    async def get_catalog_semantic_layer(
+        ctx: Context,
+        project: str,
+        kind: Literal["semantic_models", "metrics", "saved_queries"] | None = None,
+        name: str | None = None,
+        offset: int = 0,
+        limit: int = 25,
+    ) -> str:
+        """Semantic layer of a project: semantic models (backing model, entities, dimensions, measures), metrics (type, inputs, filter) and saved queries. Without kind returns the summary and names; with kind lists full definitions, filtered by name fragment and paged with offset/next_offset."""
+        doc = await _catalog_doc(ctx, project, "semantic")
+        if kind is None:
+            return render({
+                "summary": doc.get("summary") or {},
+                **{
+                    k: [i.get("name") for i in doc.get(k) or [] if matches(i.get("name"), name)][:MAX_NAMES]
+                    for k in ("semantic_models", "metrics", "saved_queries")
+                },
+            })
+        items = [i for i in doc.get(kind) or [] if not name or name.lower() in str(i.get("name", "")).lower()]
+        return render(_window(items, offset, clamp(limit, 25), kind))
+
+    @server.tool(annotations=READ)
+    async def get_catalog_impact(
+        ctx: Context,
+        project: str,
+        node_id: str,
+        direction: Literal["downstream", "upstream"] = "downstream",
+        depth: int = 10,
+        include_tests: bool = False,
+        offset: int = 0,
+        limit: int = 100,
+    ) -> str:
+        """What a change affects (downstream) or what a node is built from (upstream), across several lineage steps. Each hop lists the node, its distance and the node it was reached through; tests are left out unless include_tests is set. Use the full node id from search_catalog; paged with offset/next_offset."""
+        lineage = await _catalog_doc(ctx, project, "lineage")
+        known = lineage.get("parents") or {}
+        if node_id not in known:
+            raise ToolError(f"node {node_id!r} is not in the lineage of {project!r}; use search_catalog for the full id")
+        hops = _impact(lineage, node_id, direction, max(1, min(int(depth), 50)))
+        if not include_tests:
+            hops = [h for h in hops if not str(h["id"]).startswith(("test.", "unit_test."))]
+        out = _window(hops, offset, clamp(limit, 100), "nodes")
+        out["by_type"] = {}
+        for hop in hops:
+            kind = str(hop["id"]).split(".", 1)[0]
+            out["by_type"][kind] = out["by_type"].get(kind, 0) + 1
+        out["max_distance"] = max((h["distance"] for h in hops), default=0)
+        return render(out)
 
     @server.tool(annotations=READ)
     async def list_catalog_builds(ctx: Context, limit: int = 20) -> str:

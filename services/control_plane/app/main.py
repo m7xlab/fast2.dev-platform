@@ -622,6 +622,15 @@ def create_app() -> FastAPI:
         # ``index.html``.
         index_html = static_dir / "index.html"
 
+        # Build-hashed bundles under assets/ never change, so browsers may
+        # keep them. Everything else (index.html and the unhashed f2dc-spa
+        # scripts) must be revalidated, or a deploy keeps serving the old UI.
+        _SPA_REVALIDATE = {"Cache-Control": "no-cache"}
+        _SPA_IMMUTABLE = {"Cache-Control": "public, max-age=31536000, immutable"}
+
+        def _spa_cache_headers(path: str) -> dict[str, str]:
+            return _SPA_IMMUTABLE if path.startswith("assets/") else _SPA_REVALIDATE
+
         @app.get("/{full_path:path}", include_in_schema=False)
         async def spa_catch_all(full_path: str, request: Request):
             # Never shadow the API surface.
@@ -639,10 +648,12 @@ def create_app() -> FastAPI:
             except ValueError:
                 candidate = None  # noqa: PLW2901
             if candidate is not None and candidate.is_file():
-                return FileResponse(str(candidate))
+                return FileResponse(
+                    str(candidate), headers=_spa_cache_headers(full_path)
+                )
             # Otherwise, hand the path to the SPA's history-mode router.
             if index_html.is_file():
-                return FileResponse(str(index_html))
+                return FileResponse(str(index_html), headers=_SPA_REVALIDATE)
             return JSONResponse(
                 status_code=404,
                 content={"detail": "frontend not built"},

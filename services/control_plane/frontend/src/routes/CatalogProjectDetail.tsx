@@ -1,4 +1,4 @@
-import { useParams, Link, useLocation } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
 import { useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -8,7 +8,6 @@ import {
   Database,
   Play,
   RefreshCw,
-  ExternalLink,
 } from "lucide-react";
 import { Card } from "@/components/Card";
 import { Badge } from "@/components/Badge";
@@ -49,19 +48,17 @@ interface CatalogProjectFull {
  * Renders the project meta + the vendored upstream `dbdocs` catalog SPA
  * (`routes/catalog/spa/CatalogSpa` mounts `public/f2dc-spa/` verbatim), which
  * fetches the external gzip data payload (`/api/f2dc/projects/{name}/data.gz`).
- * No iframes anywhere. The /:name/view sub-route also mounts this component
- * in focus mode (the SPA fills the viewport).
+ * No iframes anywhere. The ERD and Lineage views carry their own full-screen
+ * toggle; the legacy /:name/view route redirects here.
  *
  * The Run now button posts /regenerate; while the run is queued or in
  * flight the catalog body is replaced by the f2dq-style generating
- * overlay (Run / Open viewer disabled) and /regen-status is polled every
+ * overlay (Run disabled) and /regen-status is polled every
  * 2s until the runner settles — the lock then clears on its own.
  */
 export function CatalogProjectDetail() {
   const { name = "" } = useParams<{ name: string }>();
-  const location = useLocation();
   const qc = useQueryClient();
-  const focusView = location.pathname.endsWith("/view");
   // Hooks must stay above the early returns below: React error #310
   // ("rendered more hooks than during the previous render") fires when
   // this is declared after them, because the loading render returns
@@ -158,7 +155,7 @@ export function CatalogProjectDetail() {
   const generating = isRegenRunning(status.data, p.last_status);
   // Locked while queued (manual trigger in flight) or running — same rule
   // as the card and the f2dq detail page: the overlay owns the screen and
-  // Run / Open viewer stay disabled until /regen-status settles.
+  // Run stays disabled until /regen-status settles.
   const busy = generating || regen.isPending;
 
   const tone =
@@ -180,70 +177,108 @@ export function CatalogProjectDetail() {
     </div>
   );
 
+  const showStats = !busy;
+
   return (
-    <div className="flex h-full flex-col gap-4 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
+    <div className="flex h-full flex-col gap-3 p-4">
+      {/* One toolbar line: identity, build stats, ERD switch and actions.
+          Stats show on wide screens only so the line never wraps; the
+          catalog below takes the rest of the height. */}
+      <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 shrink items-center gap-2">
           <Button asChild variant="ghost" size="icon" title="Back to projects">
             <Link to="/f2dc" aria-label="Back to projects">
               <ArrowLeft className="h-4 w-4" />
             </Link>
           </Button>
           <Database className="h-5 w-5 shrink-0 text-primary" />
-          <h1 className="truncate text-xl font-semibold tracking-tight">{p.name}</h1>
-          <span className="hidden truncate font-mono text-xs text-muted-foreground md:inline">
-            {p.path}
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
+          <h1
+            className="truncate text-lg font-semibold tracking-tight"
+            title={p.path}
+          >
+            {p.name}
+          </h1>
           <Badge tone={tone}>
             {generating && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
             {s}
           </Badge>
+        </div>
+
+        {showStats && (
+          <div className="hidden min-w-0 items-center gap-5 border-l border-border pl-4 xl:flex">
+            {stat(
+              "Last build",
+              formatDateRelative(p.last_build_at),
+              p.last_build_at ? formatDateShort(p.last_build_at) : undefined,
+            )}
+            {stat("Models", p.model_count ?? 0)}
+            {stat("Columns", p.column_count ?? 0)}
+            {stat(
+              "Size",
+              p.last_built_size_bytes > 0 ? formatBytes(p.last_built_size_bytes) : "—",
+            )}
+          </div>
+        )}
+
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          {showStats && (
+            <div
+              className="mr-2 flex items-center gap-2"
+              title={
+                p.erd_enabled !== false && !p.has_erd
+                  ? "No relationships declared in this project"
+                  : "Entity-relationship diagram"
+              }
+            >
+              <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                ERD
+              </span>
+              <ErdSwitch
+                name={p.name}
+                enabled={p.erd_enabled !== false}
+                editable={isAdmin}
+                disabled={busy}
+              />
+              {p.erd_enabled !== false && !p.has_erd && (
+                <span className="hidden text-xs text-muted-foreground 2xl:inline">
+                  no relationships declared
+                </span>
+              )}
+            </div>
+          )}
           {canRun && (
             <Button
               size="sm"
               variant="outline"
               onClick={() => regen.mutate()}
               disabled={regen.isPending || generating}
-              title="Run the catalog regeneration now (Administrators + Users)"
+              title="Run the catalog regeneration now"
             >
               {regen.isPending || generating ? (
-                <>
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                  {generating ? "Generating…" : "Queued…"}
-                </>
+                <Loader2 className="h-3.5 w-3.5 animate-spin lg:mr-1.5" />
               ) : (
-                <>
-                  <Play className="mr-1.5 h-3.5 w-3.5" />
-                  Run now
-                </>
+                <Play className="h-3.5 w-3.5 lg:mr-1.5" />
               )}
+              <span className="hidden lg:inline">
+                {regen.isPending || generating
+                  ? generating
+                    ? "Generating…"
+                    : "Queued…"
+                  : "Run now"}
+              </span>
             </Button>
           )}
-          <Button
-            asChild={!busy}
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            title={
-              busy
-                ? "Locked while generation is in progress"
-                : "Open the full-screen catalog viewer"
-            }
-          >
-            {busy ? (
-              <span className="inline-flex cursor-not-allowed items-center opacity-50">
-                <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
-                Open viewer
-              </span>
-            ) : (
-              <Link to={`/f2dc/${encodeURIComponent(name)}/view`}>
-                <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
-                Open viewer
-              </Link>
-            )}
-          </Button>
+          {!busy && p.has_site && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setViewerKey((k) => k + 1)}
+              title="Reload the catalog"
+              aria-label="Reload the catalog"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+            </Button>
+          )}
         </div>
       </div>
 
@@ -257,63 +292,14 @@ export function CatalogProjectDetail() {
         />
       ) : (
         <>
-          {!focusView && (
-            /* One compact stat strip (was three cards): the viewer below
-               already carries the detailed counts. */
-            <Card className="flex flex-wrap items-center gap-x-8 gap-y-2 px-4 py-2.5">
-              {stat(
-                "Last build",
-                formatDateRelative(p.last_build_at),
-                p.last_build_at ? formatDateShort(p.last_build_at) : undefined,
-              )}
-              {stat("Models", p.model_count ?? 0)}
-              {stat("Columns", p.column_count ?? 0)}
-              {stat(
-                "Size",
-                p.last_built_size_bytes > 0 ? formatBytes(p.last_built_size_bytes) : "—",
-              )}
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  ERD
-                </span>
-                <ErdSwitch
-                  name={p.name}
-                  enabled={p.erd_enabled !== false}
-                  editable={isAdmin}
-                  disabled={busy}
-                />
-                {p.erd_enabled !== false && !p.has_erd && (
-                  <span className="text-xs text-muted-foreground">
-                    no relationships declared
-                  </span>
-                )}
-              </div>
-            </Card>
-          )}
-
           {p.has_site ? (
             <Card className="flex min-h-0 flex-1 flex-col overflow-hidden p-0">
-              <div className="flex items-center justify-between border-b border-border bg-card/40 px-4 py-2 text-xs text-muted-foreground">
-                <div className="flex items-center gap-2">
-                  <Database className="h-3.5 w-3.5" />
-                  <span>Catalog viewer</span>
-                </div>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setViewerKey((k) => k + 1)}
-                >
-                  <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-                  Reload
-                </Button>
-              </div>
               {/* The native f2dc React SPA — no iframe. Re-key on build
                   timestamp so a successful build forces a fresh fetch of
                   f2dc-data.json.gz. */}
               <CatalogSpa
                 key={`${name}:${p.last_build_at ?? "never"}:${viewerKey}`}
                 name={p.name}
-                compact={!focusView}
                 project={p}
               />
             </Card>

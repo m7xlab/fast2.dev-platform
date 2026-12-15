@@ -35,6 +35,7 @@ from typing import Any, Optional
 from .api_schema import SCHEMA_FILES
 from .artifacts import adapter_type, load_artifacts
 from .column_lineage import ColumnLineageExtractor
+from .agent import build_agent_docs
 from .erd import build_erd
 from .graph import LineageGraph
 from .health import HealthCheckExtractor
@@ -223,6 +224,7 @@ def build_data(
         "readme": _read_readme(project),
         "health": health,
     }
+    data["agent"] = build_agent_docs(manifest, data, target / "run_results.json")
     return data
 
 
@@ -269,6 +271,7 @@ def generate(
     (out / "api" / "v1").mkdir(parents=True)
 
     written: dict[str, int] = {}
+    agent_docs = data.pop("agent", {})
     payload = _serialize(data)
     for filename, blob in (
         ("f2dc-data.json", payload),
@@ -277,7 +280,7 @@ def generate(
         (out / filename).write_bytes(blob)
         written[filename] = len(blob)
 
-    api_files = _write_api(out, data)
+    api_files = _write_api(out, data, agent_docs)
     written.update(api_files)
 
     nodes = data["nodes"]
@@ -329,7 +332,7 @@ def generate(
 # ---------------------------------------------------------------------------
 
 
-def _write_api(out: Path, data: dict) -> dict[str, int]:
+def _write_api(out: Path, data: dict, agent_docs: "dict | None" = None) -> dict[str, int]:
     """Write the static ``api/v1/`` tree from the already-assembled data dict.
 
     Layout::
@@ -340,6 +343,7 @@ def _write_api(out: Path, data: dict) -> dict[str, int]:
         api/v1/lineage.json              — the full node-level lineage graph
         api/v1/health.json               — the health-check section
         api/v1/column-lineage.json       — whole-graph column lineage
+        api/v1/{brief,tests,semantic,erd}.json — agent documents (see agent.py)
 
     Unique_ids containing path-separator characters (``/`` or ``\\``) are
     skipped with a warning — path-traversal guard.
@@ -426,4 +430,6 @@ def _write_api(out: Path, data: dict) -> dict[str, int]:
             "children": inverted_column_lineage,
         },
     )
+    for doc_name, doc in (agent_docs or {}).items():
+        _write(api_dir / f"{doc_name}.json", {"$schema": f"schema/{doc_name}.schema.json", **doc})
     return written

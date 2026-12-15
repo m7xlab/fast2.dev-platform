@@ -75,7 +75,7 @@ def _last() -> dict[str, Any]:
 
 def test_catalogue_has_control_tools_with_right_hints(client: TestClient) -> None:
     tools = {t["name"]: t for t in _rpc(client, "tools/list", {}).json()["result"]["tools"]}
-    assert len(tools) == 57
+    assert len(tools) == 63
     destructive = {"delete_dbt_project", "remove_quality_project", "remove_catalog_project", "delete_streaming_pipeline"}
     for name, tool in tools.items():
         assert tool["annotations"]["destructiveHint"] is (name in destructive), name

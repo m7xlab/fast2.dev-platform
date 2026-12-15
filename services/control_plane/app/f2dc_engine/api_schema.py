@@ -148,6 +148,40 @@ COLUMN_LINEAGE_SCHEMA: dict = {
     },
 }
 
+
+
+def _agent_schema(name: str, description: str, required: list[str]) -> dict:
+    return {
+        "$schema": _DRAFT,
+        "$id": f"{name}.schema.json",
+        "title": f"f2dc api/v1/{name}.json",
+        "description": description,
+        "type": "object",
+        "required": ["$schema", *required],
+        "additionalProperties": True,
+        "properties": {"$schema": {"type": "string"}},
+    }
+
+
+BRIEF_SCHEMA = _agent_schema(
+    "brief",
+    "Project at a glance for agents: layers, key models, sources, relationships, tests, "
+    "health, semantic layer, conventions and gaps. Lists are ranked and capped.",
+    ["project", "layers", "key_models", "sources", "relationships", "tests", "health",
+     "semantic_layer", "conventions", "gaps"],
+)
+TESTS_SCHEMA = _agent_schema(
+    "tests", "Per-node data tests, unit tests, column coverage and last run status.", ["summary", "nodes"]
+)
+SEMANTIC_SCHEMA = _agent_schema(
+    "semantic", "Semantic models (entities, dimensions, measures), metrics and saved queries.",
+    ["summary", "semantic_models", "metrics", "saved_queries"],
+)
+ERD_SCHEMA = _agent_schema(
+    "erd", "Declared relationships between models with columns, cardinality and declaring source.",
+    ["enabled", "total", "relationships"],
+)
+
 #: filename -> schema, written under ``api/v1/schema/``.
 SCHEMA_FILES: "dict[str, dict]" = {
     "index.schema.json": INDEX_SCHEMA,
@@ -155,4 +189,8 @@ SCHEMA_FILES: "dict[str, dict]" = {
     "lineage.schema.json": LINEAGE_SCHEMA,
     "health.schema.json": HEALTH_SCHEMA,
     "column-lineage.schema.json": COLUMN_LINEAGE_SCHEMA,
+    "brief.schema.json": BRIEF_SCHEMA,
+    "tests.schema.json": TESTS_SCHEMA,
+    "semantic.schema.json": SEMANTIC_SCHEMA,
+    "erd.schema.json": ERD_SCHEMA,
 }

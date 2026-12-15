@@ -1,5 +1,5 @@
 import { useEffect, lazy, Suspense } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useParams, useLocation } from "react-router-dom";
 import { AppShell } from "@/layouts/AppShell";
 import { AuthGate } from "@/components/AuthGate";
 import { Home } from "@/routes/Home";
@@ -285,6 +285,12 @@ const IFRAME_PATHS = [
   // unreachable ``vault.data.fast2.dev`` hostname.
 ];
 
+function CatalogViewRedirect() {
+  const { name = "" } = useParams<{ name: string }>();
+  const { hash } = useLocation();
+  return <Navigate to={`/f2dc/${encodeURIComponent(name)}${hash}`} replace />;
+}
+
 export function App() {
   return (
     <AuthBootstrap>
@@ -319,16 +325,16 @@ export function App() {
           <Route path="dq" element={<DataQuality />} />
           {/* f2dc dual-mount (mirrors the f2dq layout).
               /f2dc and /f2dc/:name are the canonical SPA routes; the
-              upstream dbdocs SPA is iframe-mounted on /f2dc/:name/view.
+              legacy /:name/view links redirect to /f2dc/:name.
               /data-catalog and /data-catalog/:name remain as user-facing
               aliases so any bookmarks or older internal links keep
               working. /dc redirects to /data-catalog. */}
           <Route path="f2dc" element={<CatalogPicker />} />
           <Route path="f2dc/:name" element={<CatalogProjectDetail />} />
-          <Route path="f2dc/:name/view" element={<CatalogProjectDetail />} />
+          <Route path="f2dc/:name/view" element={<CatalogViewRedirect />} />
           <Route path="data-catalog" element={<CatalogPicker />} />
           <Route path="data-catalog/:name" element={<CatalogProjectDetail />} />
-          <Route path="data-catalog/:name/view" element={<CatalogProjectDetail />} />
+          <Route path="data-catalog/:name/view" element={<CatalogViewRedirect />} />
           <Route path="dc/*" element={<Navigate to="/data-catalog" replace />} />
           <Route
             path="stats/*"

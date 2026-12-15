@@ -117,11 +117,9 @@ function parseGeneratedAt(raw: string | null | undefined): Date | null {
 
 export function CatalogSpa({
   name,
-  compact = false,
   project,
 }: {
   name: string;
-  compact?: boolean;
   project?: CatalogSpaProjectMeta;
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -183,7 +181,7 @@ export function CatalogSpa({
   const generatedDate = parseGeneratedAt(generatedRaw);
 
   return (
-    <div className={compact ? "flex-1 min-h-[480px]" : "h-[calc(100vh-20rem)] min-h-[560px]"}>
+    <div className="flex-1 min-h-[480px]">
       {/* The upstream `index.html` shell, minus the topbar chrome the host
           removed (brand / generated chip / repo link / theme toggle): the
           topbar keeps ONLY the search box, pinned left. Owned by the SPA

@@ -22,6 +22,8 @@ INSTRUCTIONS = (
     "fast2.dev Control Plane. Use these tools to initialise and manage dbt projects, "
     "read data-quality (f2dq) reports and alerts, search the data catalog (f2dc), and "
     "manage data streaming (CDC) pipelines. "
+    "To understand a dbt project, start with get_catalog_project_brief and drill down "
+    "with the other get_catalog_* tools. "
     "Every call runs with the signed-in user's own permissions. Tools whose description "
     "starts with 'CHANGES STATE' modify the platform; confirm intent with the user first."
 )
