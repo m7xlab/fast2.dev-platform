@@ -88,7 +88,8 @@ def test_settings_with_comments_are_read_and_kept_when_nothing_changes(tmp_path)
     text = '{\n  // my font\n  "editor.fontSize": 14, /* keep */\n  "url": "http://x//y",\n}\n'
     run(tmp_path, text)
     merged = (tmp_path / "settings.json").read_text()
-    assert json.loads(merged)["url"] == "http://x//y"
+    assert "// my font" in merged and "/* keep */" in merged
+    assert json.loads(mvs.strip_jsonc(merged))["url"] == "http://x//y"
     rc, user = run(tmp_path, merged)
     assert rc == 0 and user.read_text() == merged
 
@@ -101,6 +102,54 @@ def test_settings_with_comments_are_read_and_kept_when_nothing_changes(tmp_path)
 def test_trailing_commas_next_to_comments(text):
     data = json.loads(mvs.strip_jsonc(text))
     assert data["a"] in (1, [1, 2], "x, }")
+
+
+def test_comments_survive_when_a_default_is_added(tmp_path):
+    text = '{\n  // my font\n  "editor.fontSize": 14,\n  /* team */ "git.autofetch": false, // off\n}\n'
+    _, user = run(tmp_path, text, state={"git.autofetch": True})
+    after = user.read_text()
+    assert "// my font" in after and "/* team */" in after and "// off" in after
+    data = json.loads(mvs.strip_jsonc(after))
+    assert data["editor.fontSize"] == 14 and data["git.autofetch"] is False
+    assert data["window.autoDetectColorScheme"] is True
+    assert data["terminal.integrated.env.linux"]["PATH"] == "/p"
+
+
+@pytest.mark.parametrize("text,old,new", [
+    ("{}", {}, {"a": 1}),
+    ("{\n  // only a comment\n}", {}, {"a": {"b": [1, 2]}}),
+    ('{"a": 1, "b": {"c": 2}, // c\n "d": "x,}"}', {"a": 1, "b": {"c": 2}, "d": "x,}"}, {"a": 1, "b": {"c": 3}, "d": "x,}", "e": True}),
+    ('{"a": [1, {"x": "]"}], }', {"a": [1, {"x": "]"}]}, {"a": [2], "z": None}),
+])
+def test_patch_jsonc_edits_only_changed_keys(text, old, new):
+    out = mvs.patch_jsonc(text, old, new)
+    assert json.loads(mvs.strip_jsonc(out)) == new
+    if "// " in text:
+        assert "// " in out
+
+
+def test_workspace_settings_created_then_branch_updated(tmp_path):
+    path = tmp_path / ".vscode/settings.json"
+    template = SETTINGS / "vscode_settings.json"
+    assert mvs.main(["x", "workspace", str(path), str(template), "dev_main"]) == 0
+    data = json.loads(path.read_text())
+    assert data["terminal.integrated.env.linux"]["GIT_BRANCH"] == "dev_main"
+    assert data["dbt.profilesDirOverride"] == json.loads(template.read_text())["dbt.profilesDirOverride"]
+    path.write_text('{\n  // mine\n  "editor.rulers": [80],\n  "terminal.integrated.env.linux": {"GIT_BRANCH": "dev_main", "X": "1"},\n}\n')
+    branch = 'dev_feat"x" , .other = "y'
+    assert mvs.main(["x", "workspace", str(path), str(template), branch]) == 0
+    text = path.read_text()
+    data = json.loads(mvs.strip_jsonc(text))
+    assert "// mine" in text
+    assert data["terminal.integrated.env.linux"] == {"GIT_BRANCH": branch, "X": "1"}
+    assert data["editor.rulers"] == [80] and "other" not in data
+
+
+def test_workspace_settings_unreadable_are_left_alone(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text("{ broken")
+    assert mvs.main(["x", "workspace", str(path), str(SETTINGS / "vscode_settings.json"), "dev_x"]) == 1
+    assert path.read_text() == "{ broken"
 
 
 def test_unreadable_settings_are_left_alone(tmp_path):

@@ -106,21 +106,11 @@ if [ -f "$current_path/dbt_project.yml" ]; then
     fi
 
     # Workspace settings: created from the platform file once, then only GIT_BRANCH is kept current.
-    mkdir -p .vscode/
-    VSCODE_SETTINGS_FILE_PATH="/usr/settings/vscode_settings.json"
-    VSCODE_FILE_PATH_UPDATED=".vscode/settings.json"
-    VSCODE_FILE_PATH_TMP=".vscode/.settings.json.tmp"
-    if [ -e "$VSCODE_FILE_PATH_UPDATED" ]; then
-        source_file="$VSCODE_FILE_PATH_UPDATED"
+    if python3 /usr/init/merge_vscode_settings.py workspace .vscode/settings.json \
+        /usr/settings/vscode_settings.json "dev_${GIT_BRANCH}"; then
+        echo "🛠️  File vscode - settings.json was updated in .vscode/settings.json"
     else
-        source_file="$VSCODE_SETTINGS_FILE_PATH"
-    fi
-    if jq '.["terminal.integrated.env.linux"]["GIT_BRANCH"] = "dev_'"${GIT_BRANCH}"'"' "$source_file" > "$VSCODE_FILE_PATH_TMP"; then
-        mv "$VSCODE_FILE_PATH_TMP" "$VSCODE_FILE_PATH_UPDATED"
-        echo "🛠️  File vscode - settings.json was updated in $VSCODE_FILE_PATH_UPDATED"
-    else
-        rm -f "$VSCODE_FILE_PATH_TMP"
-        echo "⚠️  $VSCODE_FILE_PATH_UPDATED could not be read as JSON; left unchanged."
+        echo "⚠️  .vscode/settings.json could not be read as JSON; left unchanged."
     fi
 
     # Keep this project's generated IDE folders out of commits, also in repositories without

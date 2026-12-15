@@ -6,6 +6,12 @@ replaces the old one only while the user still has the old value; a default
 the user removed stays removed. The defaults applied last time are kept in
 the state file to tell these cases apart.
 
+Files are edited in place: only the top-level keys whose value changes are
+rewritten or appended, so the user's comments and formatting elsewhere stay.
+
+workspace: sets terminal.integrated.env.linux.GIT_BRANCH in a project's
+.vscode/settings.json, created from the platform template when missing.
+
 tasks: the platform's tasks replace the user's tasks with the same label,
 tasks the platform shipped before but no longer ships are removed, and the
 user's other tasks are kept. The labels shipped last time are kept in the
@@ -22,6 +28,7 @@ COLOR_THEME = "workbench.colorTheme"
 AUTO_DETECT = "window.autoDetectColorScheme"
 PREFERRED_DARK = "workbench.preferredDarkColorTheme"
 PREFERRED_LIGHT = "workbench.preferredLightColorTheme"
+TERMINAL_ENV = "terminal.integrated.env.linux"
 
 
 def _scan(text: str, drop_comments: bool) -> str:
@@ -70,18 +77,7 @@ def strip_jsonc(text: str) -> str:
 
 def load_jsonc(path: str) -> dict | None:
     """The file's settings, {} when it is missing or empty, None when it can't be parsed."""
-    try:
-        with open(path, encoding="utf-8") as f:
-            text = f.read()
-    except FileNotFoundError:
-        return {}
-    if not text.strip():
-        return {}
-    try:
-        data = json.loads(strip_jsonc(text))
-    except ValueError:
-        return None
-    return data if isinstance(data, dict) else None
+    return parse(read_text(path))
 
 
 def deep_merge(base: dict, over: dict) -> dict:
@@ -111,14 +107,155 @@ def merge(user: dict, required: dict, defaults: dict, applied: dict) -> dict:
     return deep_merge(result, required)
 
 
-def write_json(path: str, data: dict) -> None:
+def _skip_space(text: str, i: int) -> int:
+    n = len(text)
+    while i < n:
+        if text[i] in " \t\r\n":
+            i += 1
+        elif text.startswith("//", i):
+            while i < n and text[i] != "\n":
+                i += 1
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            i = n if end < 0 else end + 2
+        else:
+            break
+    return i
+
+
+def _string_end(text: str, i: int) -> int:
+    """Index after the string that starts at ``i``."""
+    i += 1
+    while i < len(text):
+        if text[i] == "\\":
+            i += 2
+            continue
+        if text[i] == '"':
+            return i + 1
+        i += 1
+    raise ValueError("unterminated string")
+
+
+def _value_end(text: str, i: int) -> int:
+    """Index after the value that starts at ``i`` (trailing comments excluded)."""
+    depth = 0
+    last = i
+    n = len(text)
+    while i < n:
+        nxt = _skip_space(text, i)
+        if nxt != i:
+            i = nxt
+            continue
+        c = text[i]
+        if c == '"':
+            i = _string_end(text, i)
+            last = i
+            continue
+        if depth == 0 and c in ",}":
+            return last
+        if c in "{[":
+            depth += 1
+        elif c in "}]":
+            depth -= 1
+        i += 1
+        last = i
+    raise ValueError("unterminated value")
+
+
+def top_level_spans(text: str) -> tuple[dict[str, tuple[int, int]], int, int | None]:
+    """Value spans of the top-level keys, the index of the closing brace, and the end of the last value."""
+    i = _skip_space(text, 0)
+    if i >= len(text) or text[i] != "{":
+        raise ValueError("not an object")
+    i += 1
+    spans: dict[str, tuple[int, int]] = {}
+    last_end = None
+    while True:
+        i = _skip_space(text, i)
+        if i < len(text) and text[i] == "}":
+            return spans, i, last_end
+        if i >= len(text) or text[i] != '"':
+            raise ValueError("expected a key")
+        key_end = _string_end(text, i)
+        key = json.loads(text[i:key_end])
+        i = _skip_space(text, key_end)
+        if i >= len(text) or text[i] != ":":
+            raise ValueError("expected ':'")
+        start = _skip_space(text, i + 1)
+        end = _value_end(text, start)
+        spans[key] = (start, end)
+        last_end = end
+        i = _skip_space(text, end)
+        if i < len(text) and text[i] == ",":
+            i += 1
+
+
+def _render(value) -> str:
+    return json.dumps(value, indent=2).replace("\n", "\n  ")
+
+
+def dump(data: dict) -> str:
+    return json.dumps(data, indent=2) + "\n"
+
+
+def patch_jsonc(text: str, old: dict, new: dict) -> str:
+    """``text`` with the top-level keys that differ between ``old`` and ``new`` rewritten or appended."""
+    if not text.strip() or set(old) - set(new):
+        return dump(new)
+    try:
+        spans, close, last_end = top_level_spans(text)
+    except ValueError:
+        return dump(new)
+    changed = [k for k in new if k not in old or old[k] != new[k]]
+    replace = sorted(((spans[k], k) for k in changed if k in spans), reverse=True)
+    append = [k for k in changed if k not in spans]
+    out = text
+    if append:
+        body = ",".join(f'\n  {json.dumps(k)}: {_render(new[k])}' for k in append)
+        if last_end is None:
+            out = out[:close] + body + "\n" + out[close:]
+        else:
+            out = out[:last_end] + "," + body + out[last_end:]
+    for (start, end), key in replace:
+        out = out[:start] + _render(new[key]) + out[end:]
+    try:
+        if json.loads(strip_jsonc(out)) == new:
+            return out
+    except ValueError:
+        pass
+    return dump(new)
+
+
+def write_text(path: str, text: str) -> None:
     directory = os.path.dirname(path) or "."
     os.makedirs(directory, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=directory, prefix=".settings-")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
-        f.write("\n")
+        f.write(text)
     os.replace(tmp, path)
+
+
+def read_text(path: str) -> str:
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except FileNotFoundError:
+        return ""
+
+
+def parse(text: str) -> dict | None:
+    if not text.strip():
+        return {}
+    try:
+        data = json.loads(strip_jsonc(text))
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def update_file(path: str, text: str, old: dict, new: dict) -> None:
+    if new != old or not os.path.exists(path):
+        write_text(path, patch_jsonc(text, old, new))
 
 
 def task_labels(platform: dict) -> list[str]:
@@ -145,31 +282,40 @@ def main(argv: list[str]) -> int:
             required = json.load(f)
         with open(defaults_path, encoding="utf-8") as f:
             defaults = json.load(f)
-        user = load_jsonc(user_path)
+        text = read_text(user_path)
+        user = parse(text)
         if user is None:
             return unreadable(user_path)
-        merged = merge(user, required, defaults, load_jsonc(state_path) or {})
-        if merged != user or not os.path.exists(user_path):
-            write_json(user_path, merged)
-        write_json(state_path, defaults)
+        update_file(user_path, text, user, merge(user, required, defaults, load_jsonc(state_path) or {}))
+        write_text(state_path, dump(defaults))
         return 0
     if len(argv) == 5 and argv[1] == "tasks":
         user_path, platform_path, state_path = argv[2:]
         with open(platform_path, encoding="utf-8") as f:
             platform = json.load(f)
-        user = load_jsonc(user_path)
+        text = read_text(user_path)
+        user = parse(text)
         if user is None:
             return unreadable(user_path)
         state = load_jsonc(state_path) or {}
         shipped_before = state.get("labels") if isinstance(state.get("labels"), list) else []
-        merged = merge_tasks(user, platform, shipped_before)
-        if merged != user or not os.path.exists(user_path):
-            write_json(user_path, merged)
-        write_json(state_path, {"labels": task_labels(platform)})
+        update_file(user_path, text, user, merge_tasks(user, platform, shipped_before))
+        write_text(state_path, dump({"labels": task_labels(platform)}))
+        return 0
+    if len(argv) == 5 and argv[1] == "workspace":
+        path, template_path, branch = argv[2:]
+        text = read_text(path) if os.path.exists(path) else read_text(template_path)
+        current = parse(text)
+        if current is None:
+            return unreadable(path)
+        env = current.get(TERMINAL_ENV) if isinstance(current.get(TERMINAL_ENV), dict) else {}
+        updated = {**current, TERMINAL_ENV: {**env, "GIT_BRANCH": branch}}
+        update_file(path, text, current if os.path.exists(path) else {}, updated)
         return 0
     sys.stderr.write(
         "usage: merge_vscode_settings.py settings USER REQUIRED DEFAULTS STATE\n"
         "       merge_vscode_settings.py tasks USER PLATFORM STATE\n"
+        "       merge_vscode_settings.py workspace PROJECT_SETTINGS TEMPLATE GIT_BRANCH\n"
     )
     return 2
 
