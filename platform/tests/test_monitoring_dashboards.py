@@ -109,7 +109,6 @@ def test_unknown_feature_keeps_everything(tmp_path):
 
 def test_alert_rule_changes_roll_grafana(tmp_path):
     import yaml
-    from jinja2 import Environment, FileSystemLoader
 
     d = _deployer(tmp_path, "gcp")
     d.alert_values_path = str(tmp_path / "alerts_cm.yaml")
@@ -118,7 +117,9 @@ def test_alert_rule_changes_roll_grafana(tmp_path):
     (tmp_path / "alerts_cm.yaml").write_text("rules: b\n")
     assert d.alerts_checksum() != first and len(first) == 64
 
-    charts = Path(__file__).resolve().parents[1] / "charts/infra_services_charts/services_monitoring"
-    text = Environment(loader=FileSystemLoader(str(charts))).get_template("template_values.yaml").render(
-        alerts_checksum=first)
-    assert yaml.safe_load(text)["podAnnotations"] == {"checksum/alerts": first}
+    # Rendered the way the deployer renders it.
+    d.size, d.platform_environment = "small", "prod"
+    template = Path(__file__).resolve().parents[1] / "charts/infra_services_charts/services_monitoring/template_values.yaml"
+    out = tmp_path / "values.yaml"
+    d.render_template(str(template), str(out), {"alerts_checksum": first})
+    assert yaml.safe_load(out.read_text())["podAnnotations"] == {"checksum/alerts": first}
