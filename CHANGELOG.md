@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.0](https://github.com/m7xlab/fast2.dev-platform/compare/v1.1.0...v1.2.0) (2026-12-15)
+
+
+### Bug Fixes
+
+* **platform:** ship the f2dc catalog update with the installer ([#36](https://github.com/m7xlab/fast2.dev-platform/issues/36)) ([758a03e](https://github.com/m7xlab/fast2.dev-platform/commit/758a03eef3dd72ca818d89e1bdf6cbc3fd062770))
+
 ## [1.1.0](https://github.com/m7xlab/fast2.dev-platform/compare/v1.0.5...v1.1.0) (2026-12-14)
 
 
