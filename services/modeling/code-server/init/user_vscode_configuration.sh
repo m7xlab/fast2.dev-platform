@@ -123,11 +123,15 @@ if [ -f "$current_path/dbt_project.yml" ]; then
         echo "⚠️  $VSCODE_FILE_PATH_UPDATED could not be read as JSON; left unchanged."
     fi
 
-    # Keep the generated IDE folders out of commits, also in repositories without these .gitignore entries.
+    # Keep this project's generated IDE folders out of commits, also in repositories without
+    # these .gitignore entries. Entries are anchored to the project folder, so other projects
+    # in the same repository are not affected.
     git_exclude=$(git rev-parse --git-path info/exclude 2>/dev/null)
+    project_prefix=$(git rev-parse --show-prefix 2>/dev/null)
     if [ -n "$git_exclude" ]; then
         mkdir -p "$(dirname "$git_exclude")"
-        for entry in .vscode/ .dbt/ .lightdash/; do
+        for folder in .vscode/ .dbt/ .lightdash/; do
+            entry="/${project_prefix}${folder}"
             grep -qxF "$entry" "$git_exclude" 2>/dev/null || echo "$entry" >> "$git_exclude"
         done
     fi

@@ -6,8 +6,10 @@ replaces the old one only while the user still has the old value; a default
 the user removed stays removed. The defaults applied last time are kept in
 the state file to tell these cases apart.
 
-tasks: the platform's tasks replace the user's tasks with the same label;
-the user's other tasks are kept.
+tasks: the platform's tasks replace the user's tasks with the same label,
+tasks the platform shipped before but no longer ships are removed, and the
+user's other tasks are kept. The labels shipped last time are kept in the
+tasks state file.
 """
 from __future__ import annotations
 
@@ -22,8 +24,8 @@ PREFERRED_DARK = "workbench.preferredDarkColorTheme"
 PREFERRED_LIGHT = "workbench.preferredLightColorTheme"
 
 
-def strip_jsonc(text: str) -> str:
-    """Remove comments and trailing commas, which VS Code allows in settings files."""
+def _scan(text: str, drop_comments: bool) -> str:
+    """One pass outside strings: drop comments, or drop commas that close an object or array."""
     out: list[str] = []
     i, n = 0, len(text)
     in_string = False
@@ -38,30 +40,32 @@ def strip_jsonc(text: str) -> str:
             if c == '"':
                 in_string = False
             i += 1
-            continue
-        if c == '"':
+        elif c == '"':
             in_string = True
             out.append(c)
             i += 1
-        elif text.startswith("//", i):
+        elif drop_comments and text.startswith("//", i):
             while i < n and text[i] != "\n":
                 i += 1
-        elif text.startswith("/*", i):
+        elif drop_comments and text.startswith("/*", i):
             end = text.find("*/", i + 2)
             i = n if end < 0 else end + 2
-        elif c == ",":
+        elif not drop_comments and c == ",":
             j = i + 1
             while j < n and text[j] in " \t\r\n":
                 j += 1
-            if j < n and text[j] in "}]":
-                i += 1
-            else:
+            if not (j < n and text[j] in "}]"):
                 out.append(c)
-                i += 1
+            i += 1
         else:
             out.append(c)
             i += 1
     return "".join(out)
+
+
+def strip_jsonc(text: str) -> str:
+    """Remove comments and trailing commas, which VS Code allows in settings files."""
+    return _scan(_scan(text, drop_comments=True), drop_comments=False)
 
 
 def load_jsonc(path: str) -> dict | None:
@@ -117,10 +121,15 @@ def write_json(path: str, data: dict) -> None:
     os.replace(tmp, path)
 
 
-def merge_tasks(user: dict, platform: dict) -> dict:
+def task_labels(platform: dict) -> list[str]:
+    return [t["label"] for t in platform.get("tasks", []) if isinstance(t, dict) and isinstance(t.get("label"), str)]
+
+
+def merge_tasks(user: dict, platform: dict, shipped_before: list[str] | None = None) -> dict:
     ours = [t for t in platform.get("tasks", []) if isinstance(t, dict)]
-    labels = {t.get("label") for t in ours}
-    theirs = [t for t in user.get("tasks", []) if not (isinstance(t, dict) and t.get("label") in labels)]
+    platform_labels = set(task_labels(platform)) | set(shipped_before or [])
+    existing = user.get("tasks") if isinstance(user.get("tasks"), list) else []
+    theirs = [t for t in existing if not (isinstance(t, dict) and t.get("label") in platform_labels)]
     return {**user, "version": platform.get("version", user.get("version")), "tasks": ours + theirs}
 
 
@@ -144,20 +153,23 @@ def main(argv: list[str]) -> int:
             write_json(user_path, merged)
         write_json(state_path, defaults)
         return 0
-    if len(argv) == 4 and argv[1] == "tasks":
-        user_path, platform_path = argv[2:]
+    if len(argv) == 5 and argv[1] == "tasks":
+        user_path, platform_path, state_path = argv[2:]
         with open(platform_path, encoding="utf-8") as f:
             platform = json.load(f)
         user = load_jsonc(user_path)
         if user is None:
             return unreadable(user_path)
-        merged = merge_tasks(user, platform)
+        state = load_jsonc(state_path) or {}
+        shipped_before = state.get("labels") if isinstance(state.get("labels"), list) else []
+        merged = merge_tasks(user, platform, shipped_before)
         if merged != user or not os.path.exists(user_path):
             write_json(user_path, merged)
+        write_json(state_path, {"labels": task_labels(platform)})
         return 0
     sys.stderr.write(
         "usage: merge_vscode_settings.py settings USER REQUIRED DEFAULTS STATE\n"
-        "       merge_vscode_settings.py tasks USER PLATFORM\n"
+        "       merge_vscode_settings.py tasks USER PLATFORM STATE\n"
     )
     return 2
 

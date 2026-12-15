@@ -77,6 +77,7 @@ python3 /usr/init/merge_vscode_settings.py settings \
     /home/coder/.local/share/code-server/.f2d_default_settings.json \
     || echo "Warning: VS Code settings were not updated"
 python3 /usr/init/merge_vscode_settings.py tasks "$VSCODE_USER_DIR/tasks.json" /usr/settings/tasks.json \
+    /home/coder/.local/share/code-server/.f2d_tasks.json \
     || echo "Warning: VS Code tasks were not updated"
 echo "VSCode settings and tasks files have been configured."
 

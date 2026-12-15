@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -92,6 +93,16 @@ def test_settings_with_comments_are_read_and_kept_when_nothing_changes(tmp_path)
     assert rc == 0 and user.read_text() == merged
 
 
+@pytest.mark.parametrize("text", [
+    '{"a": 1, // note\n}',
+    '{"a": [1, 2, /* x */ ], }',
+    '{"a": "x, }", "b": "// not a comment",}',
+])
+def test_trailing_commas_next_to_comments(text):
+    data = json.loads(mvs.strip_jsonc(text))
+    assert data["a"] in (1, [1, 2], "x, }")
+
+
 def test_unreadable_settings_are_left_alone(tmp_path):
     rc, user = run(tmp_path, "{ not json")
     assert rc == 1
@@ -103,10 +114,41 @@ def test_tasks_keep_users_own_tasks(tmp_path):
     label = platform["tasks"][0]["label"]
     user = tmp_path / "tasks.json"
     user.write_text(json.dumps({"version": "2.0.0", "tasks": [{"label": label, "command": "old"}, {"label": "mine", "command": "make"}]}))
-    assert mvs.main(["x", "tasks", str(user), str(SETTINGS / "tasks.json")]) == 0
+    state = tmp_path / "tasks-state.json"
+    assert mvs.main(["x", "tasks", str(user), str(SETTINGS / "tasks.json"), str(state)]) == 0
     tasks = json.loads(user.read_text())["tasks"]
     assert [t["label"] for t in tasks] == [label, "mine"]
     assert tasks[0] == platform["tasks"][0]
+    assert json.loads(state.read_text()) == {"labels": [label]}
+
+
+def test_renamed_platform_task_does_not_linger(tmp_path):
+    user = {"version": "2.0.0", "tasks": [{"label": "old-platform"}, {"label": "mine"}]}
+    platform = {"version": "2.0.0", "tasks": [{"label": "new-platform"}]}
+    merged = mvs.merge_tasks(user, platform, ["old-platform"])
+    assert [t["label"] for t in merged["tasks"]] == ["new-platform", "mine"]
+    merged = mvs.merge_tasks(user, platform, [])
+    assert [t["label"] for t in merged["tasks"]] == ["new-platform", "old-platform", "mine"]
+
+
+def _exclude_block() -> str:
+    script = (CODE_SERVER / "init/user_vscode_configuration.sh").read_text()
+    start = script.index("    # Keep this project's generated IDE folders")
+    end = script.index("    fi\n", script.index("git_exclude=$(", start)) + len("    fi\n")
+    return script[start:end]
+
+
+@pytest.mark.parametrize("project", ["", "projects/sales"])
+def test_git_exclude_is_anchored_to_the_project(tmp_path, project):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    workdir = tmp_path / project
+    workdir.mkdir(parents=True, exist_ok=True)
+    for _ in range(2):
+        subprocess.run(["sh", "-c", _exclude_block()], cwd=workdir, check=True)
+    prefix = f"/{project}/" if project else "/"
+    lines = (tmp_path / ".git/info/exclude").read_text().splitlines()
+    added = [l for l in lines if l and not l.startswith("#")]
+    assert added == [f"{prefix}.vscode/", f"{prefix}.dbt/", f"{prefix}.lightdash/"]
 
 
 def test_shipped_settings_split():
