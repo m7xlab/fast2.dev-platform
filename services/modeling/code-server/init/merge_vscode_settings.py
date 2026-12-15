@@ -229,11 +229,17 @@ def patch_jsonc(text: str, old: dict, new: dict) -> str:
 def write_text(path: str, text: str) -> None:
     directory = os.path.dirname(path) or "."
     os.makedirs(directory, exist_ok=True)
-    mode = os.stat(path).st_mode & 0o777 if os.path.exists(path) else 0o644
+    prev = os.stat(path) if os.path.exists(path) else None
     fd, tmp = tempfile.mkstemp(dir=directory, prefix=".settings-")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(text)
-    os.chmod(tmp, mode)
+    if prev is not None:
+        os.chmod(tmp, prev.st_mode & 0o777)
+        if (prev.st_uid, prev.st_gid) != (os.getuid(), os.getgid()):
+            try:
+                os.chown(tmp, prev.st_uid, prev.st_gid)
+            except PermissionError:
+                pass
     os.replace(tmp, path)
 
 

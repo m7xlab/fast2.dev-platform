@@ -160,7 +160,7 @@ def test_rewritten_files_keep_their_mode(tmp_path):
     assert user.stat().st_mode & 0o777 == 0o640
     created = tmp_path / "new" / "settings.json"
     mvs.write_text(str(created), "{}")
-    assert created.stat().st_mode & 0o777 == 0o644
+    assert created.stat().st_mode & 0o777 == 0o600
 
 
 def test_workspace_without_template_writes_nothing(tmp_path):
