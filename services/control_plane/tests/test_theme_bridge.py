@@ -57,5 +57,11 @@ def test_stackgres_cookie_matches_the_one_its_console_writes():
 
 def test_every_synced_iframe_names_a_known_app():
     synced = {spec.path: spec.theme_sync for spec in IFRAMES if spec.theme_sync}
-    assert synced == {"/data-replication": "airbyte", "/data-governance": "datahub"}
-    assert set(synced.values()) <= set(theme_bridge.THEME_STORAGE)
+    assert synced == {
+        "/data-replication": "airbyte",
+        "/data-modeling": "color-scheme",
+        "/data-governance": "datahub",
+    }
+    bridged = {v for v in synced.values() if v != "color-scheme"}
+    assert bridged <= set(theme_bridge.THEME_STORAGE)
+    assert "color-scheme" not in theme_bridge.THEME_STORAGE

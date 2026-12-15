@@ -15,6 +15,9 @@ interface IframeSpec extends IframePillSpec {
 }
 
 const THEME_BRIDGE_PATH = "/_f2d/theme-bridge";
+// Apps that follow the frame's light/dark mode: the frame's ``color-scheme``
+// becomes their ``prefers-color-scheme``, so no bridge page is needed.
+const FRAME_COLOR_SCHEME = "color-scheme";
 const THEME_BRIDGE_TIMEOUT_MS = 2000;
 
 function originOf(url: string): string | null {
@@ -36,7 +39,7 @@ function originOf(url: string): string | null {
  */
 export function useThemeBridge(baseUrl: string, themeSync?: string | null) {
   const effectiveTheme = useUi((s) => s.effectiveTheme);
-  const origin = themeSync ? originOf(baseUrl) : null;
+  const origin = themeSync && themeSync !== FRAME_COLOR_SCHEME ? originOf(baseUrl) : null;
   const bridgeSrc =
     origin && themeSync
       ? `${origin}${THEME_BRIDGE_PATH}?app=${encodeURIComponent(themeSync)}&mode=${effectiveTheme}`
@@ -140,6 +143,8 @@ function SingleSessionGate({ spec }: { spec: IframeSpec }) {
 
 function EmbeddedApp({ spec }: { spec: IframeSpec }) {
   const { bridgeSrc, ready, reloadKey } = useThemeBridge(spec.base_url, spec.theme_sync);
+  const effectiveTheme = useUi((s) => s.effectiveTheme);
+  const colorScheme = spec.theme_sync === FRAME_COLOR_SCHEME ? effectiveTheme : undefined;
   return (
     <>
       <ThemeBridgeFrame key={bridgeSrc ?? "none"} src={bridgeSrc} />
@@ -148,6 +153,7 @@ function EmbeddedApp({ spec }: { spec: IframeSpec }) {
         src={ready ? spec.base_url : undefined}
         reloadKey={reloadKey}
         openUrl={spec.base_url}
+        style={colorScheme ? { colorScheme } : undefined}
         allow="clipboard-read; clipboard-write; fullscreen"
         sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"
         referrerPolicy="no-referrer"

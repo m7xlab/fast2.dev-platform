@@ -105,23 +105,31 @@ if [ -f "$current_path/dbt_project.yml" ]; then
     fi
     fi
 
-    # Create a new folder for coder user settings.json file inside the .vscode folder
+    # Workspace settings: created from the platform file once, then only GIT_BRANCH is kept current.
     mkdir -p .vscode/
     VSCODE_SETTINGS_FILE_PATH="/usr/settings/vscode_settings.json"
-    VSCODE_FILE_PATH=".vscode/vscode_settings.json"
     VSCODE_FILE_PATH_UPDATED=".vscode/settings.json"
-
-    if [ ! -e "$VSCODE_FILE_PATH_UPDATED" ]; then
-        cp "$VSCODE_SETTINGS_FILE_PATH" "$VSCODE_FILE_PATH"
-        jq '.["terminal.integrated.env.linux"]["GIT_BRANCH"] = "dev_'"${GIT_BRANCH}"'"' $VSCODE_FILE_PATH > $VSCODE_FILE_PATH_UPDATED
-        rm -rf $VSCODE_FILE_PATH
-        echo "🛠️  File vscode - settings.json was moved and updated in $VSCODE_FILE_PATH_UPDATED"
+    VSCODE_FILE_PATH_TMP=".vscode/.settings.json.tmp"
+    if [ -e "$VSCODE_FILE_PATH_UPDATED" ]; then
+        source_file="$VSCODE_FILE_PATH_UPDATED"
     else
-        echo "🛠️  File $VSCODE_FILE_PATH_UPDATED already exists. Skipping copy."
-        jq '.["terminal.integrated.env.linux"]["GIT_BRANCH"] = "dev_'"${GIT_BRANCH}"'"' $VSCODE_FILE_PATH_UPDATED > $VSCODE_FILE_PATH
-        cp $VSCODE_FILE_PATH $VSCODE_FILE_PATH_UPDATED
-        rm -rf $VSCODE_FILE_PATH
+        source_file="$VSCODE_SETTINGS_FILE_PATH"
+    fi
+    if jq '.["terminal.integrated.env.linux"]["GIT_BRANCH"] = "dev_'"${GIT_BRANCH}"'"' "$source_file" > "$VSCODE_FILE_PATH_TMP"; then
+        mv "$VSCODE_FILE_PATH_TMP" "$VSCODE_FILE_PATH_UPDATED"
         echo "🛠️  File vscode - settings.json was updated in $VSCODE_FILE_PATH_UPDATED"
+    else
+        rm -f "$VSCODE_FILE_PATH_TMP"
+        echo "⚠️  $VSCODE_FILE_PATH_UPDATED could not be read as JSON; left unchanged."
+    fi
+
+    # Keep the generated IDE folders out of commits, also in repositories without these .gitignore entries.
+    git_exclude=$(git rev-parse --git-path info/exclude 2>/dev/null)
+    if [ -n "$git_exclude" ]; then
+        mkdir -p "$(dirname "$git_exclude")"
+        for entry in .vscode/ .dbt/ .lightdash/; do
+            grep -qxF "$entry" "$git_exclude" 2>/dev/null || echo "$entry" >> "$git_exclude"
+        done
     fi
 # Move back to the root of the repository
 else

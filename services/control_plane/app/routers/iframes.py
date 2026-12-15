@@ -50,8 +50,10 @@ class IframeSpec(BaseModel):
     # rather than a sandboxed iframe. Use for surfaces that don't sit behind
     # the platform's OIDC and cannot be safely embedded.
     external: bool = False
-    # Name of the embedded app whose stored theme the SPA keeps in step with
-    # the control plane (see ``app.routers.theme_bridge``).
+    # How the SPA keeps the embedded app's theme in step with the control
+    # plane: an app name from ``app.routers.theme_bridge`` for apps that store
+    # their theme, or ``color-scheme`` for apps that follow the frame's
+    # light/dark mode.
     theme_sync: str | None = None
     # Optional short hint shown in the SPA tile (helps the user know what they'll see).
     hint: str | None = None
@@ -127,6 +129,7 @@ IFRAMES: list[IframeSpec] = [
         required_groups=["Data Platform Services/Data_Manipulation"],
         base_url=os.getenv("DATA_MANIPULATION_URL", "http://data-manipulation-coder.data-manipulation.svc.cluster.local"),
         hint="Browser-based IDE for dbt SQL models",
+        theme_sync="color-scheme",
         order=20,
     ),
     IframeSpec(

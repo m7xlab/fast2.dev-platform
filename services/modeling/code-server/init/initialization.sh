@@ -63,26 +63,21 @@ done
 
 # Install vscode Settings
 echo 'Installing vscode Settings...'
-VSCODE_TASKS_SETTINGS_FILE_PATH="/usr/settings/tasks.json"
-VSCODE_USER_TASKS_SETTINGS_FILE_PATH="/home/coder/.local/share/code-server/User/tasks.json"
-SETTINGS_FILE_PATH=/usr/settings/root_settings.json
-TARGET_FILE_PATH=/home/coder/.local/share/code-server/User/root_settings.json
-TARGET_FILE_PATH_UPDATED=/home/coder/.local/share/code-server/User/settings.json
-
-# Verify settings files exist
-if [ ! -e "$SETTINGS_FILE_PATH" ]; then
-    echo "Error: $SETTINGS_FILE_PATH does not exist. Aborting."
-    exit 1
-fi
-
-if [ ! -e "$VSCODE_TASKS_SETTINGS_FILE_PATH" ]; then
-    echo "Error: $VSCODE_TASKS_SETTINGS_FILE_PATH does not exist. Aborting."
-    exit 1
-fi
-
-# Copy settings files
-cp "$SETTINGS_FILE_PATH" "$TARGET_FILE_PATH_UPDATED"
-cp "$VSCODE_TASKS_SETTINGS_FILE_PATH" "$VSCODE_USER_TASKS_SETTINGS_FILE_PATH"
+VSCODE_USER_DIR=/home/coder/.local/share/code-server/User
+for f in /usr/settings/required_settings.json /usr/settings/default_settings.json /usr/settings/tasks.json; do
+    if [ ! -e "$f" ]; then
+        echo "Error: $f does not exist. Aborting."
+        exit 1
+    fi
+done
+python3 /usr/init/merge_vscode_settings.py settings \
+    "$VSCODE_USER_DIR/settings.json" \
+    /usr/settings/required_settings.json \
+    /usr/settings/default_settings.json \
+    /home/coder/.local/share/code-server/.f2d_default_settings.json \
+    || echo "Warning: VS Code settings were not updated"
+python3 /usr/init/merge_vscode_settings.py tasks "$VSCODE_USER_DIR/tasks.json" /usr/settings/tasks.json \
+    || echo "Warning: VS Code tasks were not updated"
 echo "VSCode settings and tasks files have been configured."
 
 # Function to setup SSH keys from environment variables
