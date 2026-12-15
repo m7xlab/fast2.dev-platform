@@ -507,23 +507,6 @@ f2dq:
     url: ""
     authHeader: "X-F2DQ-Token"
 
-## --- f2dc (fast2.dev Data Catalog) per-functionality config ---------------
-f2dc:
-  # Master switch — set to "false" to disable the catalog bootstrap block
-  # in app/main.py. Useful for greenfield clusters where no dbt projects
-  # are registered yet.
-  enabled: "true"
-  # Default cron applied to every newly-registered catalog project.
-  defaultCron: "0 5 * * *"
-  # Subprocess timeout per regeneration, in seconds.
-  regenTimeoutSeconds: "1800"
-  # Mirror of the f2dq webhook config — operators can wire the
-  # catalog to a different channel than data quality.
-  webhook:
-    enabled: false
-    url: ""
-    authHeader: "X-F2DC-Token"         # default: <fullname>-f2dc
-
 ## --- Secret wiring (template-driven) --------------------------------------
 ## Declares every env var sourced from a Vault-backed Kubernetes Secret.
 ## The template (templates/deployment.yaml) loops over these two lists, so
