@@ -22,7 +22,7 @@ OpenMetrics on `:8000/metrics`.
 ## Image
 
 ```text
-docker.io/m7xlab/fast2dev-airbyte-metrics-fast2dev-ddp:v1.0.0
+docker.io/m7xlab/fast2dev-airbyte-metrics-fast2dev-ddp:v1.1.0
 ```
 
 ## Files
