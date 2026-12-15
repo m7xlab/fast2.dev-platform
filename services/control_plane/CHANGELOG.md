@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.3.0...control-plane-v1.4.0) (2026-12-15)
+
+
+### Features
+
+* **monitoring:** alert on Airbyte jobs and DAG runs that run too long ([#39](https://github.com/m7xlab/fast2.dev-platform/issues/39)) ([2ee741b](https://github.com/m7xlab/fast2.dev-platform/commit/2ee741bc2aa137e6d9a30b4f27da4ac1b11cab62))
+
 ## [1.3.0](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.2.0...control-plane-v1.3.0) (2026-12-15)
 
 
