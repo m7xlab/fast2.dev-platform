@@ -32,6 +32,8 @@ class AirflowDag(Base):
     missed_listings: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     resync_pending: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     is_e2e: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    # Tagged ``long-running``: runs of this DAG are not held to the fixed run-time limit.
+    is_long_running: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
 
 
 class AirflowDagRunFact(Base):

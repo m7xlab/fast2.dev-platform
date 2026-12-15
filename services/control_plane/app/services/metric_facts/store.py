@@ -25,6 +25,9 @@ DELETE_BATCH = 2000
 KEY_DELETE_CHUNK = 100
 STALE_AFTER_SECONDS = 900
 E2E_TAGS = frozenset({"e2e", "review"})
+LONG_RUNNING_TAG = "long-running"
+BASELINE_DAYS = 30
+BASELINE_MIN_RUNS = 3
 E2E_DAG_ID = "e2e branches"
 E2E_TASK_ID = "all tasks"
 
@@ -246,13 +249,14 @@ def upsert_dags(session: Session, dags: Iterable[dict], now: datetime) -> int:
         rows[dag_id] = {"dag_id": dag_id, "is_paused": bool(d.get("is_paused")),
                         "has_import_errors": bool(d.get("has_import_errors")), "is_stale": bool(d.get("is_stale")),
                         "last_seen_at": now, "missing_since": None, "missed_listings": 0, "resync_pending": False,
-                        "is_e2e": E2E_TAGS <= tags}
+                        "is_e2e": E2E_TAGS <= tags, "is_long_running": LONG_RUNNING_TAG in tags}
     for chunk in _chunks(list(rows.values()), UPSERT_CHUNK):
         stmt = pg_insert(_DAG).values(chunk)
         stmt = stmt.on_conflict_do_update(index_elements=[_DAG.c.dag_id], set_={
             "is_paused": stmt.excluded.is_paused,
             "has_import_errors": stmt.excluded.has_import_errors,
             "is_stale": stmt.excluded.is_stale,
+            "is_long_running": stmt.excluded.is_long_running,
             "last_seen_at": stmt.excluded.last_seen_at,
             "missing_since": sa.null(),
             "missed_listings": 0,
@@ -559,6 +563,48 @@ def _late_day(start: Any, tz) -> str:
     return utc(start).astimezone(tz).strftime("%Y-%m-%d")
 
 
+def q_running_runs() -> sa.Select:
+    """DAG runs that have not finished, with no time window: a run stuck for days stays visible."""
+    return (sa.select(_RUNS_T.c.dag_id, _RUNS_T.c.run_id, _RUNS_T.c.start_date, _DAG.c.is_long_running)
+            .select_from(_RUNS_T.join(_DAG, _DAG.c.dag_id == _RUNS_T.c.dag_id))
+            .where(_RUNS_T.c.state == _text("running"), _RUNS_T.c.end_date.is_(None),
+                   _DAG.c.last_seen_at.is_not(None), sa.not_(_DAG.c.is_e2e))
+            .order_by(_RUNS_T.c.dag_id, _RUNS_T.c.run_id))
+
+
+def q_success_seconds(since: datetime) -> sa.Select:
+    """Run time of the successful runs of each production DAG since *since*."""
+    return (sa.select(_RUNS_T.c.dag_id, _RUNS_T.c.run_seconds)
+            .select_from(_RUNS_T.join(_DAG, _DAG.c.dag_id == _RUNS_T.c.dag_id))
+            .where(_RUNS_T.c.state == _text("success"), _RUNS_T.c.start_date >= since,
+                   _RUNS_T.c.run_seconds.is_not(None), sa.not_(_DAG.c.is_e2e)))
+
+
+def percentile(values: Sequence[float], q: float) -> float:
+    """Linear-interpolated percentile, the same as PostgreSQL's percentile_cont."""
+    ordered = sorted(values)
+    pos = (len(ordered) - 1) * q
+    low = int(pos)
+    high = min(low + 1, len(ordered) - 1)
+    return ordered[low] + (ordered[high] - ordered[low]) * (pos - low)
+
+
+def running_rows(session: Session, now: datetime) -> dict[str, "Rows"]:
+    """Start of every unfinished production DAG run, and the usual run time per DAG.
+
+    The usual run time is the 95th percentile of the successful runs of the last
+    ``BASELINE_DAYS`` days, only for DAGs with at least ``BASELINE_MIN_RUNS`` of them.
+    """
+    started = [([dag_id, run_id, _flag(long_running)], utc(start).timestamp())
+               for dag_id, run_id, start, long_running in session.execute(q_running_runs())]
+    seconds: dict[str, list[float]] = {}
+    for dag_id, secs in session.execute(q_success_seconds(now - timedelta(days=BASELINE_DAYS))):
+        seconds.setdefault(dag_id, []).append(float(secs))
+    p95 = [([dag_id], percentile(values, 0.95)) for dag_id, values in sorted(seconds.items())
+           if len(values) >= BASELINE_MIN_RUNS]
+    return {"dag_run_running_started_timestamp_seconds": started, "dag_run_duration_p95_seconds": p95}
+
+
 def q_dag_info() -> sa.Select:
     return (sa.select(_DAG.c.dag_id, _DAG.c.is_paused, _DAG.c.has_import_errors, _DAG.c.is_e2e)
             .where(_DAG.c.last_seen_at.is_not(None), sa.not_(_DAG.c.is_stale)).order_by(_DAG.c.dag_id))
@@ -685,7 +731,8 @@ def airflow_metrics(session: Session, now: datetime, tz) -> AirflowMetrics:
         fam["dag_last_success_timestamp_seconds"] = [
             ([d], utc(ts).timestamp()) for d, ts in session.execute(q_last_success(since_runs))]
         fam["dag_run_outcomes"] = run_outcomes(session, DAG_RUNS, now, since_runs, tz)
-        out.queries += RUN_QUERIES + 4
+        fam.update(running_rows(session, now))
+        out.queries += RUN_QUERIES + 6
 
     tasks = load_state(session, "airflow_task_instances_history")
 

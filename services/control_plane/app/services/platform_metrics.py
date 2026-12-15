@@ -136,6 +136,16 @@ _AIRFLOW_OUTCOME_FAMILIES: tuple[tuple[str, str, list[str]], ...] = (
 )
 
 
+_AIRFLOW_RUNNING_FAMILIES: tuple[tuple[str, str, list[str]], ...] = (
+    ("dag_run_running_started_timestamp_seconds",
+     "Start time of DAG runs that have not finished (E2E DAGs excluded); long_running is true for DAGs "
+     "tagged long-running.",
+     ["dag_id", "run_id", "long_running"]),
+    ("dag_run_duration_p95_seconds",
+     "95th percentile run time of the successful runs per DAG (last 30 days, at least 3 runs).", ["dag_id"]),
+)
+
+
 def _airflow_samples(families: dict[str, list[tuple[list[str], float]]]) -> list[Sample]:
     """Gauges for every Airflow family whose data is loaded, in a fixed order."""
     b = _Builder()
@@ -149,6 +159,15 @@ def _airflow_outcome_samples(families: dict[str, list[tuple[list[str], float]]])
     """Gauges for the immutable first-terminal-outcome families, kept apart from the live mirror."""
     b = _Builder()
     for key, doc, labels in _AIRFLOW_OUTCOME_FAMILIES:
+        if key in families:
+            b.gauge(f"fast2dev_airflow_{key}", doc, labels, families[key])
+    return b.samples
+
+
+def _airflow_running_samples(families: dict[str, list[tuple[list[str], float]]]) -> list[Sample]:
+    """Gauges for runs still in progress and the usual run time they are compared with."""
+    b = _Builder()
+    for key, doc, labels in _AIRFLOW_RUNNING_FAMILIES:
         if key in families:
             b.gauge(f"fast2dev_airflow_{key}", doc, labels, families[key])
     return b.samples
@@ -175,7 +194,8 @@ async def _collect_airflow() -> list[Sample]:
         _hurry.discard("airflow")
         reason = f"sync failed ({airflow_api.api_base() or 'no API URL'}): {exc!r}"
     data = await store.run(store.airflow_metrics, now, _tz())
-    samples = _airflow_samples(data.families) + _airflow_outcome_samples(data.families)
+    samples = (_airflow_samples(data.families) + _airflow_outcome_samples(data.families)
+               + _airflow_running_samples(data.families))
     reason = reason or data.not_ready_reason or data.lag_reason
     if reason:
         raise SourceDegraded(samples, reason)

@@ -195,7 +195,7 @@ def test_migration_and_models_have_the_same_columns():
         return module
 
     m23, m24 = load("0023_metric_facts"), load("0024_airflow_dag_is_e2e")
-    m25 = load("0025_first_terminal_state")
+    m25, m27 = load("0025_first_terminal_state"), load("0027_dag_long_running")
     assert m23.revision == "0023_metric_facts"
     assert m23.down_revision == "0022_f2dq_table_samples_switch"
     assert m24.revision == "0024_airflow_dag_is_e2e"
@@ -203,6 +203,7 @@ def test_migration_and_models_have_the_same_columns():
     assert m25.revision == "0025_first_terminal_state"
     assert m25.down_revision == "0024_airflow_dag_is_e2e"
     assert len(m25.revision) <= 32  # must fit alembic_version.version_num varchar(32)
+    assert m27.down_revision == "0026_f2dc_erd_enabled" and len(m27.revision) <= 32
 
     class Recorder:
         def __init__(self):
@@ -235,10 +236,11 @@ def test_migration_and_models_have_the_same_columns():
             pass
 
     op = Recorder()
-    m23.op = m24.op = m25.op = op
+    m23.op = m24.op = m25.op = m27.op = op
     m23.upgrade()
     m24.upgrade()
     m25.upgrade()
+    m27.upgrade()
     assert set(op.tables) == {m.__tablename__ for m in MODELS}
     for model in MODELS:
         table = model.__table__

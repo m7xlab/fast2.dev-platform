@@ -1280,6 +1280,170 @@ data:
                 type: gt
                 params:
                 - 1800
+      - uid: f2d-airbyte-job-slow
+        title: Airbyte job running longer than usual
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: data-services
+          fast2dev: platform
+        annotations:
+          summary: 'Airbyte {{ $labels.config_type }} job {{ $labels.job_id }} of {{ $labels.connection_name }} has run for {{ humanizeDuration $values.A.Value }}'
+          description: The job has run more than three times its usual time (95th percentile of the last 30 days, at least 30 minutes) without finishing. The data from this connection is late.
+          action: Open the connection in Airbyte, check the job log for progress; cancel and restart the job if it is stuck.
+          dashboard_url: /d/f2d-data-replication
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: (time() - max by (connection_id, connection_name, job_id, config_type) (airbyte_job_running_started_timestamp_seconds)) > on (connection_id, config_type) group_left clamp_min(3 * max by (connection_id, config_type) (airbyte_job_duration_p95_seconds), 1800)
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: f2d-airbyte-job-long
+        title: Airbyte job running over 2 hours
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: data-services
+          fast2dev: platform
+        annotations:
+          summary: 'Airbyte {{ $labels.config_type }} job {{ $labels.job_id }} of {{ $labels.connection_name }} has run for {{ humanizeDuration $values.A.Value }}'
+          description: The connection has no run-time history yet (fewer than 3 succeeded jobs in 30 days) and the job has run for more than 2 hours. Connections with long-running in their name are not checked by this rule.
+          action: Open the connection in Airbyte and check the job log. If long runs are expected, add long-running to the connection name.
+          dashboard_url: /d/f2d-data-replication
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: (time() - max by (connection_id, connection_name, job_id, config_type) (airbyte_job_running_started_timestamp_seconds{long_running="false"})) unless on (connection_id, config_type) airbyte_job_duration_p95_seconds
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 7200
+      - uid: f2d-dag-run-slow
+        title: DAG run running longer than usual
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: data-services
+          fast2dev: platform
+        annotations:
+          summary: 'DAG {{ $labels.dag_id }} run {{ $labels.run_id }} has run for {{ humanizeDuration $values.A.Value }}'
+          description: The run has taken more than three times its usual time (95th percentile of successful runs in the last 30 days, at least 30 minutes) without finishing. The tables it produces are late.
+          action: Open the run in Airflow and check which task is still running; a task waiting for an Airbyte job points to a stuck sync.
+          dashboard_url: /d/f2d-data-orchestration
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: (time() - max by (dag_id, run_id) (fast2dev_airflow_dag_run_running_started_timestamp_seconds)) > on (dag_id) group_left clamp_min(3 * max by (dag_id) (fast2dev_airflow_dag_run_duration_p95_seconds), 1800)
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
+      - uid: f2d-dag-run-long
+        title: DAG run running over 2 hours
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: data-services
+          fast2dev: platform
+        annotations:
+          summary: 'DAG {{ $labels.dag_id }} run {{ $labels.run_id }} has run for {{ humanizeDuration $values.A.Value }}'
+          description: The DAG has no run-time history yet (fewer than 3 successful runs in 30 days) and the run has taken more than 2 hours. DAGs tagged long-running are not checked by this rule.
+          action: Open the run in Airflow and check which task is still running. If long runs are expected, add the long-running tag to the DAG.
+          dashboard_url: /d/f2d-data-orchestration
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: prometheus
+          model:
+            refId: A
+            expr: (time() - max by (dag_id, run_id) (fast2dev_airflow_dag_run_running_started_timestamp_seconds{long_running="false"})) unless on (dag_id) fast2dev_airflow_dag_run_duration_p95_seconds
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 7200
       - uid: f2d-airflow-scheduler-down
         title: Airflow scheduler not heartbeating
         condition: C

@@ -91,3 +91,36 @@ def test_tables_and_freshness(manager):
     assert series["airbyte_connection_last_success_timestamp_seconds"][0][0]["connection_name"] == "Asana → BigQuery"
     manager._apply_payload_locked(_payload(table_daily=[], table_last_success=[]))
     assert "airbyte_table_daily_records_committed" not in _series(manager)
+
+
+def test_running_jobs_and_baseline(manager):
+    manager._apply_payload_locked(_payload(
+        running_job_starts=[
+            {**CONNECTION, "job_id": "41", "config_type": "sync", "started_timestamp": 1795850000.0,
+             "long_running": False},
+            {**CONNECTION, "job_id": "42", "config_type": "refresh", "started_timestamp": 1795851000.0,
+             "long_running": True},
+        ],
+        job_duration_baseline=[{**CONNECTION, "config_type": "sync", "runs": 12, "p95_seconds": 900.0}],
+    ))
+    series = _series(manager)
+    started = {s[0]["job_id"]: s for s in series["airbyte_job_running_started_timestamp_seconds"]}
+    assert started["41"][1] == 1795850000.0
+    assert started["41"][0]["long_running"] == "false"
+    assert started["42"][0]["long_running"] == "true"
+    assert started["42"][0]["config_type"] == "refresh"
+    [(labels, value)] = series["airbyte_job_duration_p95_seconds"]
+    assert (labels["config_type"], value) == ("sync", 900.0)
+
+    manager._apply_payload_locked(_payload(running_job_starts=[], job_duration_baseline=[]))
+    series = _series(manager)
+    assert "airbyte_job_running_started_timestamp_seconds" not in series
+    assert "airbyte_job_duration_p95_seconds" not in series
+
+
+def test_first_attempts_of_different_jobs_do_not_overwrite_each_other(manager):
+    rows = [{**CONNECTION, "job_id": job, "attempt_id": 1, "attempt_status": status, "failure_type": "none",
+             "attempt_running": status == "running"} for job, status in (("2", "running"), ("1", "succeeded"))]
+    manager._apply_payload_locked(_payload(attempt_rows_24h=rows))
+    running = {s[0]["job_id"]: s[1] for s in _series(manager)["airbyte_attempt_running"]}
+    assert running == {"2": 1.0, "1": 0.0}

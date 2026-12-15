@@ -167,14 +167,14 @@ def test_failed_sync_still_publishes_samples_from_stored_facts(facts, monkeypatc
         asyncio.run(platform_metrics._collect_airflow())
     assert err.value.reason == "sync failed (http://api-server.svc:8080): RuntimeError('airflow is down')"
     samples = {name: rows for name, _, _, rows in err.value.samples}
-    assert len(samples) == 18 and sum(v for _l, v in samples["fast2dev_airflow_dag_runs"]) == 1
+    assert len(samples) == 20 and sum(v for _l, v in samples["fast2dev_airflow_dag_runs"]) == 1
     assert sum(v for _l, v in samples["fast2dev_airflow_dag_run_outcomes"]) == 1
 
     monkeypatch.setattr(platform_metrics, "SOURCES", {"airflow": platform_metrics._collect_airflow})
     platform_metrics._snapshot.clear()
     platform_metrics._health.clear()
     asyncio.run(platform_metrics.refresh_once())
-    assert platform_metrics._health["airflow"]["up"] == 0 and len(platform_metrics._snapshot["airflow"]) == 18
+    assert platform_metrics._health["airflow"]["up"] == 0 and len(platform_metrics._snapshot["airflow"]) == 20
 
 
 def test_store_that_is_not_loaded_reports_down_and_asks_for_a_short_pause(facts, monkeypatch):
@@ -235,7 +235,7 @@ def test_lagging_sync_reports_down_with_fresh_samples(facts, monkeypatch):
     with pytest.raises(platform_metrics.SourceDegraded) as err:
         asyncio.run(platform_metrics._collect_airflow())
     assert err.value.reason.startswith("airflow_dag_runs: last completed sync started at")
-    assert len(err.value.samples) == 18
+    assert len(err.value.samples) == 20
 
 
 @pytest.mark.parametrize("hurry,pause", [(set(), platform_metrics.REFRESH_SECONDS),

@@ -64,6 +64,8 @@ class CollectionPayload(TypedDict):
     table_last_success: list[dict[str, Any]]
     connection_last_success: list[dict[str, Any]]
     pair_aggregations: list[dict[str, Any]]
+    running_job_starts: list[dict[str, Any]]
+    job_duration_baseline: list[dict[str, Any]]
 
 
 @dataclass
@@ -189,6 +191,7 @@ class MetricsManager:
                 "source2destination_name",
                 "schedule_time_unit",
                 "schedule_units",
+                "job_id",
                 "attempt_id",
                 "attempt_status",
             ],
@@ -197,49 +200,63 @@ class MetricsManager:
         self.attempt_volume_rows = Gauge(
             self._metric_name("attempt_volume_rows"),
             "Records emitted by a sync attempt.",
-            ["connection_id", "connection_name", "attempt_id"],
+            ["connection_id", "connection_name", "job_id", "attempt_id"],
             registry=self.registry,
         )
         self.attempt_volume_bytes = Gauge(
             self._metric_name("attempt_volume_bytes"),
             "Bytes emitted by a sync attempt.",
-            ["connection_id", "connection_name", "attempt_id"],
+            ["connection_id", "connection_name", "job_id", "attempt_id"],
             registry=self.registry,
         )
         self.attempt_duration_seconds = Gauge(
             self._metric_name("attempt_duration_seconds"),
             "Duration in seconds of a sync attempt.",
-            ["connection_id", "connection_name", "attempt_id"],
+            ["connection_id", "connection_name", "job_id", "attempt_id"],
             registry=self.registry,
         )
         self.attempt_succeeded = Gauge(
             self._metric_name("attempt_succeeded"),
             "1 if the sync attempt succeeded, 0 otherwise.",
-            ["connection_id", "connection_name", "attempt_id"],
+            ["connection_id", "connection_name", "job_id", "attempt_id"],
             registry=self.registry,
         )
         self.attempt_succeeded_first = Gauge(
             self._metric_name("attempt_succeeded_first"),
             "1 if the first sync attempt for a job succeeded, 0 otherwise.",
-            ["connection_id", "connection_name", "attempt_id"],
+            ["connection_id", "connection_name", "job_id", "attempt_id"],
             registry=self.registry,
         )
         self.attempt_failed = Gauge(
             self._metric_name("attempt_failed"),
             "1 if the sync attempt failed, 0 otherwise.",
-            ["connection_id", "connection_name", "attempt_id"],
+            ["connection_id", "connection_name", "job_id", "attempt_id"],
             registry=self.registry,
         )
         self.attempt_running = Gauge(
             self._metric_name("attempt_running"),
             "1 if the sync attempt is currently running, 0 otherwise.",
-            ["connection_id", "connection_name", "attempt_id"],
+            ["connection_id", "connection_name", "job_id", "attempt_id"],
             registry=self.registry,
         )
         self.attempt_failure_type = Gauge(
             self._metric_name("attempt_failure_type"),
             "1 for each (connection_id, failure_type) combination seen in 24h.",
             ["connection_id", "connection_name", "failure_type"],
+            registry=self.registry,
+        )
+
+        # ---- jobs still running, and the usual run time to compare with -------
+        self.job_running_started = Gauge(
+            self._metric_name("job_running_started_timestamp_seconds"),
+            "Unix timestamp when an unfinished connection job (running, pending or retrying) was created.",
+            ["connection_id", "connection_name", "job_id", "config_type", "long_running"],
+            registry=self.registry,
+        )
+        self.job_duration_p95 = Gauge(
+            self._metric_name("job_duration_p95_seconds"),
+            "95th percentile run time of succeeded jobs per connection and job type (last 30 days, at least 3 jobs).",
+            ["connection_id", "connection_name", "config_type"],
             registry=self.registry,
         )
 
@@ -442,6 +459,8 @@ class MetricsManager:
             )
             table_last_rows = execute_query(conn, queries.TABLE_LAST_SUCCESS)
             connection_last_rows = execute_query(conn, queries.CONNECTION_LAST_SUCCESS)
+            running_start_rows = execute_query(conn, queries.RUNNING_JOB_STARTS)
+            baseline_rows = execute_query(conn, queries.JOB_DURATION_BASELINE)
 
         running_jobs = self._number(running_rows[0].get("running_jobs", 0) if running_rows else 0)
         counts = count_rows[0] if count_rows else {}
@@ -467,6 +486,8 @@ class MetricsManager:
             "table_last_success": table_last_rows,
             "connection_last_success": connection_last_rows,
             "pair_aggregations": pair_rows,
+            "running_job_starts": running_start_rows,
+            "job_duration_baseline": baseline_rows,
         }
 
     def _apply_payload_locked(self, payload: CollectionPayload) -> None:
@@ -485,6 +506,7 @@ class MetricsManager:
         self._apply_tables(payload.get("table_daily", []), payload.get("table_last_success", []))
         self._apply_connection_last_success(payload.get("connection_last_success", []))
         self._apply_pair_aggregations(payload["pair_aggregations"])
+        self._apply_running_jobs(payload.get("running_job_starts", []), payload.get("job_duration_baseline", []))
 
     def _apply_connection_status(self, rows: list[dict[str, Any]]) -> None:
         self._clear_metric("connection_info", self.connection_info)
@@ -559,6 +581,7 @@ class MetricsManager:
         for row in rows:
             connection_id = self._label(row.get("connection_id"))
             attempt_id_label = self._label(row.get("attempt_id"))
+            job_id_label = self._label(row.get("job_id"))
             info_labels = (
                 connection_id,
                 self._label(row.get("connection_name")),
@@ -567,6 +590,7 @@ class MetricsManager:
                 self._label(row.get("source2destination_name")),
                 self._label(row.get("schedule_time_unit")),
                 self._label(row.get("schedule_units")),
+                job_id_label,
                 attempt_id_label,
                 self._label(row.get("attempt_status")),
             )
@@ -574,7 +598,7 @@ class MetricsManager:
             self._remember_labelset("attempt_info", info_labels)
 
             connection_name = self._label(row.get("connection_name"))
-            attempt_labels = (connection_id, connection_name, attempt_id_label)
+            attempt_labels = (connection_id, connection_name, job_id_label, attempt_id_label)
             self.attempt_volume_rows.labels(*attempt_labels).set(self._number(row.get("volume_rows")))
             self._remember_labelset("attempt_volume_rows", attempt_labels)
             self.attempt_volume_bytes.labels(*attempt_labels).set(self._number(row.get("volume_bytes")))
@@ -669,6 +693,29 @@ class MetricsManager:
             labels = (self._label(row.get("connection_id")), self._label(row.get("connection_name")))
             self.connection_last_success.labels(*labels).set(self._number(row.get("last_success_timestamp")))
             self._remember_labelset("connection_last_success", labels)
+
+    def _apply_running_jobs(self, running: list[dict[str, Any]], baseline: list[dict[str, Any]]) -> None:
+        """Start time of every unfinished job, and the usual run time per connection and job type."""
+        self._clear_metric("job_running_started", self.job_running_started)
+        self._clear_metric("job_duration_p95", self.job_duration_p95)
+        for row in running:
+            labels = (
+                self._label(row.get("connection_id")),
+                self._label(row.get("connection_name")),
+                self._label(row.get("job_id")),
+                self._label(row.get("config_type")),
+                "true" if row.get("long_running") else "false",
+            )
+            self.job_running_started.labels(*labels).set(self._number(row.get("started_timestamp")))
+            self._remember_labelset("job_running_started", labels)
+        for row in baseline:
+            labels = (
+                self._label(row.get("connection_id")),
+                self._label(row.get("connection_name")),
+                self._label(row.get("config_type")),
+            )
+            self.job_duration_p95.labels(*labels).set(self._number(row.get("p95_seconds")))
+            self._remember_labelset("job_duration_p95", labels)
 
     def _apply_pair_aggregations(self, rows: list[dict[str, Any]]) -> None:
         """Apply pandas pre-aggregations (per source->destination pair)."""

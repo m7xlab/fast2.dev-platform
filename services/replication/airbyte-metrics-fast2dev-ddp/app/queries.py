@@ -75,6 +75,42 @@ SELECT
 FROM latest_attempt;
 """
 
+# Jobs of a connection that have not finished yet (no time window, so a job
+# stuck for days stays visible). Pending and incomplete (retrying) count as
+# running: the data is late either way. The start is the job's creation, so
+# retries add to the run time.
+RUNNING_JOB_STARTS = """
+SELECT
+  j.id::text AS job_id,
+  j.scope::text AS connection_id,
+  COALESCE(NULLIF(c.name, ''), j.scope::text) AS connection_name,
+  LOWER(j.config_type::text) AS config_type,
+  EXTRACT(EPOCH FROM j.created_at)::double precision AS started_timestamp,
+  (position('long-running' IN LOWER(COALESCE(c.name, ''))) > 0) AS long_running
+FROM jobs j
+JOIN connection c ON c.id::text = j.scope
+WHERE LOWER(j.status::text) IN ('running', 'pending', 'incomplete');
+"""
+
+# Usual run time per connection and job type: 95th percentile of the
+# succeeded jobs of the last 30 days, only when there are at least 3.
+JOB_DURATION_BASELINE = """
+SELECT
+  j.scope::text AS connection_id,
+  COALESCE(NULLIF(c.name, ''), j.scope::text) AS connection_name,
+  LOWER(j.config_type::text) AS config_type,
+  COUNT(*)::bigint AS runs,
+  percentile_cont(0.95) WITHIN GROUP (
+    ORDER BY GREATEST(EXTRACT(EPOCH FROM (j.updated_at - j.created_at)), 0)
+  )::double precision AS p95_seconds
+FROM jobs j
+JOIN connection c ON c.id::text = j.scope
+WHERE LOWER(j.status::text) = 'succeeded'
+  AND j.created_at >= NOW() - INTERVAL '30 days'
+GROUP BY 1, 2, 3
+HAVING COUNT(*) >= 3;
+"""
+
 DB_PING = "SELECT 1 AS ok;"
 
 # ----------------------------------------------------------------------------
@@ -125,6 +161,7 @@ SELECT
     '0'
   ) AS schedule_units,
   COALESCE(rj.config_type::text, 'unknown') AS config_type,
+  rj.job_id::text AS job_id,
   rj.job_created_at AS jobs_created_at,
   ra.attempt_created_at AS event_at,
   (ra.attempt_number + 1) AS attempt_id,

@@ -79,7 +79,7 @@ def test_first_start_loads_the_newest_day_first(facts):
     assert tasks.loaded_from == at(days=-35)
     assert len(facts.db.rows(AirflowTaskInstanceFact)) == 2
     families = facts.metrics(at(seconds=5)).families
-    assert len(families) == 18 and families["task_runs_month"] == [(["etl", "success"], 2)]
+    assert len(families) == 20 and families["task_runs_month"] == [(["etl", "success"], 2)]
 
 
 def test_nothing_is_published_as_ready_before_the_run_history_is_loaded(facts):
@@ -630,7 +630,7 @@ def test_daily_pass_starts_after_24_hours_and_metrics_stay_ready(facts):
     assert state.loaded_from == at(days=-35)
     assert status.backlog is False
     metrics = facts.metrics(later)
-    assert metrics.not_ready_reason is None and metrics.lag_reason is None and len(metrics.families) == 18
+    assert metrics.not_ready_reason is None and metrics.lag_reason is None and len(metrics.families) == 20
 
 
 def test_lag_is_reported_when_an_incremental_pass_is_older_than_15_minutes(facts):
@@ -718,4 +718,4 @@ def test_log_lines_carry_the_sync_fields(facts, caplog):
             f"complete=True slice=- loaded_from={at(days=-35).isoformat()} watermark=- seconds=") in text
     assert "facts sync source=airflow_task_instances kind=history calls=35 fetched=2 upserted=2" in text
     assert "facts check source=airflow_task_instances stored=2 airflow=2 requested=False" in text
-    assert "facts metrics source=airflow queries=19 seconds=" in text
+    assert "facts metrics source=airflow queries=21 seconds=" in text
