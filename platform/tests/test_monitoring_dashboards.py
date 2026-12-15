@@ -105,3 +105,20 @@ def test_alert_rules_filtered_and_deleted(tmp_path):
 
 def test_unknown_feature_keeps_everything(tmp_path):
     assert _features(tmp_path).feature_enabled({"streaming": True, "bi": "superset"})
+
+
+def test_alert_rule_changes_roll_grafana(tmp_path):
+    import yaml
+    from jinja2 import Environment, FileSystemLoader
+
+    d = _deployer(tmp_path, "gcp")
+    d.alert_values_path = str(tmp_path / "alerts_cm.yaml")
+    (tmp_path / "alerts_cm.yaml").write_text("rules: a\n")
+    first = d.alerts_checksum()
+    (tmp_path / "alerts_cm.yaml").write_text("rules: b\n")
+    assert d.alerts_checksum() != first and len(first) == 64
+
+    charts = Path(__file__).resolve().parents[1] / "charts/infra_services_charts/services_monitoring"
+    text = Environment(loader=FileSystemLoader(str(charts))).get_template("template_values.yaml").render(
+        alerts_checksum=first)
+    assert yaml.safe_load(text)["podAnnotations"] == {"checksum/alerts": first}

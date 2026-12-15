@@ -1,3 +1,4 @@
+import hashlib
 import subprocess
 import os
 from datetime import datetime
@@ -320,7 +321,16 @@ class PlatformMonitoring:
             raise Exception("Could not store the control-plane Grafana token")
         logger.info("Stored a new control-plane Grafana token")
 
-    def render_values_file(self, oauth_client_id, oauth_client_secret):
+    def alerts_checksum(self):
+        """Checksum of the alerts ConfigMap as applied.
+
+        Grafana reads provisioned alert rules only when it starts, so the checksum
+        goes into the pod annotations: a changed rule set rolls Grafana on upgrade.
+        """
+        with open(self.alert_values_path, 'rb') as f:
+            return hashlib.sha256(f.read()).hexdigest()
+
+    def render_values_file(self, oauth_client_id, oauth_client_secret, alerts_checksum=""):
         """Render the values file from template"""
         logger.info("Rendering values file from template")
         try:
@@ -340,7 +350,8 @@ class PlatformMonitoring:
                 'oauth_api_url': self.oauth_api_url,
                 'oauth_signout_redirect_url': f"{self.oauth_signout_redirect_url}&client_id={oauth_client_id}",
                 'monitoring_agent_email': self.monitoring_agent_email,
-                'alert_email': self.user_email or self.monitoring_agent_email
+                'alert_email': self.user_email or self.monitoring_agent_email,
+                'alerts_checksum': alerts_checksum,
             }
             
             # Ensure output directory exists
@@ -562,13 +573,14 @@ class PlatformMonitoring:
                 secret_path="/data-platform-monitoring/sso-clients-secrets/",
             )
             
-            self.render_values_file(
-                oauth_client_id=oauth_client_id,
-                oauth_client_secret=oauth_client_secret
-            )
-            
             self.render_cm_files()
             self.deploy_config_maps()
+
+            self.render_values_file(
+                oauth_client_id=oauth_client_id,
+                oauth_client_secret=oauth_client_secret,
+                alerts_checksum=self.alerts_checksum(),
+            )
             
             # Deploy service
             logger.info("Deploying monitoring service")

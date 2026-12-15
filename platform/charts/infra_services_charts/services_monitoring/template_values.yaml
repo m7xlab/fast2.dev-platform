@@ -184,7 +184,8 @@ downloadDashboards:
   #      name: configmap-name
   #      key: value_key
 ## Pod Annotations
-# podAnnotations: {}
+podAnnotations:
+  checksum/alerts: "{% endraw %}{{ alerts_checksum }}{% raw %}"
 
 ## Pod Labels
 # podLabels: {}

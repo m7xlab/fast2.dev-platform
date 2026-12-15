@@ -78,3 +78,22 @@ def test_email_template_is_a_helm_literal_with_the_customer_name():
 def test_prometheus_server_is_not_moved_by_node_scale_down():
     values = _render(CHARTS / "services_metrics/template_values.yaml")
     assert values["server"]["podAnnotations"]["cluster-autoscaler.kubernetes.io/safe-to-evict"] == "false"
+
+
+def test_long_running_rules_compare_with_history_and_honour_the_opt_out():
+    rules = _rules()
+    for kind, started, baseline in (
+        ("airbyte-job", "airbyte_job_running_started_timestamp_seconds", "airbyte_job_duration_p95_seconds"),
+        ("dag-run", "fast2dev_airflow_dag_run_running_started_timestamp_seconds",
+         "fast2dev_airflow_dag_run_duration_p95_seconds"),
+    ):
+        slow, long = rules[f"f2d-{kind}-slow"], rules[f"f2d-{kind}-long"]
+        slow_expr, long_expr = slow["data"][0]["model"]["expr"], long["data"][0]["model"]["expr"]
+        assert started in slow_expr and "clamp_min(3 * max by" in slow_expr and baseline in slow_expr
+        assert slow_expr.endswith(", 1800)")
+        assert '{long_running="false"}' in long_expr and "unless on" in long_expr and baseline in long_expr
+        assert long["data"][1]["model"]["conditions"][0]["evaluator"]["params"] == [7200]
+        for rule in (slow, long):
+            # No series means nothing is late: the summary must not format a missing value.
+            assert "{{ with $values.A }}" in rule["annotations"]["summary"]
+            assert rule["noDataState"] == "OK" and rule["labels"]["layer"] == "data-services"
