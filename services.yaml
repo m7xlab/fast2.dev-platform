@@ -34,7 +34,7 @@ services:
     image: docker.io/m7xlab/fast2dev-control-plane
     description: "fast2.dev console: one web app for the catalog, data quality, lineage, stats and access."
     area: console
-    version: v1.1.0
+    version: v1.2.0
     chart: platform/charts/data_services_charts/data_control_plane
     domain: console
     deps: []
