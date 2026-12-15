@@ -662,7 +662,7 @@ def staging_dependent_on_marts_or_intermediate(graph: ManifestGraph) -> "list[di
 def unused_sources(graph: ManifestGraph) -> "list[dict]":
     out = []
     for src in graph.sources:
-        if not graph.children(src["unique_id"]):
+        if all(c.startswith("test.") for c in graph.children(src["unique_id"])):
             out.append(
                 finding(
                     "unused_sources",

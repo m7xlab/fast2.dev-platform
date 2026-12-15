@@ -197,7 +197,8 @@ class ErdExtractor:
             try:
                 payload = self.runner(self.artifacts_dir, algo)
             except (Exception, SystemExit) as exc:  # noqa: BLE001 — fail-soft per algo
-                logger.warning("ERD: dbterd %s skipped: %s", algo, str(exc).splitlines()[0][:300])
+                reason = (str(exc).splitlines() or [type(exc).__name__])[0][:300]
+                logger.warning("ERD: dbterd %s skipped: %s", algo, reason)
                 failed.append(algo)
                 continue
             raw_nodes = payload.get("nodes") or []

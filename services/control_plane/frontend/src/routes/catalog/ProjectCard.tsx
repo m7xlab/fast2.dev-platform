@@ -102,7 +102,7 @@ export function ProjectCard({ project }: Props) {
   // (require_can_run / require_admin); this only controls visibility.
   // Run-lock still composes on top: while busy, Open/Run vanish and
   // Remove is disabled regardless of role.
-  const { canRun, canRemove } = useCapabilities();
+  const { canRun, canRemove, canEditSchedule } = useCapabilities();
 
   const regen = useMutation({
     mutationFn: () =>
@@ -272,7 +272,7 @@ export function ProjectCard({ project }: Props) {
             <ErdSwitch
               name={project.name}
               enabled={project.erd_enabled !== false}
-              editable={canRemove}
+              editable={canEditSchedule}
               disabled={busy}
             />
           </dd>

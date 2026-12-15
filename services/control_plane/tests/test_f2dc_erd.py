@@ -102,7 +102,7 @@ def test_failing_algorithm_is_skipped(shop: Path) -> None:
         if algo == "model_contract":
             raise ValueError("unsupported manifest")
         if algo == "semantic":
-            raise SystemExit(2)
+            raise SystemExit()
         return _payload([{"from_id": f"{PKG}.fct_orders", "to_id": f"{PKG}.dim_customers"}])
 
     erd = build_erd(manifest, catalog, shop / "target", runner=runner)

@@ -173,8 +173,18 @@ def test_source_fanout_and_unused_sources():
     u_uid, u = _source("raw", "unused")
     x_uid, x = _model("stg_x", folders=("staging",), parents=[s_uid])
     y_uid, y = _model("stg_y", folders=("staging",), parents=[s_uid])
-    m = _manifest(nodes=[(x_uid, x), (y_uid, y)], sources=[(s_uid, s), (u_uid, u)])
+    # A test on a source is not usage: the source is still unused.
+    t_uid = "test.proj.not_null_unused_id"
+    t = {
+        "unique_id": t_uid,
+        "resource_type": "test",
+        "name": "not_null_unused_id",
+        "depends_on": {"nodes": [u_uid]},
+        "fqn": ["proj", "not_null_unused_id"],
+    }
+    m = _manifest(nodes=[(x_uid, x), (y_uid, y), (t_uid, t)], sources=[(s_uid, s), (u_uid, u)])
     graph = h.ManifestGraph(m)
+    assert graph.children(u_uid) == [t_uid]
     assert _ids(h.source_fanout(graph), "source_fanout") == {s_uid}
     assert _ids(h.unused_sources(graph), "unused_sources") == {u_uid}
 
