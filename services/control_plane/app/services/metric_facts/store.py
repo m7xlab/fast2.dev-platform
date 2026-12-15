@@ -568,40 +568,47 @@ def q_running_runs() -> sa.Select:
     return (sa.select(_RUNS_T.c.dag_id, _RUNS_T.c.run_id, _RUNS_T.c.start_date, _DAG.c.is_long_running)
             .select_from(_RUNS_T.join(_DAG, _DAG.c.dag_id == _RUNS_T.c.dag_id))
             .where(_RUNS_T.c.state == _text("running"), _RUNS_T.c.end_date.is_(None),
-                   _DAG.c.last_seen_at.is_not(None), sa.not_(_DAG.c.is_e2e))
+                   _RUNS_T.c.start_date.is_not(None), _DAG.c.last_seen_at.is_not(None), sa.not_(_DAG.c.is_e2e))
             .order_by(_RUNS_T.c.dag_id, _RUNS_T.c.run_id))
 
 
-def q_success_seconds(since: datetime) -> sa.Select:
-    """Run time of the successful runs of each production DAG since *since*."""
-    return (sa.select(_RUNS_T.c.dag_id, _RUNS_T.c.run_seconds)
-            .select_from(_RUNS_T.join(_DAG, _DAG.c.dag_id == _RUNS_T.c.dag_id))
-            .where(_RUNS_T.c.state == _text("success"), _RUNS_T.c.start_date >= since,
-                   _RUNS_T.c.run_seconds.is_not(None), sa.not_(_DAG.c.is_e2e)))
+def q_p95_neighbours(since: datetime) -> sa.Select:
+    """The two successful runs around the 95th percentile of each production DAG.
 
-
-def percentile(values: Sequence[float], q: float) -> float:
-    """Linear-interpolated percentile, the same as PostgreSQL's percentile_cont."""
-    ordered = sorted(values)
-    pos = (len(ordered) - 1) * q
-    low = int(pos)
-    high = min(low + 1, len(ordered) - 1)
-    return ordered[low] + (ordered[high] - ordered[low]) * (pos - low)
+    Ranks the run times per DAG in the database, so at most two rows per DAG leave it,
+    whatever the number of runs. ``//`` is integer division on every dialect.
+    """
+    rank = sa.func.row_number().over(partition_by=_RUNS_T.c.dag_id, order_by=_RUNS_T.c.run_seconds) - 1
+    total = sa.func.count().over(partition_by=_RUNS_T.c.dag_id)
+    x = (sa.select(_RUNS_T.c.dag_id, _RUNS_T.c.run_seconds, rank.label("rn"), total.label("n"))
+         .select_from(_RUNS_T.join(_DAG, _DAG.c.dag_id == _RUNS_T.c.dag_id))
+         .where(_RUNS_T.c.state == _text("success"), _RUNS_T.c.start_date >= since,
+                _RUNS_T.c.run_seconds.is_not(None), sa.not_(_DAG.c.is_e2e))
+         .subquery("ranked"))
+    low = ((x.c.n - 1) * 95) // 100
+    return (sa.select(x.c.dag_id, x.c.n, x.c.rn, x.c.run_seconds)
+            .where(x.c.n >= BASELINE_MIN_RUNS, x.c.rn >= low, x.c.rn <= low + 1)
+            .order_by(x.c.dag_id, x.c.rn))
 
 
 def running_rows(session: Session, now: datetime) -> dict[str, "Rows"]:
     """Start of every unfinished production DAG run, and the usual run time per DAG.
 
-    The usual run time is the 95th percentile of the successful runs of the last
-    ``BASELINE_DAYS`` days, only for DAGs with at least ``BASELINE_MIN_RUNS`` of them.
+    The usual run time is the 95th percentile (linear interpolation, as PostgreSQL's
+    percentile_cont) of the successful runs of the last ``BASELINE_DAYS`` days, only for
+    DAGs with at least ``BASELINE_MIN_RUNS`` of them.
     """
     started = [([dag_id, run_id, _flag(long_running)], utc(start).timestamp())
                for dag_id, run_id, start, long_running in session.execute(q_running_runs())]
-    seconds: dict[str, list[float]] = {}
-    for dag_id, secs in session.execute(q_success_seconds(now - timedelta(days=BASELINE_DAYS))):
-        seconds.setdefault(dag_id, []).append(float(secs))
-    p95 = [([dag_id], percentile(values, 0.95)) for dag_id, values in sorted(seconds.items())
-           if len(values) >= BASELINE_MIN_RUNS]
+    around: dict[str, tuple[int, list[float]]] = {}
+    for dag_id, n, _rank, secs in session.execute(q_p95_neighbours(now - timedelta(days=BASELINE_DAYS))):
+        around.setdefault(dag_id, (int(n), []))[1].append(float(secs))
+    p95: Rows = []
+    for dag_id, (n, values) in sorted(around.items()):
+        position = (n - 1) * 0.95
+        low = values[0]
+        high = values[1] if len(values) > 1 else low
+        p95.append(([dag_id], low + (high - low) * (position - int(position))))
     return {"dag_run_running_started_timestamp_seconds": started, "dag_run_duration_p95_seconds": p95}
 
 

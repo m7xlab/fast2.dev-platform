@@ -5,7 +5,6 @@ import pytest
 
 from app.config import settings
 from app.services import platform_metrics
-from app.services.metric_facts import store
 from metric_facts_db import facts  # noqa: F401
 
 NOW = datetime(2026, 12, 3, 10, 17, tzinfo=timezone.utc)
@@ -41,9 +40,33 @@ def test_running_runs_and_usual_run_time(facts, monkeypatch):
         ("shopify", "stuck", "false"): stuck.timestamp(),
         ("full_refresh", "big", "true"): (NOW - timedelta(hours=3)).timestamp(),
     }
-    # successful runs only: 11, 12, 13 and 14 minutes
-    assert out[P95] == {("shopify",): pytest.approx(store.percentile([660, 720, 780, 840], 0.95))}
-    assert store.percentile([660, 720, 780, 840], 0.95) == pytest.approx(831.0)
+    # successful runs only: 11, 12, 13 and 14 minutes; PostgreSQL percentile_cont(0.95) gives 831
+    assert out[P95] == {("shopify",): pytest.approx(831.0)}
+
+
+@pytest.mark.parametrize("count", [3, 4, 20, 21, 101])
+def test_usual_run_time_matches_percentile_cont(facts, monkeypatch, count):
+    monkeypatch.setattr(settings, "metrics_timezone", "UTC")
+    seconds = [60.0 * (k * 7 % count + 1) for k in range(count)]  # shuffled, distinct
+    for k, secs in enumerate(seconds):
+        start = NOW - timedelta(hours=k + 1)
+        facts.airflow.add_run("etl", f"r{k}", start=start, end=start + timedelta(seconds=secs))
+    facts.sync(NOW)
+
+    ordered = sorted(seconds)
+    position = (count - 1) * 0.95
+    low, high = ordered[int(position)], ordered[min(int(position) + 1, count - 1)]
+    expected = low + (high - low) * (position - int(position))
+    assert running(facts, NOW)[P95] == {("etl",): pytest.approx(expected)}
+
+
+def test_two_successful_runs_give_no_usual_run_time(facts, monkeypatch):
+    monkeypatch.setattr(settings, "metrics_timezone", "UTC")
+    for k in range(2):
+        start = NOW - timedelta(hours=k + 1)
+        facts.airflow.add_run("etl", f"r{k}", start=start, end=start + timedelta(minutes=5))
+    facts.sync(NOW)
+    assert running(facts, NOW).get(P95, {}) == {}
 
 
 def test_finished_run_leaves_the_running_series(facts, monkeypatch):
