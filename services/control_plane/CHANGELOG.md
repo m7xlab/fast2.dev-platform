@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.1.0...control-plane-v1.2.0) (2026-12-15)
+
+
+### Features
+
+* **f2dc:** ERD from all relationship sources, ERD switch, compact header, health check alignment ([#34](https://github.com/m7xlab/fast2.dev-platform/issues/34)) ([ec22f30](https://github.com/m7xlab/fast2.dev-platform/commit/ec22f307276549e8ed303bb97ede10a58c4c609f))
+
 ## [1.1.0](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.0.2...control-plane-v1.1.0) (2026-12-14)
 
 
