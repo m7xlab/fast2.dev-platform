@@ -23,7 +23,7 @@ services:
     description: "fast2.dev installer: deploys the whole data platform to Kubernetes in one run."
     area: installer
     context: .
-    version: v1.3.0
+    version: v1.4.0
     chart: null
     domain: installer
     deps: []
@@ -34,7 +34,7 @@ services:
     image: docker.io/m7xlab/fast2dev-control-plane
     description: "fast2.dev console: one web app for the catalog, data quality, lineage, stats and access."
     area: console
-    version: v1.4.0
+    version: v1.5.0
     chart: platform/charts/data_services_charts/data_control_plane
     domain: console
     deps: []
@@ -230,7 +230,7 @@ services:
     image: docker.io/m7xlab/fast2dev-modeling-code-server
     description: "Browser VS Code (code-server) for dbt development, with dbt and tooling preinstalled."
     area: modeling
-    version: v4.150.0-1.1.0
+    version: v4.150.0-1.2.0
     upstream: "4.150.0"
     chart: platform/charts/data_services_charts/data_modeling
     domain: modeling

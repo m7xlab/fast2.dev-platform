@@ -7,12 +7,12 @@
   "images": {
     "platform": {
       "repository": "docker.io/m7xlab/fast2dev-platform",
-      "tag": "v1.3.0",
+      "tag": "v1.4.0",
       "path": "platform"
     },
     "control-plane": {
       "repository": "docker.io/m7xlab/fast2dev-control-plane",
-      "tag": "v1.4.0",
+      "tag": "v1.5.0",
       "path": "services/control_plane"
     },
     "console-idp": {
@@ -97,7 +97,7 @@
     },
     "modeling-code-server": {
       "repository": "docker.io/m7xlab/fast2dev-modeling-code-server",
-      "tag": "v4.150.0-1.1.0",
+      "tag": "v4.150.0-1.2.0",
       "path": "services/modeling/code-server"
     },
     "modeling-jupyterlab": {
