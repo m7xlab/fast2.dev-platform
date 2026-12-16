@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.4.0](https://github.com/m7xlab/fast2.dev-platform/compare/v1.3.0...v1.4.0) (2026-12-16)
+
+
+### Features
+
+* **modeling:** keep IDE settings across restarts, follow the console theme ([#42](https://github.com/m7xlab/fast2.dev-platform/issues/42)) ([9eea566](https://github.com/m7xlab/fast2.dev-platform/commit/9eea56647ac2f6b65ca3bcce2007e5b18cbda2f4))
+
 ## [1.3.0](https://github.com/m7xlab/fast2.dev-platform/compare/v1.2.0...v1.3.0) (2026-12-15)
 
 
