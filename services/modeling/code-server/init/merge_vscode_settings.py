@@ -235,11 +235,12 @@ def write_text(path: str, text: str) -> None:
         f.write(text)
     if prev is not None:
         os.chmod(tmp, prev.st_mode & 0o777)
-        if (prev.st_uid, prev.st_gid) != (os.getuid(), os.getgid()):
-            try:
-                os.chown(tmp, prev.st_uid, prev.st_gid)
-            except PermissionError:
-                pass
+    owner = prev if prev is not None else os.stat(directory)
+    if (owner.st_uid, owner.st_gid) != (os.getuid(), os.getgid()):
+        try:
+            os.chown(tmp, owner.st_uid, owner.st_gid)
+        except PermissionError:
+            pass
     os.replace(tmp, path)
 
 
