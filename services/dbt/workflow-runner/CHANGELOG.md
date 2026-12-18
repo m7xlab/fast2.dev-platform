@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/m7xlab/fast2.dev-platform/compare/dbt-runner-v1.1.0...dbt-runner-v1.1.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **dbt-runner:** keep dependencies through nested ephemeral models ([#44](https://github.com/m7xlab/fast2.dev-platform/issues/44)) ([69db213](https://github.com/m7xlab/fast2.dev-platform/commit/69db213726d6bee429d63748e11c53d884221ea7))
+
 ## [1.1.0](https://github.com/m7xlab/fast2.dev-platform/compare/dbt-runner-v1.0.0...dbt-runner-v1.1.0) (2026-12-14)
 
 
