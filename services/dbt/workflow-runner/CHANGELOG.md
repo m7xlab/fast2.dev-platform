@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2](https://github.com/m7xlab/fast2.dev-platform/compare/dbt-runner-v1.1.1...dbt-runner-v1.1.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* **orchestration:** install the released dbt runner in Airflow ([#46](https://github.com/m7xlab/fast2.dev-platform/issues/46)) ([137cfdd](https://github.com/m7xlab/fast2.dev-platform/commit/137cfdd2cd2e403d321b0be80714a0409c742ffe))
+
 ## [1.1.1](https://github.com/m7xlab/fast2.dev-platform/compare/dbt-runner-v1.1.0...dbt-runner-v1.1.1) (2026-12-18)
 
 
