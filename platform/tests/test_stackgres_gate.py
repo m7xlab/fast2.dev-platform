@@ -83,6 +83,24 @@ def test_existing_database_on_a_rerun_passes_the_gate(monkeypatch, code, passes)
             gates._gate_stackgres("5.0_stackgres_postgresql", "global-postgresql", "kc", print)
 
 
+def test_failed_run_without_failure_details_is_not_done(monkeypatch):
+    cluster = {
+        "spec": CLUSTER["spec"],
+        "status": {"managedSql": {"scripts": [
+            CLUSTER["status"]["managedSql"]["scripts"][0],
+            {"id": 1, "failedAt": "2026-12-18T12:00:43Z", "scripts": []},
+        ]}},
+    }
+    monkeypatch.setattr(gates.r, "get_json", lambda args, kc: cluster if args[1] == "sgcluster"
+                        else {"spec": {"scripts": [{"id": 0, "version": 0}]}} if args[1] == "sgscript" else None)
+    monkeypatch.setattr(gates.r, "wait_job_complete", lambda *a, **k: None)
+    results = []
+    monkeypatch.setattr(gates.r, "wait_until", lambda check, *a: results.append(check()))
+    monkeypatch.setattr(gates.r, "items", lambda *a, **k: [])
+    gates._gate_stackgres("5.0_stackgres_postgresql", "global-postgresql", "kc", print)
+    assert results[0][0] is False
+
+
 def test_data_replication_waits_for_the_destination_job(monkeypatch):
     waited = []
     monkeypatch.setattr(gates.r, "wait_job_complete", lambda ns, job, kc, t, log: waited.append((ns, job)))

@@ -137,8 +137,11 @@ def _gate_stackgres(service, ns, kc, log):
         if failed:
             raise r.GateError("database init script failed: " + " | ".join(failed)[:500])
         expected = len(((cluster.get("spec") or {}).get("managedSql") or {}).get("scripts") or [])
-        done = [run for run in runs if run.get("completedAt") or (
-            run.get("failedAt") and all(s.get("failureCode") == DUPLICATE_DATABASE for s in live_failures(run)))]
+        def duplicate_only(run):
+            fails = live_failures(run)
+            return bool(fails) and all(s.get("failureCode") == DUPLICATE_DATABASE for s in fails)
+
+        done = [run for run in runs if run.get("completedAt") or (run.get("failedAt") and duplicate_only(run))]
         return (len(done) >= expected and expected > 0), f"{len(done)}/{expected} managed SQL scripts completed"
     r.wait_until(scripts_done, GATE_TIMEOUT_S, "database init scripts", log)
 
