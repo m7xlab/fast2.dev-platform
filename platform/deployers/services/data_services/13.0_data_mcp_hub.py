@@ -51,7 +51,7 @@ class PlatformMcpHub:
     def __init__(self, chart_version, customer, metadata_collector, cloud_provider, domain_name,
                  project_id=None, cluster_name=None, kube_config_path=None,
                  app_version=None, grafana_mcp_version="2.4.0", kubernetes_mcp_version="v0.1.3",
-                 airbyte_mcp_version="v1.0.0", airbyte_workspace_id=None, airbyte_safe_mode="1",
+                 airbyte_mcp_version=None, airbyte_workspace_id=None, airbyte_safe_mode="1",
                  backends=None, size=None, namespace="data-mcp-hub", dry_run=False,
                  platform_environment=None, bi_enabled=True, **_extra):
         self.deployment_environment = "data-services"
@@ -234,6 +234,8 @@ class PlatformMcpHub:
 
     def render_values(self, targets):
         names = {t["name"] for t in targets}
+        if "airbyte" in names and not self.airbyte_mcp_version:
+            raise ValueError("airbyte_mcp_version is not set (13.0_data_mcp_hub in data_services_config.json)")
         self.render_template(self.values_template, self.values_path, {
             'deployment_name': self.deployment_name,
             'gateway_version': self.gateway_version,
@@ -322,7 +324,7 @@ class PlatformMcpHub:
             app_version=getattr(args, 'app_version', None),
             grafana_mcp_version=getattr(args, 'grafana_mcp_version', None) or "2.4.0",
             kubernetes_mcp_version=getattr(args, 'kubernetes_mcp_version', None) or "v0.1.3",
-            airbyte_mcp_version=getattr(args, 'airbyte_mcp_version', None) or "v1.0.0",
+            airbyte_mcp_version=getattr(args, 'airbyte_mcp_version', None),
             airbyte_workspace_id=getattr(args, 'airbyte_workspace_id', None),
             backends=getattr(args, 'backends', None),
             namespace=getattr(args, 'namespace', None) or "data-mcp-hub",

@@ -27,7 +27,7 @@ def hub(monkeypatch, tmp_path):
     deployer = module.PlatformMcpHub(
         chart_version="1.0.0", customer="acme", metadata_collector=_NoMetadata(),
         cloud_provider="gcp", domain_name="example.com", kube_config_path=str(kubeconfig),
-        platform_environment="development", dry_run=True,
+        platform_environment="development", dry_run=True, airbyte_mcp_version="v1.0.1",
     )
     deployer.values_path = str(tmp_path / "values.yaml")
     return deployer
@@ -132,3 +132,15 @@ def test_superset_is_left_out_when_no_bi_tool_is_installed(hub):
 def test_superset_is_exposed_when_bi_is_deployed(hub):
     targets, _ = _render(hub, {"data-control-plane", "data-analysis"})
     assert "superset" in [t["name"] for t in targets]
+
+
+def test_airbyte_backend_needs_a_configured_image_version(hub):
+    hub.airbyte_mcp_version = None
+    with pytest.raises(ValueError, match="airbyte_mcp_version"):
+        _render(hub, {"data-control-plane", "data-replication"})
+
+
+def test_airbyte_image_version_comes_from_the_config(hub):
+    _, values = _render(hub, {"data-control-plane", "data-replication"})
+    assert values["airbyte"]["enabled"] is True
+    assert values["airbyte"]["image"]["tag"] == "v1.0.1"
