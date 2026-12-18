@@ -1,5 +1,7 @@
 """MCP hub deployer: backend detection, role restrictions and rendered gateway config."""
+import argparse
 import importlib.util
+import json
 import os
 from pathlib import Path
 
@@ -14,21 +16,36 @@ class _NoMetadata:
         pass
 
 
+def _configured_airbyte_mcp_version():
+    config = json.loads((PLATFORM_DIR / "cli/config/data_services_config.json").read_text())
+    return config["data_services"]["13.0_data_mcp_hub"]["airbyte_mcp_version"]
+
+
 @pytest.fixture()
-def hub(monkeypatch, tmp_path):
+def module(monkeypatch):
     monkeypatch.chdir(PLATFORM_DIR)
     spec = importlib.util.spec_from_file_location(
         "data_mcp_hub_deployer", PLATFORM_DIR / "deployers/services/data_services/13.0_data_mcp_hub.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
+
+
+def _cli_args(tmp_path, **extra):
     kubeconfig = tmp_path / "kubeconfig.yaml"
     kubeconfig.write_text("")
-    deployer = module.PlatformMcpHub(
+    return argparse.Namespace(
         chart_version="1.0.0", customer="acme", metadata_collector=_NoMetadata(),
-        cloud_provider="gcp", domain_name="example.com", kube_config_path=str(kubeconfig),
-        platform_environment="development", dry_run=True, airbyte_mcp_version="v1.0.1",
+        cloud_provider="gcp", domain_name="example.com", cluster_name=None,
+        kube_config_path=str(kubeconfig), environment="development", dry_run=True, **extra,
     )
+
+
+@pytest.fixture()
+def hub(module, tmp_path):
+    args = _cli_args(tmp_path, airbyte_mcp_version=_configured_airbyte_mcp_version())
+    deployer = module.PlatformMcpHub.from_cli_args(args)
     deployer.values_path = str(tmp_path / "values.yaml")
     return deployer
 
@@ -134,13 +151,20 @@ def test_superset_is_exposed_when_bi_is_deployed(hub):
     assert "superset" in [t["name"] for t in targets]
 
 
-def test_airbyte_backend_needs_a_configured_image_version(hub):
-    hub.airbyte_mcp_version = None
+def test_airbyte_mcp_version_is_required_even_without_the_airbyte_backend(module, tmp_path):
+    hub = module.PlatformMcpHub.from_cli_args(_cli_args(tmp_path))
+    hub.values_path = str(tmp_path / "values.yaml")
     with pytest.raises(ValueError, match="airbyte_mcp_version"):
-        _render(hub, {"data-control-plane", "data-replication"})
+        _render(hub, {"data-control-plane", "monitoring"})
 
 
-def test_airbyte_image_version_comes_from_the_config(hub):
+def test_airbyte_image_tag_comes_from_the_installer_config(hub):
     _, values = _render(hub, {"data-control-plane", "data-replication"})
     assert values["airbyte"]["enabled"] is True
-    assert values["airbyte"]["image"]["tag"] == "v1.0.1"
+    assert values["airbyte"]["image"]["tag"] == _configured_airbyte_mcp_version()
+
+
+def test_installer_config_matches_the_released_airbyte_mcp_image():
+    services = yaml.safe_load((PLATFORM_DIR.parent / "services.yaml").read_text())
+    entry = next(s for s in services["services"] if s["slug"] == "airbyte-mcp")
+    assert _configured_airbyte_mcp_version() == entry["version"]
