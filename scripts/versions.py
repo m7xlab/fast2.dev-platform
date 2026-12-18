@@ -7,6 +7,7 @@ upstream product prefix it with `upstream` (v26.8.2-1.0.0).
 
 Commands:
   sync      manifest -> services.yaml, pyproject.toml (f2dev) -> images.json -> every pinned image reference
+            and every `package==version` pin of a Python package released from this repo
   check     exit 1 if anything is out of sync (used by CI and tests)
   changed   print the services whose files changed between two git refs, as JSON
   matrix    print build entries for the given slugs (or for released paths), as JSON
@@ -32,6 +33,11 @@ PYPROJECT = ROOT / "pyproject.toml"
 SCAN_ROOTS = [ROOT / "platform", ROOT / "services" / "control_plane" / "app"]
 SCAN_SUFFIXES = {".yaml", ".yml", ".json", ".py", ".j2", ".md", ".yaml_template", ".tpl"}
 SKIP_PARTS = {"__pycache__", ".venv", "node_modules", "tests", "data_lakehouse", "data_studio"}
+
+# Python packages released from this repo and pinned elsewhere (pip `name==version`).
+PACKAGE_PINS = {
+    "fast2dev-dbt-runner": "services/dbt/workflow-runner",
+}
 
 # Config entries that carry a tag without the repository next to it.
 CONFIG_TAG_KEYS = {
@@ -88,6 +94,27 @@ def rewrite_text(text: str, tags: dict[str, str]) -> str:
                         lines[j] = f"{m.group(1)}{m.group(2)}{tag}{m.group(4)}{m.group(5)}\n"
                         break
     return "".join(lines)
+
+
+def package_pin_files():
+    yield from iter_files()
+    for path in PACKAGE_PINS.values():
+        yield from (ROOT / path / "docs").rglob("*.md")
+
+
+def rewrite_package_pins(manifest: dict, write: bool) -> list[str]:
+    drift = []
+    pins = {name: manifest[path] for name, path in PACKAGE_PINS.items() if path in manifest}
+    for path in package_pin_files():
+        text = path.read_text(errors="ignore")
+        new = text
+        for name, version in pins.items():
+            new = re.sub(rf"(?<![\w.-]){re.escape(name)}==[0-9][0-9A-Za-z.\-]*", f"{name}=={version}", new)
+        if new != text:
+            drift.append(f"{path.relative_to(ROOT)}: Python package pin differs from .release-please-manifest.json")
+            if write:
+                path.write_text(new)
+    return drift
 
 
 def rewrite_config_keys(tags_by_slug: dict[str, str], write: bool) -> list[str]:
@@ -164,6 +191,7 @@ def sync(write: bool) -> list[str]:
                 PYPROJECT.write_text(new)
 
     drift += rewrite_config_keys({s["slug"]: s["version"] for s in image_services(data)}, write)
+    drift += rewrite_package_pins(manifest, write)
     return drift
 
 
