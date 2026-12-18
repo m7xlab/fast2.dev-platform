@@ -56,3 +56,22 @@ def test_package_pin_without_manifest_entry_is_drift(tmp_path, monkeypatch):
     monkeypatch.setattr(mod, "package_pin_files", lambda: iter([]))
     drift = mod.rewrite_package_pins({}, write=False)
     assert drift and "services/dbt/workflow-runner" in drift[0]
+
+
+def test_package_pin_variants_and_line_endings(tmp_path, monkeypatch):
+    mod = _versions()
+    pinned = tmp_path / "requirements.txt"
+    pinned.write_bytes(
+        b"fast2dev-dbt-runner == 1.0.2\r\n"
+        b"fast2dev-dbt-runner[bigquery]==1.0.2\r\n"
+        b"fast2dev-dbt-runner==v1.0.2\r\n"
+    )
+    monkeypatch.setattr(mod, "ROOT", tmp_path)
+    monkeypatch.setattr(mod, "package_pin_files", lambda: iter([pinned]))
+
+    mod.rewrite_package_pins({"services/dbt/workflow-runner": "1.1.1"}, write=True)
+    assert pinned.read_bytes() == (
+        b"fast2dev-dbt-runner==1.1.1\r\n"
+        b"fast2dev-dbt-runner[bigquery]==1.1.1\r\n"
+        b"fast2dev-dbt-runner==1.1.1\r\n"
+    )

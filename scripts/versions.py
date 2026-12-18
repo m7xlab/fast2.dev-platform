@@ -111,14 +111,18 @@ def rewrite_package_pins(manifest: dict, write: bool) -> list[str]:
         else:
             drift.append(f".release-please-manifest.json: no version for {path} ({name} pins cannot be checked)")
     for path in package_pin_files():
-        text = path.read_text(encoding="utf-8", errors="surrogateescape")
+        text = path.read_bytes().decode("utf-8", errors="surrogateescape")
         new = text
         for name, version in pins.items():
-            new = re.sub(rf"(?<![\w.-]){re.escape(name)}==[0-9](?:[0-9A-Za-z.+\-]*[0-9A-Za-z])?", f"{name}=={version}", new)
+            new = re.sub(
+                rf"(?<![\w.-]){re.escape(name)}(\[[^\]]*\])?[ \t]*==[ \t]*v?[0-9](?:[0-9A-Za-z.+\-]*[0-9A-Za-z])?",
+                lambda m, name=name, version=version: f"{name}{m.group(1) or ''}=={version}",
+                new,
+            )
         if new != text:
             drift.append(f"{path.relative_to(ROOT)}: Python package pin differs from .release-please-manifest.json")
             if write:
-                path.write_text(new, encoding="utf-8", errors="surrogateescape")
+                path.write_bytes(new.encode("utf-8", errors="surrogateescape"))
     return drift
 
 
