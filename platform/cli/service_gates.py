@@ -100,6 +100,10 @@ def _gate_traefik(service, ns, kc, log):
     log(f"      load balancer address: {ip}")
 
 
+# CREATE DATABASE of a database that already exists (re-run on an existing install).
+DUPLICATE_DATABASE = "42P04"
+
+
 def _current_sgscript_entries(cluster, ns, kc):
     """(script id, version) pairs each managed-SQL entry of the cluster still runs, keyed by entry id.
 
@@ -123,14 +127,18 @@ def _gate_stackgres(service, ns, kc, log):
             return False, "SGCluster not found yet"
         runs = ((cluster.get("status") or {}).get("managedSql") or {}).get("scripts") or []
         current = _current_sgscript_entries(cluster, ns, kc)
+        def live_failures(run):
+            return [s for s in run.get("scripts") or [] if s.get("failure")
+                    and (current is None or (s.get("id"), s.get("version")) in current.get(run.get("id"), set()))]
+
         failed = [s.get("failure", "") for run in runs
                   if run.get("failedAt") and run.get("failedAt") > (run.get("completedAt") or "")
-                  for s in run.get("scripts") or [] if s.get("failure")
-                  and (current is None or (s.get("id"), s.get("version")) in current.get(run.get("id"), set()))]
+                  for s in live_failures(run) if s.get("failureCode") != DUPLICATE_DATABASE]
         if failed:
             raise r.GateError("database init script failed: " + " | ".join(failed)[:500])
         expected = len(((cluster.get("spec") or {}).get("managedSql") or {}).get("scripts") or [])
-        done = [run for run in runs if run.get("completedAt")]
+        done = [run for run in runs if run.get("completedAt") or (
+            run.get("failedAt") and all(s.get("failureCode") == DUPLICATE_DATABASE for s in live_failures(run)))]
         return (len(done) >= expected and expected > 0), f"{len(done)}/{expected} managed SQL scripts completed"
     r.wait_until(scripts_done, GATE_TIMEOUT_S, "database init scripts", log)
 

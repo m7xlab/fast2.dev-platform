@@ -111,7 +111,21 @@ def test_external_dns_no_dns_uses_the_inmemory_provider():
     assert _render(tpl, dns_provider="cloudflare")["provider"]["name"] == "cloudflare"
 
 
-def test_stackgres_init_script_keeps_a_fixed_id_so_reapplies_do_not_rerun_it():
+def test_stackgres_init_script_can_run_again_on_an_existing_install():
     manifests = _render(f"{SG}/template_values_extra.yaml")["manifests"]
     script = next(m for m in manifests if m["kind"] == "SGScript")
-    assert [(s["id"], s["name"]) for s in script["spec"]["scripts"]] == [(0, "init-databases")]
+    entries = script["spec"]["scripts"]
+    assert script["spec"]["continueOnError"] is True
+    assert [e["id"] for e in entries] == list(range(len(entries)))
+    assert entries[-1]["name"] == "init-databases"
+    creates = entries[:-1]
+    assert len(creates) == 8 and all(e["name"].startswith("create-") for e in creates)
+
+    job = next(m for m in manifests if m["kind"] == "Job" and m["metadata"]["name"] == "create-database-init-script")
+    shell = job["spec"]["template"]["spec"]["containers"][0]["args"][0]
+    for e in entries:
+        key = e["scriptFrom"]["secretKeyRef"]["key"]
+        assert f"--from-file={key}=/tmp/{key}" in shell
+    init_sql = shell.split("cat << EOF > /tmp/init.sql", 1)[1].split("EOF", 1)[0]
+    assert "CREATE DATABASE" not in init_sql
+    assert shell.count('echo "CREATE DATABASE') == 8

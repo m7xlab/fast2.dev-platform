@@ -365,18 +365,21 @@ manifests:
                   key: password
             args:
             - |
-              # Create SQL script content
-              cat << EOF > /tmp/init.sql
-              -- Create databases
-              CREATE DATABASE ${IDP_SSO_DB_SECRET};
-              CREATE DATABASE ${DATA_REPLICATION_DB_SECRET};
-              CREATE DATABASE ${DATA_ORCHESTRATION_DB_SECRET};
-              CREATE DATABASE ${DATA_MODELING_DB_SECRET};
-              CREATE DATABASE ${DATA_GOVERNANCE_DB_SECRET};
-              CREATE DATABASE ${DATA_ANALYSIS_DB_SECRET};
-              CREATE DATABASE ${USER_CONSOLE_DB_SECRET};
-              CREATE DATABASE ${DATA_CICD_WORKFLOWS_DB_SECRET};
+              # One file per database: CREATE DATABASE has no IF NOT EXISTS and cannot run in a
+              # DO block, so each is its own SGScript entry. On an existing install the entry
+              # fails with duplicate_database (42P04); continueOnError lets the next entries run
+              # and the installer's readiness check accepts that error.
+              echo "CREATE DATABASE ${IDP_SSO_DB_SECRET};" > /tmp/create-idp-sso.sql
+              echo "CREATE DATABASE ${DATA_REPLICATION_DB_SECRET};" > /tmp/create-data-replication.sql
+              echo "CREATE DATABASE ${DATA_ORCHESTRATION_DB_SECRET};" > /tmp/create-data-orchestration.sql
+              echo "CREATE DATABASE ${DATA_MODELING_DB_SECRET};" > /tmp/create-data-modeling.sql
+              echo "CREATE DATABASE ${DATA_GOVERNANCE_DB_SECRET};" > /tmp/create-data-governance.sql
+              echo "CREATE DATABASE ${DATA_ANALYSIS_DB_SECRET};" > /tmp/create-data-analysis.sql
+              echo "CREATE DATABASE ${USER_CONSOLE_DB_SECRET};" > /tmp/create-user-console.sql
+              echo "CREATE DATABASE ${DATA_CICD_WORKFLOWS_DB_SECRET};" > /tmp/create-data-cicd-workflows.sql
 
+              # Users, passwords and grants: idempotent, run on every apply.
+              cat << EOF > /tmp/init.sql
               -- Create users (idempotent: create if missing, then always reconcile the
               -- password so a re-run or secret rotation can never leave the role's
               -- password out of sync with the service connection secret).
@@ -440,6 +443,14 @@ manifests:
               EOF
               # Create secret with SQL script
               kubectl create secret generic database-init-script \
+                --from-file=create-idp-sso.sql=/tmp/create-idp-sso.sql \
+                --from-file=create-data-replication.sql=/tmp/create-data-replication.sql \
+                --from-file=create-data-orchestration.sql=/tmp/create-data-orchestration.sql \
+                --from-file=create-data-modeling.sql=/tmp/create-data-modeling.sql \
+                --from-file=create-data-governance.sql=/tmp/create-data-governance.sql \
+                --from-file=create-data-analysis.sql=/tmp/create-data-analysis.sql \
+                --from-file=create-user-console.sql=/tmp/create-user-console.sql \
+                --from-file=create-data-cicd-workflows.sql=/tmp/create-data-cicd-workflows.sql \
                 --from-file=init.sql=/tmp/init.sql \
                 --namespace="{{ namespace }}" \
                 --dry-run=client -o yaml | kubectl apply -f -
@@ -479,8 +490,57 @@ manifests:
       name: database-init-script
       namespace: "{{ namespace }}"
     spec:
+      continueOnError: true
       scripts:
       - id: 0
+        name: create-idp-sso
+        scriptFrom:
+          secretKeyRef:
+            name: database-init-script
+            key: create-idp-sso.sql
+      - id: 1
+        name: create-data-replication
+        scriptFrom:
+          secretKeyRef:
+            name: database-init-script
+            key: create-data-replication.sql
+      - id: 2
+        name: create-data-orchestration
+        scriptFrom:
+          secretKeyRef:
+            name: database-init-script
+            key: create-data-orchestration.sql
+      - id: 3
+        name: create-data-modeling
+        scriptFrom:
+          secretKeyRef:
+            name: database-init-script
+            key: create-data-modeling.sql
+      - id: 4
+        name: create-data-governance
+        scriptFrom:
+          secretKeyRef:
+            name: database-init-script
+            key: create-data-governance.sql
+      - id: 5
+        name: create-data-analysis
+        scriptFrom:
+          secretKeyRef:
+            name: database-init-script
+            key: create-data-analysis.sql
+      - id: 6
+        name: create-user-console
+        scriptFrom:
+          secretKeyRef:
+            name: database-init-script
+            key: create-user-console.sql
+      - id: 7
+        name: create-data-cicd-workflows
+        scriptFrom:
+          secretKeyRef:
+            name: database-init-script
+            key: create-data-cicd-workflows.sql
+      - id: 8
         name: init-databases
         scriptFrom:
           secretKeyRef:
