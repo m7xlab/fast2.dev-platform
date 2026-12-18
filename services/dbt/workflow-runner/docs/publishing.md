@@ -14,7 +14,7 @@ The Airflow chart installs the runner at pod start from PyPI, pinned in
 `platform/charts/data_services_charts/data_orchestration/template_values.yaml`:
 
 ```text
-fast2dev-dbt-runner==1.1.1
+fast2dev-dbt-runner==1.1.2
 ```
 
 `scripts/versions.py sync` sets that pin to the released runner version in
