@@ -54,8 +54,50 @@ def test_realm_has_platform_administrator_with_temporary_password(monkeypatch, t
     assert admin["credentials"] == [{"type": "password", "value": ADMIN["password"], "temporary": True}]
     assert "/Access Management/Administrators" in admin["groups"]
     assert admin["realmRoles"] == [realm["defaultRole"]["name"]]
-    paths = {sub["path"] for group in realm["groups"] for sub in group.get("subGroups", [])}
+    paths = {group["path"] for group in realm["groups"]}
+    paths |= {sub["path"] for group in realm["groups"] for sub in group.get("subGroups", [])}
     assert set(admin["groups"]) <= paths
+    assert "/Data Platform Access" in admin["groups"]
+
+
+def test_realm_has_approval_lobby_for_identity_provider_sign_in(monkeypatch, tmp_path):
+    realm = _realm(_deployer(monkeypatch, tmp_path, {}))
+    access_role = f"{realm['realm']}-access"
+    assert access_role in {role["name"] for role in realm["roles"]["realm"]}
+    lobby = next(group for group in realm["groups"] if group["path"] == "/Data Platform Access")
+    assert lobby["realmRoles"] == [access_role]
+
+    flows = {flow["alias"]: flow for flow in realm["authenticationFlows"]}
+    configs = {config["alias"]: config["config"] for config in realm["authenticatorConfig"]}
+
+    def steps(alias):
+        return [
+            (step.get("authenticator") or step["flowAlias"], step["requirement"], step.get("authenticatorConfig"))
+            for step in sorted(flows[alias]["authenticationExecutions"], key=lambda step: step["priority"])
+        ]
+
+    assert flows[f"require-{access_role}"]["topLevel"] is True
+    assert steps(f"require-{access_role}") == [
+        ("deny-unapproved-users", "CONDITIONAL", None),
+        ("allow-access-authenticator", "REQUIRED", None),
+    ]
+    assert steps("deny-unapproved-users") == [
+        ("conditional-user-role", "REQUIRED", f"not-{access_role}"),
+        ("deny-access-authenticator", "REQUIRED", "pending-approval"),
+    ]
+    assert configs[f"not-{access_role}"] == {"condUserRole": access_role, "negate": "true"}
+    assert configs["pending-approval"]["denyErrorMessage"]
+
+    assert steps("first broker login auto link") == [
+        ("idp-review-profile", "REQUIRED", "review profile when missing"),
+        ("create or link user", "REQUIRED", None),
+    ]
+    assert steps("create or link user") == [
+        ("idp-create-user-if-unique", "ALTERNATIVE", None),
+        ("idp-auto-link", "ALTERNATIVE", None),
+    ]
+    assert configs["review profile when missing"] == {"update.profile.on.first.login": "missing"}
+    assert realm["firstBrokerLoginFlow"] == "first broker login"
 
 
 @pytest.mark.parametrize("admin", [{}, {"username": "EMPTY", "email": "EMPTY", "password": "EMPTY"}])
