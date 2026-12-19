@@ -67,12 +67,48 @@ def _pod_owner(pod: dict) -> str:
     return owners[0].get("uid") or pod["metadata"]["name"]
 
 
+def _timestamp(value) -> datetime | None:
+    if not value:
+        return None
+    try:
+        moment = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+def _eviction_time(pod: dict) -> datetime | None:
+    """When the pod was evicted: DisruptionTarget condition, else container end, else Ready change."""
+    status = pod.get("status", {})
+    conditions = {c.get("type"): c for c in status.get("conditions", [])}
+    stamp = _timestamp(conditions.get("DisruptionTarget", {}).get("lastTransitionTime"))
+    if stamp:
+        return stamp
+    finished = [_timestamp((c.get("state", {}).get("terminated") or {}).get("finishedAt"))
+                for c in status.get("containerStatuses", [])]
+    finished = [f for f in finished if f]
+    if finished:
+        return max(finished)
+    return _timestamp(conditions.get("Ready", {}).get("lastTransitionTime"))
+
+
 def _evicted_before(pod: dict, moment: datetime) -> bool:
     """Evicted before the wait started: left over from before this upgrade."""
-    stamp = _ready_condition(pod).get("lastTransitionTime")
-    if not stamp:
+    evicted = _eviction_time(pod)
+    return bool(evicted and evicted < moment)
+
+
+def _replaced(pod: dict, pods: list[dict]) -> bool:
+    """A pod of the same owner, created after the eviction, has not failed."""
+    evicted = _eviction_time(pod)
+    if not evicted:
         return False
-    return datetime.fromisoformat(stamp.replace("Z", "+00:00")) < moment
+    for other in pods:
+        created = _timestamp(other["metadata"].get("creationTimestamp"))
+        if (other is not pod and _pod_owner(other) == _pod_owner(pod) and not _is_evicted(other)
+                and other.get("status", {}).get("phase") != "Failed" and created and created >= evicted):
+            return True
+    return False
 
 
 def wait_for_pods_ready(
@@ -133,11 +169,10 @@ def wait_for_pods_ready(
         all_ready = True
         active = 0
         summary = []
-        replaced = {_pod_owner(pod) for pod in pods if not _is_evicted(pod)}
         for pod in pods:
             pod_name = pod["metadata"]["name"]
             phase = pod.get("status", {}).get("phase", "Unknown")
-            if _is_evicted(pod) and (_pod_owner(pod) in replaced or _evicted_before(pod, wait_started)):
+            if _is_evicted(pod) and (_evicted_before(pod, wait_started) or _replaced(pod, pods)):
                 summary.append(f"{pod_name}=Evicted/ignored")
                 continue
             active += 1
