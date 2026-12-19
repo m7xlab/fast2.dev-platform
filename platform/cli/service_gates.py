@@ -98,6 +98,12 @@ def _gate_cert_manager(service, ns, kc, log):
 def _gate_traefik(service, ns, kc, log):
     ip = r.wait_loadbalancer_ip(ns, kc, GATE_TIMEOUT_S, log)
     log(f"      load balancer address: {ip}")
+    reserved = getattr(service, "external_ip", None)
+    if getattr(service, "cloud_provider", None) in ("gcp", "self-managed") and reserved and ip != reserved:
+        def on_reserved_ip():
+            current = r.loadbalancer_ip(ns, kc)
+            return current == reserved, f"load balancer uses {current}, waiting for the reserved IP {reserved}"
+        r.wait_until(on_reserved_ip, GATE_TIMEOUT_S, "Traefik load balancer on the reserved IP", log)
 
 
 # CREATE DATABASE of a database that already exists (re-run on an existing install).

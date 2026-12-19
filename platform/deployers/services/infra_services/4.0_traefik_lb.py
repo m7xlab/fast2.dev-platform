@@ -8,6 +8,7 @@ import logging
 from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, TemplateNotFound # type: ignore
 from utils.helm_utils import add_or_keep_helm_repo
+from utils.readiness import loadbalancer_ip
 from utils.environment_profiles import ENVIRONMENTS, resolve_environment, service_size
 
 # Configure logging
@@ -242,6 +243,45 @@ class TraefikIngress:
             logger.error(f"Unexpected error executing command {cmd_str}: {str(e)}")
             raise
 
+    def reserved_address_name(self):
+        """Name of the reserved GCP address that holds ``external_ip``.
+
+        ``04-external-ip-traefik`` reserves the address and writes its IP to
+        ``external_ip_traefik.txt``; the installer passes that IP here. GKE binds a
+        reserved address only through its name, so look the name up by the IP.
+        """
+        if not self.external_ip:
+            raise ValueError(
+                "Traefik on GCP needs the reserved IP. Phase 1 writes it to "
+                "terraform/google_cloud/terragrunt/bi-platform/04-external-ip-traefik/external_ip_traefik.txt "
+                "and the installer keeps it as infra_external_ip in the deployment state. "
+                "Restore the deployment files with --from-repo, or apply 04-external-ip-traefik, and run again."
+            )
+        if self.dry_run:
+            return f"{self.project_id}-traefik-ext-ip"
+        result = subprocess.run(
+            ["gcloud", "compute", "addresses", "list", f"--project={self.project_id}",
+             f"--filter=address={self.external_ip}", "--format=value(name)"],
+            capture_output=True, text=True,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f"Cannot list reserved addresses in {self.project_id}: {result.stderr.strip()}")
+        names = result.stdout.split()
+        if len(names) != 1:
+            raise ValueError(f"{self.external_ip} is not a reserved address in project {self.project_id}")
+        return names[0]
+
+    def warn_if_address_moves(self):
+        """Log when the running load balancer is not on the reserved IP: this deploy moves it."""
+        if self.dry_run or not self.external_ip:
+            return
+        current = loadbalancer_ip(self.namespace, self.kube_config)
+        if current and current != self.external_ip:
+            logger.warning(
+                f"Traefik load balancer moves from {current} to the reserved IP {self.external_ip}. "
+                f"Every DNS record that points to {current} must point to {self.external_ip}."
+            )
+
     def render_values_file(self):
         """Render the values file from template"""
         logger.info("Rendering values file from template")
@@ -253,7 +293,7 @@ class TraefikIngress:
                 'project_id': self.project_id,
                 'loadBalancerSourceRanges': self.whitelisted_environment_ips,
                 'loadBalancerIP': self.external_ip,
-                'loadBalancerIPName': f"{self.project_id}-traefik-ext-ip" if (self.cloud_provider == "gcp" and self.project_id) else None,
+                'loadBalancerIPName': self.reserved_address_name() if self.cloud_provider == "gcp" else None,
                 'customer': self.customer,
                 "cloud_provider": self.cloud_provider,
                 'customer_main_domain': self.customer_main_domain,
@@ -376,6 +416,7 @@ class TraefikIngress:
         logger.info(f"Starting Traefik Ingress deployment for customer: {self.customer}")
         try:
             # Deployment
+            self.warn_if_address_moves()
             self.render_values_file()
             
             # Deploy the main service

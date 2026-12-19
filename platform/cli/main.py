@@ -2337,6 +2337,16 @@ class DeploymentManager:
         self._print_unfilled_secrets()
         return True
 
+    def _warn_traefik_address_move(self, namespace: str) -> None:
+        """Before an upgrade deploys Traefik, say when its load balancer will move to the reserved IP."""
+        from utils.readiness import loadbalancer_ip
+        reserved = self.state.config.get('infra_external_ip')
+        current = loadbalancer_ip(namespace, self.state.kubeconfig_path) if reserved else None
+        if current and current != reserved:
+            click.echo(f"\n⚠️  Traefik load balancer runs on {current}, not on the reserved IP {reserved}.")
+            click.echo(f"   Deploying Traefik moves it to {reserved}. DNS records that still point to {current}")
+            click.echo("   stop working until they point to the reserved IP.")
+
     def _print_unfilled_secrets(self) -> None:
         unfilled = getattr(self, '_unfilled_secrets', None)
         if unfilled:
@@ -2659,6 +2669,9 @@ class DeploymentManager:
                     self.state.save_state()
                     failed_count += 1
                     continue
+
+                if UPGRADE and service_file == "4.0_traefik_lb":
+                    self._warn_traefik_address_move(services_config[service_file].get('namespace', 'traefik-ingress'))
 
                 # Service-level phased gate. In non-phased mode
                 # deploy every service automatically. In phased mode

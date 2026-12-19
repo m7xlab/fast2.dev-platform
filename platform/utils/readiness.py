@@ -296,6 +296,17 @@ def wait_service_endpoints(namespace: str, service: str, kubeconfig: str | None,
     wait_until(check, timeout_s, f"endpoints {namespace}/{service}", log)
 
 
+def loadbalancer_ip(namespace: str, kubeconfig: str | None) -> str | None:
+    """Address of the first LoadBalancer Service in ``namespace`` that has one, else None."""
+    for s in items(["get", "svc", "-n", namespace], kubeconfig):
+        if (s.get("spec") or {}).get("type") != "LoadBalancer":
+            continue
+        for endpoint in ((s.get("status") or {}).get("loadBalancer") or {}).get("ingress") or []:
+            if endpoint.get("ip") or endpoint.get("hostname"):
+                return endpoint.get("ip") or endpoint.get("hostname")
+    return None
+
+
 def wait_loadbalancer_ip(namespace: str, kubeconfig: str | None, timeout_s: int = 600,
                          log: Callable[[str], None] = print) -> str:
     """First LoadBalancer Service in ``namespace`` that has an ingress IP or hostname."""
