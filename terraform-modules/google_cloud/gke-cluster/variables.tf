@@ -313,6 +313,12 @@ variable "management_auto_upgrade" {
   default     = true
 }
 
+variable "disk_size_gb" {
+  description = "Boot disk size in GB for the nodes of node-private-pool."
+  type        = number
+  default     = 100
+}
+
 variable "machine_type" {
   description = "Type of machines to use on cluster node-private-pool."
   type        = string

@@ -85,6 +85,7 @@ locals {
   mgmt_zone_domain = "fast2.dev."
 #07-gke-cluster
   gke_machine_type = "{{ gke_machine_type }}"
+  gke_disk_size = {{ gke_disk_size | default(100, true) }}
   spot = {{ gke_spot }}
   kubernetes_version = "{{ kubernetes_version }}"
   gke_name = "data-development-platform"

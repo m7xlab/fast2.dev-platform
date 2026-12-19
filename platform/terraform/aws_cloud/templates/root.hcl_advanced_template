@@ -94,7 +94,7 @@ locals {
         xvda = {
           device_name = "/dev/xvda"
           ebs = {
-            volume_size           = {{ eks_disk_size | default(50, true) }}
+            volume_size           = {{ eks_disk_size | default(100, true) }}
             volume_type           = "gp3"
             delete_on_termination = true
           }

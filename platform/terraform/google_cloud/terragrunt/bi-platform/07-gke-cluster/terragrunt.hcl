@@ -27,6 +27,7 @@ inputs = {
   subnetwork                      = dependency.vpc.outputs.vpc_subnet_links["${include.root.locals.region}/${include.root.locals.vpc_name_prefix}-subnet"] #"https://www.googleapis.com/compute/v1/projects/fast2dev-demo/regions/europe-central2/subnetworks/fast2dev-demo-vpc-subnetwork"
   private_tag                            = "private"
   machine_type = include.root.locals.gke_machine_type
+  disk_size_gb = include.root.locals.gke_disk_size
   preemptible = false
   spot    = include.root.locals.spot
   location  = include.root.locals.gke_deployment_type == "zonal" ? "${include.root.locals.region}-c" : include.root.locals.region
