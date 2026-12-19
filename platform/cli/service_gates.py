@@ -98,6 +98,9 @@ def _gate_cert_manager(service, ns, kc, log):
 def _gate_traefik(service, ns, kc, log):
     ip = r.wait_loadbalancer_ip(ns, kc, GATE_TIMEOUT_S, log)
     log(f"      load balancer address: {ip}")
+    reserved = getattr(service, "external_ip", None)
+    if getattr(service, "cloud_provider", None) in ("gcp", "self-managed") and reserved and ip != reserved:
+        raise r.GateError(f"Traefik load balancer uses {ip}, not the reserved IP {reserved}")
 
 
 def _current_sgscript_entries(cluster, ns, kc):
