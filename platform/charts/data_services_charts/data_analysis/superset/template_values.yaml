@@ -271,7 +271,7 @@ configOverrides:
     from datetime import timedelta
 
     # Set up max age of session to 24 hours
-    PERMANENT_SESSION_LIFETIME = timedelta(hours=24)
+    PERMANENT_SESSION_LIFETIME = timedelta(hours=6)
     MAX_COOKIE_SIZE = 4096*1024
   enable_oauth: |
     import os

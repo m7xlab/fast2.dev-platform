@@ -60,6 +60,7 @@ hub:
       manage_groups: True
     JupyterHub:
       authenticator_class: generic-oauth
+      cookie_max_age_days: 0.25
 {%- raw %}
   service:
     type: ClusterIP
