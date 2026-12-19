@@ -29,10 +29,27 @@ def _deployer(provider, dry_run=False, config=None):
     return deployer
 
 
-def test_chart_values_use_the_record_type_prefix():
-    text = (PLATFORM_DIR / "charts/infra_services_charts/external_dns/template_values.yaml").read_text()
-    line = next(l for l in text.splitlines() if l.startswith("txtPrefix:"))
-    assert yaml.safe_load(line)["txtPrefix"] == dns_ownership.TXT_PREFIX
+def _render(tmp_path, monkeypatch, txt_prefix):
+    monkeypatch.chdir(PLATFORM_DIR)
+    deployer = _deployer("google")
+    deployer.txt_prefix = txt_prefix
+    deployer.chart_name, deployer.chart_repo, deployer.chart_version = "external-dns", "repo", "1.0.0"
+    deployer.external_dns_k8s_sa = "sa@acme-project.iam.gserviceaccount.com"
+    deployer.customer, deployer.customer_main_domain, deployer.cloud_provider = "acme", "acme.example.com", "gcp"
+    deployer.dns_extra_args, deployer.dns_policy = [], "upsert-only"
+    deployer.size, deployer.platform_environment = {}, "development"
+    deployer.render_template_values_path = "charts/infra_services_charts/external_dns/template_values.yaml"
+    deployer.values_path = str(tmp_path / "values.yaml")
+    deployer.render_values_file()
+    return yaml.safe_load((tmp_path / "values.yaml").read_text())
+
+
+def test_rendered_values_carry_the_record_type_prefix(tmp_path, monkeypatch):
+    assert _render(tmp_path, monkeypatch, dns_ownership.TXT_PREFIX)["txtPrefix"] == "extdns-%{record_type}."
+
+
+def test_rendered_values_without_a_prefix_keep_the_old_format(tmp_path, monkeypatch):
+    assert _render(tmp_path, monkeypatch, None)["txtPrefix"] is None
 
 
 def test_google_zone_is_migrated_with_the_domain_filters(monkeypatch):
@@ -78,22 +95,51 @@ def test_migration_runs_before_the_chart_upgrade(monkeypatch):
     assert order == ["migrate", "helm"]
 
 
-def test_migration_failure_does_not_stop_the_chart_upgrade(monkeypatch):
-    order = []
+def _run_with_migration(monkeypatch, migrate, live_prefix):
+    seen = {}
     deployer = _deployer("google")
     deployer.customer, deployer.deployment_environment = "acme", "infrastructure"
-    for name in ("_publish_dns_secrets_to_vault", "render_values_file"):
-        monkeypatch.setattr(deployer, name, lambda: None)
-
-    def broken():
-        raise RuntimeError("gcloud not found")
-
-    monkeypatch.setattr(deployer, "_migrate_txt_ownership", broken)
-    monkeypatch.setattr(deployer, "deploy_service", lambda **k: order.append("helm"))
+    monkeypatch.setattr(deployer, "_publish_dns_secrets_to_vault", lambda: None)
+    monkeypatch.setattr(deployer, "render_values_file", lambda: seen.update(prefix=deployer.txt_prefix))
+    monkeypatch.setattr(deployer, "_migrate_txt_ownership", migrate)
+    monkeypatch.setattr(deployer, "_live_txt_prefix", lambda: live_prefix)
+    monkeypatch.setattr(deployer, "deploy_service", lambda **k: seen.update(helm=True))
     monkeypatch.setattr(deployer, "get_deployed_app_version", lambda *a: "v0.24.0")
     for attr in ("chart_repo_name", "chart_repo", "deployment_name", "chart_name", "chart_version",
                  "namespace", "values_path", "app_name", "cloud_provider"):
         setattr(deployer, attr, attr)
     deployer.metadata_collector = SimpleNamespace(add_deployment_record=lambda record: None)
     deployer.run()
-    assert order == ["helm"]
+    return seen
+
+
+def _broken():
+    raise RuntimeError("gcloud not found")
+
+
+def test_successful_migration_deploys_the_new_prefix(monkeypatch):
+    assert _run_with_migration(monkeypatch, lambda: None, None) == {"prefix": dns_ownership.TXT_PREFIX, "helm": True}
+
+
+def test_failed_migration_keeps_the_old_format_of_the_running_release(monkeypatch):
+    assert _run_with_migration(monkeypatch, _broken, None) == {"prefix": None, "helm": True}
+
+
+def test_failed_migration_keeps_an_already_migrated_prefix(monkeypatch):
+    seen = _run_with_migration(monkeypatch, _broken, dns_ownership.TXT_PREFIX)
+    assert seen == {"prefix": dns_ownership.TXT_PREFIX, "helm": True}
+
+
+def test_live_prefix_is_new_when_nothing_is_installed(monkeypatch):
+    monkeypatch.setattr(module.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=1, stdout="", stderr="not found"))
+    deployer = _deployer("google")
+    deployer.deployment_name, deployer.namespace = "external-dns", "external-dns"
+    assert deployer._live_txt_prefix() == dns_ownership.TXT_PREFIX
+
+
+def test_live_prefix_is_read_from_the_release_values(monkeypatch):
+    monkeypatch.setattr(module.subprocess, "run", lambda *a, **k: SimpleNamespace(
+        returncode=0, stdout='{"txtOwnerId": "external-dns", "txtPrefix": null}', stderr=""))
+    deployer = _deployer("google")
+    deployer.deployment_name, deployer.namespace = "external-dns", "external-dns"
+    assert deployer._live_txt_prefix() is None

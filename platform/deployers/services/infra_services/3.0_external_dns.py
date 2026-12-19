@@ -476,6 +476,7 @@ class ExternalDNS:
                 'dns_extra_args': extra_args_yaml,
                 'dns_policy': self.dns_policy,
                 'dns_zone': self.dns_zone,
+                'txt_prefix': getattr(self, 'txt_prefix', None),
                 'vault_secret_path': f"customer/{self.customer}/external-dns",
                 # NOTE: secrets_dns_* keys are NOT passed into the
                 # chart's template_values.yaml context. That file is
@@ -520,6 +521,17 @@ class ExternalDNS:
     # ------------------------------------------------------------------
     # Vault publishing (Phase 2 inline)
     # ------------------------------------------------------------------
+
+    def _live_txt_prefix(self):
+        """``txtPrefix`` of the installed release; the new prefix when nothing is installed yet."""
+        from utils.dns_ownership import TXT_PREFIX
+
+        result = subprocess.run(["helm", "get", "values", self.deployment_name, "-n", self.namespace,
+                                 "-o", "json", "--kubeconfig", self.kube_config],
+                                capture_output=True, text=True, timeout=60)
+        if result.returncode != 0:
+            return TXT_PREFIX
+        return (json.loads(result.stdout or "{}") or {}).get("txtPrefix")
 
     def _migrate_txt_ownership(self) -> None:
         """Create ownership records under ``TXT_PREFIX`` before external-dns starts using it."""
@@ -626,18 +638,22 @@ class ExternalDNS:
             #    collected by the wizard in Phase 4.
             self._publish_dns_secrets_to_vault()
 
-            # Deployment
-            self.render_values_file()
-
-            # Existing records keep their owner under the new TXT prefix
+            # Existing records keep their owner under the new TXT prefix.
+            # If that fails, keep the prefix the running release uses so
+            # external-dns does not lose ownership of existing records.
+            from utils.dns_ownership import TXT_PREFIX
+            self.txt_prefix = TXT_PREFIX
             try:
                 self._migrate_txt_ownership()
             except Exception as exc:
+                self.txt_prefix = self._live_txt_prefix()
                 logger.warning(
-                    f"ExternalDNS: ownership record migration failed ({exc}). Records created "
-                    f"before this version stay as they are until it succeeds; run the external_dns "
-                    f"upgrade again once DNS access works."
+                    f"ExternalDNS: ownership record migration failed ({exc}). Keeping TXT prefix "
+                    f"{self.txt_prefix!r}; run the external_dns upgrade again once DNS access works."
                 )
+
+            # Deployment
+            self.render_values_file()
 
             # Deploy the main service
             self.deploy_service(
