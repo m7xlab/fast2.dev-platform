@@ -91,3 +91,14 @@ def test_cloud_dns_create_keeps_the_commas_in_one_txt_value(monkeypatch):
     dns.create_txt(Record(f"extdns-a.airflow.{ZONE}", "TXT", value))
     assert f'--rrdatas=^~^"{value}"' in calls[0]
     assert "~" not in value
+
+
+def test_cloud_dns_create_rejects_a_value_with_the_delimiter(monkeypatch):
+    import pytest
+    from utils import dns_ownership
+
+    monkeypatch.setattr(dns_ownership.GoogleCloudDns, "_gcloud", lambda self, args: pytest.fail("gcloud called"))
+    dns = dns_ownership.GoogleCloudDns.__new__(dns_ownership.GoogleCloudDns)
+    dns.zone = "zone"
+    with pytest.raises(ValueError, match="contains '~'"):
+        dns.create_txt(Record(f"extdns-a.x.{ZONE}", "TXT", ownership_value("prod~eu", "ingress/ns/app")))
