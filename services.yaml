@@ -23,7 +23,7 @@ services:
     description: "fast2.dev installer: deploys the whole data platform to Kubernetes in one run."
     area: installer
     context: .
-    version: v1.5.1
+    version: v1.5.2
     chart: null
     domain: installer
     deps: []
