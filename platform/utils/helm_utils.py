@@ -1,10 +1,12 @@
 """Helm + kubectl helpers shared across deployer services."""
 from __future__ import annotations
 
+import json
 import logging
 import os
 import subprocess
 import time
+from datetime import datetime, timedelta, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +53,73 @@ MIN_POD_READY_TIMEOUT_S = 1800
 NO_PODS_GRACE_S = 300
 
 
+STALE_EVICTION_MARGIN_S = 120
+
+
+def _ready_condition(pod: dict) -> dict:
+    return next((c for c in pod.get("status", {}).get("conditions", []) if c.get("type") == "Ready"), {})
+
+
+def _is_evicted(pod: dict) -> bool:
+    status = pod.get("status", {})
+    return status.get("phase") == "Failed" and status.get("reason") == "Evicted"
+
+
+def _pod_owner(pod: dict) -> str:
+    owners = pod["metadata"].get("ownerReferences") or [{}]
+    return owners[0].get("uid") or pod["metadata"]["name"]
+
+
+def _timestamp(value) -> datetime | None:
+    if not value:
+        return None
+    try:
+        moment = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+def _eviction_time(pod: dict) -> datetime | None:
+    """When the pod was evicted: DisruptionTarget condition, else container end, else Ready change."""
+    status = pod.get("status", {})
+    conditions = {c.get("type"): c for c in status.get("conditions", [])}
+    stamp = _timestamp(conditions.get("DisruptionTarget", {}).get("lastTransitionTime"))
+    if stamp:
+        return stamp
+    finished = [_timestamp((c.get("state", {}).get("terminated") or {}).get("finishedAt"))
+                for c in status.get("containerStatuses", [])]
+    finished = [f for f in finished if f]
+    if finished:
+        return max(finished)
+    return _timestamp(conditions.get("Ready", {}).get("lastTransitionTime"))
+
+
+def _evicted_before(pod: dict, moment: datetime) -> bool:
+    """Evicted well before the wait started: left over from before this upgrade.
+
+    The margin covers a difference between the local clock and the cluster clock.
+    """
+    evicted = _eviction_time(pod)
+    return bool(evicted and evicted < moment - timedelta(seconds=STALE_EVICTION_MARGIN_S))
+
+
+def _replaced(pod: dict, pods: list[dict]) -> bool:
+    """A pod of the same owner, created after the eviction, has not failed.
+
+    Without an eviction time, the evicted pod's own creation time is the baseline.
+    """
+    evicted = _eviction_time(pod) or _timestamp(pod["metadata"].get("creationTimestamp"))
+    if not evicted:
+        return False
+    for other in pods:
+        created = _timestamp(other["metadata"].get("creationTimestamp"))
+        if (other is not pod and _pod_owner(other) == _pod_owner(pod) and not _is_evicted(other)
+                and other.get("status", {}).get("phase") != "Failed" and created and created >= evicted):
+            return True
+    return False
+
+
 def wait_for_pods_ready(
     label_selector: str,
     namespace: str,
@@ -67,6 +136,7 @@ def wait_for_pods_ready(
         return
     timeout_seconds = max(timeout_seconds, MIN_POD_READY_TIMEOUT_S)
     start = time.monotonic()
+    wait_started = datetime.now(timezone.utc)
     deadline = start + timeout_seconds
     last_status = ""
     seen_pods = False
@@ -75,7 +145,7 @@ def wait_for_pods_ready(
             "kubectl", "get", "pods",
             "-n", namespace,
             "-l", label_selector,
-            "-o", "jsonpath={range .items[*]}{.metadata.name}={.status.conditions[?(@.type==\"Ready\")].status} {.status.phase} {.status.reason}{\"\\n\"}{end}",
+            "-o", "json",
             "--kubeconfig", kubeconfig,
         ]
         try:
@@ -88,8 +158,13 @@ def wait_for_pods_ready(
             logger.warning("kubectl get pods failed: %s", (result.stderr or "").strip())
             time.sleep(poll_interval)
             continue
-        lines = [ln.strip() for ln in result.stdout.splitlines() if ln.strip()]
-        if not lines:
+        try:
+            pods = json.loads(result.stdout or "{}").get("items", [])
+        except ValueError:
+            logger.warning("kubectl get pods returned invalid JSON; retrying")
+            time.sleep(poll_interval)
+            continue
+        if not pods:
             last_status = "no matching pods yet"
             if not seen_pods and time.monotonic() - start > NO_PODS_GRACE_S:
                 raise TimeoutError(
@@ -103,22 +178,16 @@ def wait_for_pods_ready(
         all_ready = True
         active = 0
         summary = []
-        for line in lines:
-            parts = line.split()
-            if len(parts) not in (2, 3):
-                all_ready = False
-                summary.append(line)
-                continue
-            name_status, phase = parts[:2]
-            reason = parts[2] if len(parts) == 3 else ""
-            pod_name = name_status.rsplit("=", 1)[0]
-            if phase == "Failed" and reason == "Evicted":
+        for pod in pods:
+            pod_name = pod["metadata"]["name"]
+            phase = pod.get("status", {}).get("phase", "Unknown")
+            if _is_evicted(pod) and (_evicted_before(pod, wait_started) or _replaced(pod, pods)):
                 summary.append(f"{pod_name}=Evicted/ignored")
                 continue
             active += 1
-            ready_flag = "ready" if name_status.endswith("=True") else "not-ready"
-            summary.append(f"{pod_name}={phase}/{ready_flag}")
-            if phase not in ("Running", "Succeeded") or not name_status.endswith("=True"):
+            ready = _ready_condition(pod).get("status") == "True"
+            summary.append(f"{pod_name}={phase}/{'ready' if ready else 'not-ready'}")
+            if phase not in ("Running", "Succeeded") or not ready:
                 all_ready = False
         last_status = "; ".join(summary)
         if all_ready and active:
