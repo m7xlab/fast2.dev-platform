@@ -4,6 +4,18 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.5.0](https://github.com/m7xlab/fast2.dev-platform/compare/v1.4.2...v1.5.0) (2026-12-19)
+
+
+### Features
+
+* **sso:** approval lobby for external identity provider sign-in ([#53](https://github.com/m7xlab/fast2.dev-platform/issues/53)) ([95cced1](https://github.com/m7xlab/fast2.dev-platform/commit/95cced1d89302719e7620262315469bf78d0e120))
+
+
+### Bug Fixes
+
+* **sso:** cap every service login session at 6 hours ([#52](https://github.com/m7xlab/fast2.dev-platform/issues/52)) ([cbbdecb](https://github.com/m7xlab/fast2.dev-platform/commit/cbbdecb726402459b3eb85bc752d8b93ca6e4ad9))
+
 ## [1.4.2](https://github.com/m7xlab/fast2.dev-platform/compare/v1.4.1...v1.4.2) (2026-12-19)
 
 
