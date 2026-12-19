@@ -75,7 +75,7 @@ def wait_for_pods_ready(
             "kubectl", "get", "pods",
             "-n", namespace,
             "-l", label_selector,
-            "-o", "jsonpath={range .items[*]}{.metadata.name}={.status.conditions[?(@.type==\"Ready\")].status} {.status.phase}{\"\\n\"}{end}",
+            "-o", "jsonpath={range .items[*]}{.metadata.name}={.status.conditions[?(@.type==\"Ready\")].status} {.status.phase} {.status.reason}{\"\\n\"}{end}",
             "--kubeconfig", kubeconfig,
         ]
         try:
@@ -101,21 +101,27 @@ def wait_for_pods_ready(
             continue
         seen_pods = True
         all_ready = True
+        active = 0
         summary = []
         for line in lines:
             parts = line.split()
-            if len(parts) != 2:
+            if len(parts) not in (2, 3):
                 all_ready = False
                 summary.append(line)
                 continue
-            name_status, phase = parts
-            ready_flag = "ready" if name_status.endswith("=True") else "not-ready"
+            name_status, phase = parts[:2]
+            reason = parts[2] if len(parts) == 3 else ""
             pod_name = name_status.rsplit("=", 1)[0]
+            if phase == "Failed" and reason == "Evicted":
+                summary.append(f"{pod_name}=Evicted/ignored")
+                continue
+            active += 1
+            ready_flag = "ready" if name_status.endswith("=True") else "not-ready"
             summary.append(f"{pod_name}={phase}/{ready_flag}")
             if phase not in ("Running", "Succeeded") or not name_status.endswith("=True"):
                 all_ready = False
         last_status = "; ".join(summary)
-        if all_ready:
+        if all_ready and active:
             logger.info("All pods ready: %s", last_status)
             return
         logger.info("Waiting: %s", last_status)
