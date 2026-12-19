@@ -149,8 +149,11 @@ class GoogleCloudDns:
                 for r in self._gcloud(["dns", "record-sets", "list", f"--zone={self.zone}"])]
 
     def create_txt(self, record: Record) -> None:
+        # The value contains commas; ^~^ makes gcloud split the list on "~" instead of ",".
+        if "~" in record.value:
+            raise ValueError(f"TXT value for {record.name} contains '~', which gcloud would split: {record.value}")
         self._gcloud(["dns", "record-sets", "create", f"{record.name}.", "--type=TXT", "--ttl=300",
-                      f"--rrdatas=\"{record.value}\"", f"--zone={self.zone}"])
+                      f"--rrdatas=^~^\"{record.value}\"", f"--zone={self.zone}"])
 
 
 class CloudflareDns:
