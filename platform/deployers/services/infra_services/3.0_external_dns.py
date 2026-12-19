@@ -521,6 +521,32 @@ class ExternalDNS:
     # Vault publishing (Phase 2 inline)
     # ------------------------------------------------------------------
 
+    def _migrate_txt_ownership(self) -> None:
+        """Create ownership records under ``TXT_PREFIX`` before external-dns starts using it."""
+        from utils import dns_ownership
+
+        if self.dry_run:
+            logger.info("ExternalDNS: dry run, skipping ownership record migration.")
+            return
+        domain = self.dns_zone or self.domain_name
+        if self.dns_provider == "google":
+            dns = dns_ownership.GoogleCloudDns(self.project_id, domain)
+        elif self.dns_provider == "cloudflare":
+            token = (self.state.config.get("secrets_dns_api_token") if self.state else None)
+            if not token:
+                raise RuntimeError("ExternalDNS: Cloudflare API token missing, cannot migrate ownership records")
+            dns = dns_ownership.CloudflareDns(token, domain)
+        else:
+            logger.warning(
+                f"ExternalDNS: ownership record migration is not available for provider "
+                f"'{self.dns_provider}'. Records created before this version are not updated "
+                f"until their '{dns_ownership.TXT_PREFIX}' ownership records exist."
+            )
+            return
+        created = dns_ownership.migrate(dns, dns_ownership.wanted_hosts(self.kube_config), "external-dns",
+                                         self.external_dns_domain_filters)
+        logger.info(f"ExternalDNS: {len(created)} ownership records created under the new prefix.")
+
     def _publish_dns_secrets_to_vault(self) -> None:
         """Push external-dns secrets into Vault so the ExternalSecret
         rendered by ``_install_raw_extras`` can read them.
@@ -602,6 +628,9 @@ class ExternalDNS:
 
             # Deployment
             self.render_values_file()
+
+            # Existing records keep their owner under the new TXT prefix
+            self._migrate_txt_ownership()
 
             # Deploy the main service
             self.deploy_service(
