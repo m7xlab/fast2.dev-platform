@@ -52,7 +52,7 @@ rbac:
 serviceAccount:
   create: true
   name: monitoring-sa
-  nameTest:
+  nameTest: ""
   ## ServiceAccount labels.
   labels: {}
   ## Service account annotations. Can be templated.
@@ -732,6 +732,9 @@ grafana.ini:
     url: https://grafana.net
   users:
     default_theme: system
+  auth:
+    login_maximum_lifetime_duration: 6h
+    login_maximum_inactive_lifetime_duration: 6h
   security:
     allow_embedding: true
     cookie_samesite: none
@@ -754,6 +757,7 @@ grafana.ini:
     allow_sign_up: "true"
     auto_login: "true"
     scopes: "openid email profile"
+    use_refresh_token: true
     email_attribute_path: "email"
     login_attribute_path: "preferred_username"
     name_attribute_path: "name"

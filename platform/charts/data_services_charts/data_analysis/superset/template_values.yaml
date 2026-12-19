@@ -270,8 +270,8 @@ configOverrides:
     from flask import Flask
     from datetime import timedelta
 
-    # Set up max age of session to 24 hours
-    PERMANENT_SESSION_LIFETIME = timedelta(hours=24)
+    # Set up max age of session to 6 hours
+    PERMANENT_SESSION_LIFETIME = timedelta(hours=6)
     MAX_COOKIE_SIZE = 4096*1024
   enable_oauth: |
     import os

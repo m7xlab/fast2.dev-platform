@@ -5246,6 +5246,9 @@ config:
     otel_on: '{{ ternary "True" "False" .Values.otelCollector.tracesEnabled }}'
   fab:
     enable_proxy_fix: 'True'
+    session_lifetime_minutes: 360
+  api_auth:
+    jwt_expiration_time: 21600
   webserver:
     # For Airflow 2.X
     enable_proxy_fix: 'True'
