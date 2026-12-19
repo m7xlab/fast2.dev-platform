@@ -1,4 +1,4 @@
-"""The StackGres gate ignores failures of managed-SQL script entries that were removed later."""
+"""The StackGres gate ignores failures of removed script entries and of databases that already exist."""
 import pytest
 
 from cli import service_gates as gates
@@ -52,6 +52,53 @@ def test_unreadable_sgscript_keeps_every_failure(monkeypatch):
     monkeypatch.setattr(gates.r, "get_json", lambda args, kc: None if args[1] == "sgscript" else real(args, kc))
     with pytest.raises(gates.r.GateError, match="keycloak"):
         gates._gate_stackgres("5.0_stackgres_postgresql", "global-postgresql", "kc", print)
+
+
+def _rerun_cluster(failure_code):
+    return {
+        "spec": CLUSTER["spec"],
+        "status": {"managedSql": {"scripts": [
+            CLUSTER["status"]["managedSql"]["scripts"][0],
+            {"id": 1, "completedAt": "2026-12-10T22:15:52Z", "failedAt": "2026-12-18T12:00:43Z",
+             "scripts": [{"id": 0, "version": 4, "failureCode": failure_code,
+                          "failure": 'ERROR: database "keycloak" already exists'},
+                         {"id": 1, "version": 4}]},
+        ]}},
+    }
+
+
+@pytest.mark.parametrize("code, passes", [("42P04", True), ("42501", False)])
+def test_existing_database_on_a_rerun_passes_the_gate(monkeypatch, code, passes):
+    _patch(monkeypatch, [0, 1])
+    cluster = _rerun_cluster(code)
+    scripts = {"fast2dev-global-psql-default": [{"id": 0, "version": 0}],
+               "database-init-script": [{"id": 0, "version": 4}, {"id": 1, "version": 4}]}
+    monkeypatch.setattr(gates.r, "get_json", lambda args, kc: cluster if args[1] == "sgcluster"
+                        else {"spec": {"scripts": scripts[args[2]]}} if args[1] == "sgscript" else None)
+    monkeypatch.setattr(gates.r, "items", lambda *a, **k: [])
+    if passes:
+        gates._gate_stackgres("5.0_stackgres_postgresql", "global-postgresql", "kc", print)
+    else:
+        with pytest.raises(gates.r.GateError, match="keycloak"):
+            gates._gate_stackgres("5.0_stackgres_postgresql", "global-postgresql", "kc", print)
+
+
+def test_failed_run_without_failure_details_is_not_done(monkeypatch):
+    cluster = {
+        "spec": CLUSTER["spec"],
+        "status": {"managedSql": {"scripts": [
+            CLUSTER["status"]["managedSql"]["scripts"][0],
+            {"id": 1, "failedAt": "2026-12-18T12:00:43Z", "scripts": []},
+        ]}},
+    }
+    monkeypatch.setattr(gates.r, "get_json", lambda args, kc: cluster if args[1] == "sgcluster"
+                        else {"spec": {"scripts": [{"id": 0, "version": 0}]}} if args[1] == "sgscript" else None)
+    monkeypatch.setattr(gates.r, "wait_job_complete", lambda *a, **k: None)
+    results = []
+    monkeypatch.setattr(gates.r, "wait_until", lambda check, *a: results.append(check()))
+    monkeypatch.setattr(gates.r, "items", lambda *a, **k: [])
+    gates._gate_stackgres("5.0_stackgres_postgresql", "global-postgresql", "kc", print)
+    assert results[0][0] is False
 
 
 def test_data_replication_waits_for_the_destination_job(monkeypatch):
