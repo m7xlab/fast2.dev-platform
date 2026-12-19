@@ -10,9 +10,9 @@ skips records it cannot prove it owns. ``plan_ownership_records`` lists the new 
 records to create so existing records stay managed:
 
 * a copy of every old-format TXT record owned by ``owner``;
-* an ownership record for each record an ingress or service asks for that has no
-  ownership record yet (the zone apex on existing installations). Records that
-  another owner holds are never taken over.
+* an ownership record for the zone apex when an ingress or service asks for it and
+  it has no ownership record (it could never get one before). Other records without
+  an owner, and records that another owner holds, are left alone.
 """
 from __future__ import annotations
 
@@ -74,9 +74,9 @@ def _in_domains(host: str, domains: list[str] | None) -> bool:
 
 
 def plan_ownership_records(records: list[Record], wanted: dict[str, str], owner: str,
-                           domains: list[str] | None = None) -> list[Record]:
+                           domains: list[str] | None = None, apex: str = "") -> list[Record]:
     """TXT records to create. ``wanted`` maps host to the resource that asks for it;
-    ``domains`` limits the plan to the external-dns domain filters."""
+    ``domains`` limits the plan to the external-dns domain filters; ``apex`` is the zone name."""
     names = {(_fqdn(r.name), r.type.upper()) for r in records}
     owned = set()
     plan: dict[str, Record] = {}
@@ -96,7 +96,7 @@ def plan_ownership_records(records: list[Record], wanted: dict[str, str], owner:
             plan[name] = Record(name, "TXT", record.value.strip().strip('"'))
     for record in records:
         host, record_type = _fqdn(record.name), record.type.upper()
-        if (record_type not in ("A", "AAAA", "CNAME") or (host, record_type) in owned
+        if (host != _fqdn(apex) or record_type not in ("A", "AAAA", "CNAME") or (host, record_type) in owned
                 or host not in wanted or not _in_domains(host, domains)):
             continue
         name = new_txt_name(host, record_type)
@@ -131,10 +131,11 @@ class GoogleCloudDns:
     def __init__(self, project: str, domain: str):
         self.project = project
         zones = self._gcloud(["dns", "managed-zones", "list"])
-        matches = [z for z in zones if _fqdn(domain).endswith(_fqdn(z["dnsName"]))]
+        matches = [z for z in zones if _in_domains(_fqdn(domain), [z["dnsName"]])]
         if not matches:
             raise RuntimeError(f"no Cloud DNS zone for {domain} in {project}")
-        self.zone = max(matches, key=lambda z: len(z["dnsName"]))["name"]
+        best = max(matches, key=lambda z: len(z["dnsName"]))
+        self.zone, self.apex = best["name"], _fqdn(best["dnsName"])
 
     def _gcloud(self, args: list[str]):
         result = subprocess.run(["gcloud", *args, f"--project={self.project}", "--format=json"],
@@ -161,7 +162,7 @@ class CloudflareDns:
         for i in range(len(labels) - 1):
             found = self._get("/zones", {"name": ".".join(labels[i:])})
             if found:
-                self.zone = found[0]["id"]
+                self.zone, self.apex = found[0]["id"], _fqdn(found[0]["name"])
                 return
         raise RuntimeError(f"no Cloudflare zone for {domain}")
 
@@ -189,7 +190,7 @@ class CloudflareDns:
 def migrate(dns, wanted: dict[str, str], owner: str, domains: list[str] | None = None,
             log=logger.info) -> list[Record]:
     """Create the missing prefixed ownership records; returns what was created."""
-    plan = plan_ownership_records(dns.records(), wanted, owner, domains)
+    plan = plan_ownership_records(dns.records(), wanted, owner, domains, dns.apex)
     for record in plan:
         dns.create_txt(record)
         log(f"external-dns ownership record created: {record.name}")

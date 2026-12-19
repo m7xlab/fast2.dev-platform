@@ -76,3 +76,24 @@ def test_migration_runs_before_the_chart_upgrade(monkeypatch):
     deployer.metadata_collector = SimpleNamespace(add_deployment_record=lambda record: None)
     deployer.run()
     assert order == ["migrate", "helm"]
+
+
+def test_migration_failure_does_not_stop_the_chart_upgrade(monkeypatch):
+    order = []
+    deployer = _deployer("google")
+    deployer.customer, deployer.deployment_environment = "acme", "infrastructure"
+    for name in ("_publish_dns_secrets_to_vault", "render_values_file"):
+        monkeypatch.setattr(deployer, name, lambda: None)
+
+    def broken():
+        raise RuntimeError("gcloud not found")
+
+    monkeypatch.setattr(deployer, "_migrate_txt_ownership", broken)
+    monkeypatch.setattr(deployer, "deploy_service", lambda **k: order.append("helm"))
+    monkeypatch.setattr(deployer, "get_deployed_app_version", lambda *a: "v0.24.0")
+    for attr in ("chart_repo_name", "chart_repo", "deployment_name", "chart_name", "chart_version",
+                 "namespace", "values_path", "app_name", "cloud_provider"):
+        setattr(deployer, attr, attr)
+    deployer.metadata_collector = SimpleNamespace(add_deployment_record=lambda record: None)
+    deployer.run()
+    assert order == ["helm"]

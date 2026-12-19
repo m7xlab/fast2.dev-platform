@@ -630,7 +630,14 @@ class ExternalDNS:
             self.render_values_file()
 
             # Existing records keep their owner under the new TXT prefix
-            self._migrate_txt_ownership()
+            try:
+                self._migrate_txt_ownership()
+            except Exception as exc:
+                logger.warning(
+                    f"ExternalDNS: ownership record migration failed ({exc}). Records created "
+                    f"before this version stay as they are until it succeeds; run the external_dns "
+                    f"upgrade again once DNS access works."
+                )
 
             # Deploy the main service
             self.deploy_service(
