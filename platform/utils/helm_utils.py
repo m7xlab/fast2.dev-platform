@@ -6,7 +6,7 @@ import logging
 import os
 import subprocess
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +53,9 @@ MIN_POD_READY_TIMEOUT_S = 1800
 NO_PODS_GRACE_S = 300
 
 
+STALE_EVICTION_MARGIN_S = 120
+
+
 def _ready_condition(pod: dict) -> dict:
     return next((c for c in pod.get("status", {}).get("conditions", []) if c.get("type") == "Ready"), {})
 
@@ -93,14 +96,20 @@ def _eviction_time(pod: dict) -> datetime | None:
 
 
 def _evicted_before(pod: dict, moment: datetime) -> bool:
-    """Evicted before the wait started: left over from before this upgrade."""
+    """Evicted well before the wait started: left over from before this upgrade.
+
+    The margin covers a difference between the local clock and the cluster clock.
+    """
     evicted = _eviction_time(pod)
-    return bool(evicted and evicted < moment)
+    return bool(evicted and evicted < moment - timedelta(seconds=STALE_EVICTION_MARGIN_S))
 
 
 def _replaced(pod: dict, pods: list[dict]) -> bool:
-    """A pod of the same owner, created after the eviction, has not failed."""
-    evicted = _eviction_time(pod)
+    """A pod of the same owner, created after the eviction, has not failed.
+
+    Without an eviction time, the evicted pod's own creation time is the baseline.
+    """
+    evicted = _eviction_time(pod) or _timestamp(pod["metadata"].get("creationTimestamp"))
     if not evicted:
         return False
     for other in pods:

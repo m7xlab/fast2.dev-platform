@@ -103,3 +103,18 @@ def test_failed_new_pod_blocks_the_wait_during_a_rollout(monkeypatch):
 
 def test_not_ready_pod_still_times_out(monkeypatch):
     _times_out(monkeypatch, [pod("worker", "sts", ready=False)], "worker=Running/not-ready")
+
+
+def test_pod_evicted_just_before_the_wait_is_not_treated_as_stale(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    just_now = (datetime.now(timezone.utc) - timedelta(seconds=30)).isoformat()
+    _times_out(monkeypatch, [pod("web-old", "rs-1"), evicted("web-new", "rs-2", disrupted=just_now)],
+               "web-new=Failed/not-ready")
+
+
+def test_without_an_eviction_time_a_newer_pod_is_still_a_replacement(monkeypatch):
+    evicted_pod = evicted("web-0", "rs-2", created=DURING)
+    evicted_pod["status"]["conditions"] = []
+    monkeypatch.setattr(subprocess, "run", _kubectl([evicted_pod, pod("web-1", "rs-2", created=LATER)]))
+    helm_utils.wait_for_pods_ready("app=x", "ns", "/kubeconfig")
