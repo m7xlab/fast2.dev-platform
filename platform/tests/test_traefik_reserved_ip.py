@@ -82,24 +82,38 @@ def test_gcp_values_name_the_reserved_address(module, tmp_path, monkeypatch):
     assert service["annotations"] == {"networking.gke.io/load-balancer-ip-addresses": "acme-project-traefik-ext-ip"}
 
 
-def _gate(monkeypatch, live_ip, cloud_provider="gcp", external_ip="34.88.9.138"):
-    monkeypatch.setattr(readiness, "wait_loadbalancer_ip", lambda *a, **k: live_ip)
+def _gate(monkeypatch, live_ips, cloud_provider="gcp", external_ip="34.88.9.138"):
+    """Run the gate while the load balancer reports ``live_ips`` one poll after another."""
+    addresses = iter(live_ips)
+    current = {"ip": next(addresses)}
+
+    def poll(*args):
+        current["ip"] = next(addresses, current["ip"])
+        return current["ip"]
+    monkeypatch.setattr(readiness, "wait_loadbalancer_ip", lambda *a, **k: current["ip"])
+    monkeypatch.setattr(readiness, "loadbalancer_ip", poll)
+    monkeypatch.setattr(readiness, "POLL_S", 0)
+    monkeypatch.setattr(service_gates, "GATE_TIMEOUT_S", 0.2)
     service = SimpleNamespace(cloud_provider=cloud_provider, external_ip=external_ip)
     service_gates._gate_traefik(service, "traefik-ingress", None, lambda msg: None)
 
 
 def test_gate_passes_on_the_reserved_ip(monkeypatch):
-    _gate(monkeypatch, "34.88.9.138")
+    _gate(monkeypatch, ["34.88.9.138"])
+
+
+def test_gate_waits_while_the_load_balancer_moves_to_the_reserved_ip(monkeypatch):
+    _gate(monkeypatch, ["34.88.2.200", "34.88.2.200", "34.88.9.138"])
 
 
 @pytest.mark.parametrize("cloud_provider", ["gcp", "self-managed"])
-def test_gate_fails_when_the_load_balancer_is_not_on_the_reserved_ip(monkeypatch, cloud_provider):
-    with pytest.raises(readiness.GateError, match="34.88.2.200, not the reserved IP 34.88.9.138"):
-        _gate(monkeypatch, "34.88.2.200", cloud_provider=cloud_provider)
+def test_gate_fails_when_the_load_balancer_stays_on_another_ip(monkeypatch, cloud_provider):
+    with pytest.raises(readiness.GateError, match="uses 34.88.2.200, waiting for the reserved IP 34.88.9.138"):
+        _gate(monkeypatch, ["34.88.2.200"], cloud_provider=cloud_provider)
 
 
 def test_gate_accepts_any_address_without_a_reserved_ip(monkeypatch):
-    _gate(monkeypatch, "203.0.113.7", cloud_provider="aws", external_ip=None)
+    _gate(monkeypatch, ["203.0.113.7"], cloud_provider="aws", external_ip=None)
 
 
 @pytest.mark.parametrize("live_ip, warns", [("34.88.2.200", True), ("34.88.9.138", False), (None, False)])
@@ -110,3 +124,26 @@ def test_upgrade_warns_before_moving_the_load_balancer(monkeypatch, capsys, live
     DeploymentManager._warn_traefik_address_move(wizard, "traefik-ingress")
     out = capsys.readouterr().out
     assert ("moves it to 34.88.9.138" in out) is warns
+
+
+@pytest.mark.parametrize("live_ip, warns", [("34.88.2.200", True), ("34.88.9.138", False), (None, False)])
+def test_deployer_logs_when_the_load_balancer_will_move(module, tmp_path, monkeypatch, caplog, live_ip, warns):
+    traefik = _traefik(module, tmp_path)
+    seen = {}
+
+    def live(namespace, kubeconfig):
+        seen.update(namespace=namespace, kubeconfig=kubeconfig)
+        return live_ip
+    monkeypatch.setattr(module, "loadbalancer_ip", live)
+    traefik.warn_if_address_moves()
+    assert seen == {"namespace": "traefik-ingress", "kubeconfig": str(tmp_path / "kubeconfig")}
+    assert ("moves from 34.88.2.200 to the reserved IP 34.88.9.138" in caplog.text) is warns
+
+
+def test_load_balancer_address_skips_empty_endpoints(monkeypatch):
+    services = [
+        {"spec": {"type": "ClusterIP"}},
+        {"spec": {"type": "LoadBalancer"}, "status": {"loadBalancer": {"ingress": [{}, {"ip": "34.88.9.138"}]}}},
+    ]
+    monkeypatch.setattr(readiness, "items", lambda args, kc: services)
+    assert readiness.loadbalancer_ip("traefik-ingress", None) == "34.88.9.138"

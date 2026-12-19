@@ -301,9 +301,9 @@ def loadbalancer_ip(namespace: str, kubeconfig: str | None) -> str | None:
     for s in items(["get", "svc", "-n", namespace], kubeconfig):
         if (s.get("spec") or {}).get("type") != "LoadBalancer":
             continue
-        ing = ((s.get("status") or {}).get("loadBalancer") or {}).get("ingress") or []
-        if ing:
-            return ing[0].get("ip") or ing[0].get("hostname") or None
+        for endpoint in ((s.get("status") or {}).get("loadBalancer") or {}).get("ingress") or []:
+            if endpoint.get("ip") or endpoint.get("hostname"):
+                return endpoint.get("ip") or endpoint.get("hostname")
     return None
 
 

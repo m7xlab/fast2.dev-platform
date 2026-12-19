@@ -252,8 +252,10 @@ class TraefikIngress:
         """
         if not self.external_ip:
             raise ValueError(
-                "Traefik on GCP needs the reserved IP from "
-                "terraform/google_cloud/terragrunt/bi-platform/04-external-ip-traefik/external_ip_traefik.txt"
+                "Traefik on GCP needs the reserved IP. Phase 1 writes it to "
+                "terraform/google_cloud/terragrunt/bi-platform/04-external-ip-traefik/external_ip_traefik.txt "
+                "and the installer keeps it as infra_external_ip in the deployment state. "
+                "Restore the deployment files with --from-repo, or apply 04-external-ip-traefik, and run again."
             )
         if self.dry_run:
             return f"{self.project_id}-traefik-ext-ip"
