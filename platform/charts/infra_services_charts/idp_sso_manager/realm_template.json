@@ -50,6 +50,15 @@
   "roles": {
     "realm": [
       {
+        "id": "70fb7086-8bf1-4be1-a0eb-c7d4f6278f60",
+        "name": "{{ realm_name }}-access",
+        "description": "Approved to sign in through an external identity provider",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "068ed079-21f8-461d-a7ee-4cf3a4ee7063",
+        "attributes": {}
+      },
+      {
         "id": "dac7f0e0-b1d0-44db-919e-befc9f31d2aa",
         "name": "default-roles-fast2.dev-platform",
         "description": "${role_default-roles}",
@@ -551,6 +560,17 @@
   },
   "groups": [
     {
+      "id": "565f4680-5b57-4d8b-8697-6f0f51bc92c4",
+      "name": "Data Platform Access",
+      "path": "/Data Platform Access",
+      "subGroups": [],
+      "attributes": {},
+      "realmRoles": [
+        "{{ realm_name }}-access"
+      ],
+      "clientRoles": {}
+    },
+    {
       "id": "969db013-8c25-41f8-ad20-cce4f44e1dfd",
       "name": "Access Management",
       "path": "/Access Management",
@@ -859,6 +879,7 @@
       ],
       "groups": [
         "/Access Management/Administrators",
+        "/Data Platform Access",
         "/Data Platform Services/Data_Analysis",
         "/Data Platform Services/Data_Catalog",
         "/Data Platform Services/Data_Governance",
@@ -4128,6 +4149,113 @@
   "supportedLocales": [],
   "authenticationFlows": [
     {
+      "id": "292b78a3-0008-4073-87f9-33553902744b",
+      "alias": "require-{{ realm_name }}-access",
+      "description": "Post login flow for identity providers: deny users without the {{ realm_name }}-access role",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorFlow": true,
+          "requirement": "CONDITIONAL",
+          "priority": 10,
+          "autheticatorFlow": true,
+          "flowAlias": "deny-unapproved-users",
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "allow-access-authenticator",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "id": "4e5ef1f8-473b-4553-af6c-417cb8f7f057",
+      "alias": "deny-unapproved-users",
+      "description": "Deny access when the user is not approved",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-role",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "autheticatorFlow": false,
+          "authenticatorConfig": "not-{{ realm_name }}-access",
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "deny-access-authenticator",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "autheticatorFlow": false,
+          "authenticatorConfig": "pending-approval",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "id": "7ebb014a-099d-4054-b818-f74b423c94f8",
+      "alias": "first broker login auto link",
+      "description": "First identity provider login: create the user, or link an existing user with the same verified email",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "idp-review-profile",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "autheticatorFlow": false,
+          "authenticatorConfig": "review profile when missing",
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "autheticatorFlow": true,
+          "flowAlias": "create or link user",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "id": "e3091309-d7b9-4f14-a733-f9ae05ce4d6c",
+      "alias": "create or link user",
+      "description": "Create a new user, or link to the existing user with the same email",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "idp-create-user-if-unique",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "idp-auto-link",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 20,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
       "id": "c4af7f28-efe9-445a-adc0-02b6c2ebbde6",
       "alias": "Account verification options",
       "description": "Method with which to verity the existing account",
@@ -4640,6 +4768,28 @@
     }
   ],
   "authenticatorConfig": [
+    {
+      "id": "0a5d6555-d090-4b50-a0e3-7c215431f94f",
+      "alias": "not-{{ realm_name }}-access",
+      "config": {
+        "condUserRole": "{{ realm_name }}-access",
+        "negate": "true"
+      }
+    },
+    {
+      "id": "ef0f4f77-70bc-4b96-a1f0-179384fc4262",
+      "alias": "pending-approval",
+      "config": {
+        "denyErrorMessage": "Your account is waiting for approval. Ask a data platform administrator to grant access, then sign in again."
+      }
+    },
+    {
+      "id": "1064a3b2-f9aa-4ada-933b-8e63e01b1975",
+      "alias": "review profile when missing",
+      "config": {
+        "update.profile.on.first.login": "missing"
+      }
+    },
     {
       "id": "84668613-a79b-4bea-ab4d-941013312792",
       "alias": "create unique user config",
