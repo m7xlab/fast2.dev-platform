@@ -476,6 +476,7 @@ class ExternalDNS:
                 'dns_extra_args': extra_args_yaml,
                 'dns_policy': self.dns_policy,
                 'dns_zone': self.dns_zone,
+                'txt_prefix': getattr(self, 'txt_prefix', None),
                 'vault_secret_path': f"customer/{self.customer}/external-dns",
                 # NOTE: secrets_dns_* keys are NOT passed into the
                 # chart's template_values.yaml context. That file is
@@ -520,6 +521,48 @@ class ExternalDNS:
     # ------------------------------------------------------------------
     # Vault publishing (Phase 2 inline)
     # ------------------------------------------------------------------
+
+    def _live_txt_prefix(self):
+        """``txtPrefix`` of the installed release; the new prefix only when no release exists.
+
+        When the release cannot be read, keep the old format (None): it is safe for
+        existing records, and the next upgrade migrates them.
+        """
+        from utils.dns_ownership import TXT_PREFIX
+
+        try:
+            result = subprocess.run(["helm", "get", "values", self.deployment_name, "-n", self.namespace,
+                                     "-o", "json", "--kubeconfig", self.kube_config],
+                                    capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if result.returncode != 0:
+            return TXT_PREFIX if "release: not found" in (result.stderr or "") else None
+        try:
+            return (json.loads(result.stdout or "{}") or {}).get("txtPrefix")
+        except (ValueError, AttributeError):
+            return None
+
+    def _migrate_txt_ownership(self) -> None:
+        """Create ownership records under ``TXT_PREFIX`` before external-dns starts using it."""
+        from utils import dns_ownership
+
+        if self.dry_run:
+            logger.info("ExternalDNS: dry run, skipping ownership record migration.")
+            return
+        domain = self.dns_zone or self.domain_name
+        if self.dns_provider == "google":
+            dns = dns_ownership.GoogleCloudDns(self.project_id, domain)
+        elif self.dns_provider == "cloudflare":
+            token = (self.state.config.get("secrets_dns_api_token") if self.state else None)
+            if not token:
+                raise RuntimeError("ExternalDNS: Cloudflare API token missing, cannot migrate ownership records")
+            dns = dns_ownership.CloudflareDns(token, domain)
+        else:
+            raise RuntimeError(f"ownership record migration is not available for provider '{self.dns_provider}'")
+        created = dns_ownership.migrate(dns, dns_ownership.wanted_hosts(self.kube_config), "external-dns",
+                                         self.external_dns_domain_filters)
+        logger.info(f"ExternalDNS: {len(created)} ownership records created under the new prefix.")
 
     def _publish_dns_secrets_to_vault(self) -> None:
         """Push external-dns secrets into Vault so the ExternalSecret
@@ -599,6 +642,20 @@ class ExternalDNS:
             #    them). Source of truth: state.config['secrets_dns_*']
             #    collected by the wizard in Phase 4.
             self._publish_dns_secrets_to_vault()
+
+            # Existing records keep their owner under the new TXT prefix.
+            # If that fails, keep the prefix the running release uses so
+            # external-dns does not lose ownership of existing records.
+            from utils.dns_ownership import TXT_PREFIX
+            self.txt_prefix = TXT_PREFIX
+            try:
+                self._migrate_txt_ownership()
+            except Exception as exc:
+                self.txt_prefix = self._live_txt_prefix()
+                logger.warning(
+                    f"ExternalDNS: ownership record migration failed ({exc}). Keeping TXT prefix "
+                    f"{self.txt_prefix!r}; run the external_dns upgrade again once DNS access works."
+                )
 
             # Deployment
             self.render_values_file()
