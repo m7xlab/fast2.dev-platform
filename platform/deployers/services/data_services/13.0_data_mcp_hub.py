@@ -234,7 +234,7 @@ class PlatformMcpHub:
 
     def render_values(self, targets):
         names = {t["name"] for t in targets}
-        if not self.airbyte_mcp_version:
+        if "airbyte" in names and not self.airbyte_mcp_version:
             raise ValueError("airbyte_mcp_version is not set (13.0_data_mcp_hub in data_services_config.json)")
         self.render_template(self.values_template, self.values_path, {
             'deployment_name': self.deployment_name,

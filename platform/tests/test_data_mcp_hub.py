@@ -151,11 +151,21 @@ def test_superset_is_exposed_when_bi_is_deployed(hub):
     assert "superset" in [t["name"] for t in targets]
 
 
-def test_airbyte_mcp_version_is_required_even_without_the_airbyte_backend(module, tmp_path):
+def _hub_without_version(module, tmp_path):
     hub = module.PlatformMcpHub.from_cli_args(_cli_args(tmp_path))
     hub.values_path = str(tmp_path / "values.yaml")
+    return hub
+
+
+def test_airbyte_backend_needs_the_airbyte_mcp_version(module, tmp_path):
     with pytest.raises(ValueError, match="airbyte_mcp_version"):
-        _render(hub, {"data-control-plane", "monitoring"})
+        _render(_hub_without_version(module, tmp_path), {"data-control-plane", "data-replication"})
+
+
+def test_without_the_airbyte_backend_the_chart_default_tag_stays(module, tmp_path):
+    _, values = _render(_hub_without_version(module, tmp_path), {"data-control-plane", "monitoring"})
+    assert values["airbyte"]["enabled"] is False
+    assert "image" not in values["airbyte"]
 
 
 def test_airbyte_image_tag_comes_from_the_installer_config(hub):
