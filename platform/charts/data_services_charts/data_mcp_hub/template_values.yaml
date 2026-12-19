@@ -131,8 +131,10 @@ kubernetes:
 
 airbyte:
   enabled: {{ airbyte_enabled | lower }}
+{%- if airbyte_mcp_version %}
   image:
     tag: "{{ airbyte_mcp_version }}"
+{%- endif %}
   apiUrl: "{{ airbyte_api_url }}"
   workspaceId: "{{ airbyte_workspace_id }}"
   safeMode: "{{ airbyte_safe_mode }}"

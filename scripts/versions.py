@@ -44,6 +44,7 @@ CONFIG_TAG_KEYS = {
     ("data_services_config.json", "4.5_data_streaming", "image_tag"): "data-streaming",
     ("data_services_config.json", "5.0_data_orchestration", "image_tag"): "orchestration-airflow",
     ("infrastructure_services_config.json", "9.0_idp_sso_manager", "image_tag"): "console-idp",
+    ("data_services_config.json", "13.0_data_mcp_hub", "airbyte_mcp_version"): "airbyte-mcp",
 }
 
 
