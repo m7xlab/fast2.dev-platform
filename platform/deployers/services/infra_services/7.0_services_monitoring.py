@@ -12,6 +12,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, TemplateNotFound # type: ignore
 from cli.state import vault_structure_path
 from utils.helm_utils import add_or_keep_helm_repo
+from utils.readiness import wait_until
 from utils.environment_profiles import ENVIRONMENTS, resolve_environment, service_size
 
 # Configure logging
@@ -271,6 +272,16 @@ class PlatformMonitoring:
         cmd = ["kubectl"] + ([f"--kubeconfig={self.kube_config}"] if getattr(self, "kube_config", None) else []) + args
         return subprocess.run(cmd, input=input_text, capture_output=True, text=True)
 
+    GRAFANA_READY_TIMEOUT_S = 600
+
+    @staticmethod
+    def _grafana_health(base):
+        try:
+            status = requests.get(f"{base}/api/health", timeout=10).status_code
+        except requests.RequestException as exc:
+            return False, type(exc).__name__
+        return status == 200, f"HTTP {status}"
+
     def ensure_control_plane_grafana_token(self):
         """Give the control plane a read-only Grafana token for the landing page alert tile.
 
@@ -287,6 +298,7 @@ class PlatformMonitoring:
         data = json.loads(res.stdout).get("data", {})
         admin = (base64.b64decode(data.get("adminUser", "")).decode(), base64.b64decode(data.get("adminPassword", "")).decode())
         base = f"https://{self.ingress_host}"
+        wait_until(lambda: self._grafana_health(base), self.GRAFANA_READY_TIMEOUT_S, "Grafana API", logger.info)
 
         current = self._kubectl_quiet(["get", "secret", self.CONTROL_PLANE_GRAFANA_SECRET, "-n", self.CONTROL_PLANE_NAMESPACE,
                                        "-o", "jsonpath={.data.GRAFANA_API_TOKEN}"])
