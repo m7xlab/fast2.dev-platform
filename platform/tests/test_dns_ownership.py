@@ -78,3 +78,16 @@ def test_cloud_dns_zone_is_matched_on_a_label_boundary(monkeypatch):
     monkeypatch.setattr(dns_ownership.GoogleCloudDns, "_gcloud", lambda self, args: zones)
     dns = dns_ownership.GoogleCloudDns("project", "data.example.com")
     assert (dns.zone, dns.apex) == ("parent", "example.com")
+
+
+def test_cloud_dns_create_keeps_the_commas_in_one_txt_value(monkeypatch):
+    from utils import dns_ownership
+
+    calls = []
+    monkeypatch.setattr(dns_ownership.GoogleCloudDns, "_gcloud", lambda self, args: calls.append(args) or [])
+    dns = dns_ownership.GoogleCloudDns.__new__(dns_ownership.GoogleCloudDns)
+    dns.zone = "zone"
+    value = ownership_value(OWNER, "ingress/ns/app")
+    dns.create_txt(Record(f"extdns-a.airflow.{ZONE}", "TXT", value))
+    assert f'--rrdatas=^~^"{value}"' in calls[0]
+    assert "~" not in value
