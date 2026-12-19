@@ -86,7 +86,9 @@ class GoogleCloudManager:
         self.shared_host = shared_host
         self.kubernetes_version = kubernetes_version
         self.gke_machine_type = gke_machine_type
-        self.gke_disk_size = gke_disk_size if gke_disk_size is not None else 100
+        self.gke_disk_size = int(gke_disk_size) if gke_disk_size is not None else 100
+        if self.gke_disk_size < 10:
+            raise ValueError(f"gke_disk_size must be at least 10 GB, got {self.gke_disk_size}")
         self.gke_spot = gke_spot
         self.k8s_master_ipv4_cidr_block = k8s_master_ipv4_cidr_block
         # New state management and GKE deployment type parameters
