@@ -4,6 +4,16 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.5.1](https://github.com/m7xlab/fast2.dev-platform/compare/v1.5.0...v1.5.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **external-dns:** keep the zone apex record up to date ([#57](https://github.com/m7xlab/fast2.dev-platform/issues/57)) ([da0ad7a](https://github.com/m7xlab/fast2.dev-platform/commit/da0ad7a0c5a0bcc2992c8f050c34faf2a6e4724d))
+* **gke:** 100 GB node boot disks ([#55](https://github.com/m7xlab/fast2.dev-platform/issues/55)) ([335bb1f](https://github.com/m7xlab/fast2.dev-platform/commit/335bb1f08a3aec83db3f8945855784e60cc0d802))
+* **installer:** ignore an evicted pod only when it is stale or replaced ([#59](https://github.com/m7xlab/fast2.dev-platform/issues/59)) ([0b78018](https://github.com/m7xlab/fast2.dev-platform/commit/0b78018673fc56cce41de919cafe2b083f67f23f))
+* **installer:** ignore evicted pods and wait for Grafana before its token ([#56](https://github.com/m7xlab/fast2.dev-platform/issues/56)) ([5bf910f](https://github.com/m7xlab/fast2.dev-platform/commit/5bf910fd392e0fe87c92423b07d50b2c2dea5b3a))
+
 ## [1.5.0](https://github.com/m7xlab/fast2.dev-platform/compare/v1.4.2...v1.5.0) (2026-12-19)
 
 
