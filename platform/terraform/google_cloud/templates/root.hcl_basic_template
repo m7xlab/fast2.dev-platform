@@ -85,6 +85,7 @@ locals {
   dns_record_name = "{{ customer }}"
 #07-gke-cluster  #"t2d-standard-4" vs "e2-standard-4"
   gke_machine_type = "e2-standard-4"
+  gke_disk_size = 100
   spot = true
   kubernetes_version = "latest"
   gke_name = "data-development-platform"

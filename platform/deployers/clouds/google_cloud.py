@@ -54,7 +54,7 @@ logger = None
 class GoogleCloudManager:
     def __init__(self, deployment, billing_account_id, parent_folder, customer, domain_name, admin_email, whitelisted_ips, region, project_id=None, cloud_provider=None, 
                  cidr_block=None, cluster_ipv4_cidr_block=None, services_ipv4_cidr_block=None, private_service_connect_cidr=None,
-                 lb_subnet_cidr=None, shared_host=None, kubernetes_version=None, gke_machine_type=None, gke_spot=None, k8s_master_ipv4_cidr_block=None,
+                 lb_subnet_cidr=None, shared_host=None, kubernetes_version=None, gke_machine_type=None, gke_disk_size=None, gke_spot=None, k8s_master_ipv4_cidr_block=None,
                  terraform_state=None, state_project=None, state_location=None, state_bucket=None, gke_deployment_type=None,
                  service_account_key=None, access_token=None, refresh_token=None, token_expiry=None, token_key=None, metadata_collector=None, logger=None, dry_run=False):
         # Add these new attributes
@@ -86,6 +86,9 @@ class GoogleCloudManager:
         self.shared_host = shared_host
         self.kubernetes_version = kubernetes_version
         self.gke_machine_type = gke_machine_type
+        self.gke_disk_size = int(gke_disk_size) if gke_disk_size is not None else 100
+        if self.gke_disk_size < 10:
+            raise ValueError(f"gke_disk_size must be at least 10 GB, got {self.gke_disk_size}")
         self.gke_spot = gke_spot
         self.k8s_master_ipv4_cidr_block = k8s_master_ipv4_cidr_block
         # New state management and GKE deployment type parameters
@@ -160,6 +163,7 @@ class GoogleCloudManager:
             'shared_host': self.shared_host,
             'kubernetes_version': self.kubernetes_version,
             'gke_machine_type': self.gke_machine_type,
+            'gke_disk_size': self.gke_disk_size,
             'gke_spot': self.gke_spot,
             'k8s_master_ipv4_cidr_block': self.k8s_master_ipv4_cidr_block,
             'terraform_state': self.terraform_state,
@@ -489,6 +493,7 @@ class GoogleCloudManager:
             shared_host=args.shared_host,
             kubernetes_version=args.kubernetes_version,
             gke_machine_type=args.gke_machine_type,
+            gke_disk_size=getattr(args, 'gke_disk_size', None),
             gke_spot=args.gke_spot,
             k8s_master_ipv4_cidr_block=args.k8s_master_ipv4_cidr_block,
             terraform_state=args.terraform_state,
@@ -609,6 +614,10 @@ if __name__ == "__main__":
     optional_args.add_argument(
         '--gke_machine_type',
         help='GKE machine type'
+    )
+    optional_args.add_argument(
+        '--gke_disk_size', type=int,
+        help='Node disk size (GB)'
     )
     optional_args.add_argument(
         '--gke_spot',

@@ -108,7 +108,7 @@ class AmazonCloudManager:
         self.eks_min_size = eks_min_size if eks_min_size is not None else 6
         self.eks_max_size = eks_max_size if eks_max_size is not None else 10
         self.eks_desired_size = eks_desired_size if eks_desired_size is not None else 6
-        self.eks_disk_size = eks_disk_size if eks_disk_size is not None else 50
+        self.eks_disk_size = eks_disk_size if eks_disk_size is not None else 100
         self.cluster_endpoint_public_access_cidrs = (
             cluster_endpoint_public_access_cidrs if cluster_endpoint_public_access_cidrs else ["0.0.0.0/0"]
         )
