@@ -4,6 +4,15 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.4.2](https://github.com/m7xlab/fast2.dev-platform/compare/v1.4.1...v1.4.2) (2026-12-19)
+
+
+### Bug Fixes
+
+* **mcp-hub:** deploy the released Airbyte MCP image ([#49](https://github.com/m7xlab/fast2.dev-platform/issues/49)) ([561a384](https://github.com/m7xlab/fast2.dev-platform/commit/561a3840605b9d5ee0969fdd311e1f221dd0882e))
+* **postgresql:** database init script can run again on an existing install ([#48](https://github.com/m7xlab/fast2.dev-platform/issues/48)) ([4751818](https://github.com/m7xlab/fast2.dev-platform/commit/4751818bd6b54003533b3fae310e5aeb8d9fa7a8))
+* **traefik:** bind the reserved GKE address and verify the load balancer uses it ([#50](https://github.com/m7xlab/fast2.dev-platform/issues/50)) ([8d337ce](https://github.com/m7xlab/fast2.dev-platform/commit/8d337ce22355a1db8f56126ab73681586f7cfa4a))
+
 ## [1.4.1](https://github.com/m7xlab/fast2.dev-platform/compare/v1.4.0...v1.4.1) (2026-12-18)
 
 
