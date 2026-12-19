@@ -54,3 +54,18 @@ def test_token_step_waits_for_grafana_before_checking_the_token(monkeypatch):
         "kubectl cp-grafana",
         "https://grafana.example.com/api/user",
     ]
+
+
+def test_grafana_that_never_answers_raises_gate_error_after_the_timeout(monkeypatch):
+    import pytest
+    from utils import readiness
+
+    monkeypatch.delenv("FAST2DEV_GENERATE_ONLY", raising=False)
+    monkeypatch.setattr(readiness, "generate_only", lambda: False)
+    monkeypatch.setattr(readiness.time, "sleep", lambda s: None)
+    clock = iter(range(0, 100000, 100))
+    monkeypatch.setattr(readiness.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(module.requests, "get", lambda *a, **k: SimpleNamespace(status_code=503))
+    with pytest.raises(readiness.GateError, match="Grafana API not ready after 600s: HTTP 503"):
+        readiness.wait_until(lambda: Monitoring._grafana_health("https://grafana"),
+                             Monitoring.GRAFANA_READY_TIMEOUT_S, "Grafana API", lambda m: None)
