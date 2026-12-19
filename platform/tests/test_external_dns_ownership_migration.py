@@ -72,10 +72,17 @@ def test_cloudflare_uses_the_token_from_state(monkeypatch):
     assert seen == {"token": "tok"}
 
 
-def test_dry_run_and_other_providers_change_nothing(monkeypatch):
+def test_dry_run_changes_nothing(monkeypatch):
     monkeypatch.setattr(dns_ownership, "migrate", lambda *a, **k: (_ for _ in ()).throw(AssertionError("migrated")))
     _deployer("google", dry_run=True)._migrate_txt_ownership()
-    _deployer("pdns")._migrate_txt_ownership()
+
+
+def test_other_providers_raise_so_the_running_prefix_is_kept(monkeypatch):
+    import pytest
+
+    monkeypatch.setattr(dns_ownership, "migrate", lambda *a, **k: (_ for _ in ()).throw(AssertionError("migrated")))
+    with pytest.raises(RuntimeError, match="not available for provider 'pdns'"):
+        _deployer("pdns")._migrate_txt_ownership()
 
 
 def test_migration_runs_before_the_chart_upgrade(monkeypatch):
@@ -131,7 +138,8 @@ def test_failed_migration_keeps_an_already_migrated_prefix(monkeypatch):
 
 
 def test_live_prefix_is_new_when_nothing_is_installed(monkeypatch):
-    monkeypatch.setattr(module.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=1, stdout="", stderr="not found"))
+    monkeypatch.setattr(module.subprocess, "run", lambda *a, **k: SimpleNamespace(
+        returncode=1, stdout="", stderr="Error: release: not found"))
     deployer = _deployer("google")
     deployer.deployment_name, deployer.namespace = "external-dns", "external-dns"
     assert deployer._live_txt_prefix() == dns_ownership.TXT_PREFIX
@@ -142,4 +150,20 @@ def test_live_prefix_is_read_from_the_release_values(monkeypatch):
         returncode=0, stdout='{"txtOwnerId": "external-dns", "txtPrefix": null}', stderr=""))
     deployer = _deployer("google")
     deployer.deployment_name, deployer.namespace = "external-dns", "external-dns"
+    assert deployer._live_txt_prefix() is None
+
+
+def test_unreadable_release_keeps_the_old_format(monkeypatch):
+    deployer = _deployer("google")
+    deployer.deployment_name, deployer.namespace = "external-dns", "external-dns"
+    monkeypatch.setattr(module.subprocess, "run", lambda *a, **k: SimpleNamespace(
+        returncode=1, stdout="", stderr="Kubernetes cluster unreachable"))
+    assert deployer._live_txt_prefix() is None
+    monkeypatch.setattr(module.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0, stdout="not json", stderr=""))
+    assert deployer._live_txt_prefix() is None
+
+    def missing(*a, **k):
+        raise FileNotFoundError("helm")
+
+    monkeypatch.setattr(module.subprocess, "run", missing)
     assert deployer._live_txt_prefix() is None

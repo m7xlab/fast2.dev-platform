@@ -523,15 +523,25 @@ class ExternalDNS:
     # ------------------------------------------------------------------
 
     def _live_txt_prefix(self):
-        """``txtPrefix`` of the installed release; the new prefix when nothing is installed yet."""
+        """``txtPrefix`` of the installed release; the new prefix only when no release exists.
+
+        When the release cannot be read, keep the old format (None): it is safe for
+        existing records, and the next upgrade migrates them.
+        """
         from utils.dns_ownership import TXT_PREFIX
 
-        result = subprocess.run(["helm", "get", "values", self.deployment_name, "-n", self.namespace,
-                                 "-o", "json", "--kubeconfig", self.kube_config],
-                                capture_output=True, text=True, timeout=60)
+        try:
+            result = subprocess.run(["helm", "get", "values", self.deployment_name, "-n", self.namespace,
+                                     "-o", "json", "--kubeconfig", self.kube_config],
+                                    capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
         if result.returncode != 0:
-            return TXT_PREFIX
-        return (json.loads(result.stdout or "{}") or {}).get("txtPrefix")
+            return TXT_PREFIX if "release: not found" in (result.stderr or "") else None
+        try:
+            return (json.loads(result.stdout or "{}") or {}).get("txtPrefix")
+        except (ValueError, AttributeError):
+            return None
 
     def _migrate_txt_ownership(self) -> None:
         """Create ownership records under ``TXT_PREFIX`` before external-dns starts using it."""
@@ -549,12 +559,7 @@ class ExternalDNS:
                 raise RuntimeError("ExternalDNS: Cloudflare API token missing, cannot migrate ownership records")
             dns = dns_ownership.CloudflareDns(token, domain)
         else:
-            logger.warning(
-                f"ExternalDNS: ownership record migration is not available for provider "
-                f"'{self.dns_provider}'. Records created before this version are not updated "
-                f"until their '{dns_ownership.TXT_PREFIX}' ownership records exist."
-            )
-            return
+            raise RuntimeError(f"ownership record migration is not available for provider '{self.dns_provider}'")
         created = dns_ownership.migrate(dns, dns_ownership.wanted_hosts(self.kube_config), "external-dns",
                                          self.external_dns_domain_filters)
         logger.info(f"ExternalDNS: {len(created)} ownership records created under the new prefix.")
