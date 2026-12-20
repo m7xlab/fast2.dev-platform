@@ -104,6 +104,9 @@
     "services/analysis/superset": {
       "component": "analysis-superset"
     },
+    "services/analysis/metabase": {
+      "component": "analysis-metabase"
+    },
     "services/governance/hub-job": {
       "component": "data-governance-hub"
     },
