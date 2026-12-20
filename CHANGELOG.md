@@ -4,6 +4,14 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.5.5](https://github.com/m7xlab/fast2.dev-platform/compare/v1.5.4...v1.5.5) (2026-12-20)
+
+
+### Bug Fixes
+
+* **installer:** keep git tokens out of the operator's git and SSH configuration ([#67](https://github.com/m7xlab/fast2.dev-platform/issues/67)) ([0e705d0](https://github.com/m7xlab/fast2.dev-platform/commit/0e705d08883353f1ba9f514f8c7b9c8554ac5fa6))
+* **installer:** name the dbt project repository in the Argo token instructions ([#70](https://github.com/m7xlab/fast2.dev-platform/issues/70)) ([975e2b2](https://github.com/m7xlab/fast2.dev-platform/commit/975e2b24f7b9bc8e05b4c2278da9cbe3d4483082))
+
 ## [1.5.4](https://github.com/m7xlab/fast2.dev-platform/compare/v1.5.3...v1.5.4) (2026-12-20)
 
 
