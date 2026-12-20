@@ -12,7 +12,12 @@ def _render() -> list[dict]:
 
 
 def _deployments(docs: list[dict]) -> dict[str, dict]:
-    return {d["metadata"]["name"]: d for d in docs if d["kind"] == "Deployment"}
+    """Deployments keyed by their app.kubernetes.io/component label (master, worker)."""
+    return {
+        d["spec"]["template"]["metadata"]["labels"]["app.kubernetes.io/component"]: d
+        for d in docs
+        if d["kind"] == "Deployment"
+    }
 
 
 def _port_names(deployment: dict) -> set[str]:
@@ -25,13 +30,13 @@ def test_every_port_the_network_policy_opens_is_declared_on_master_and_worker():
     policy = next(d for d in docs if d["kind"] == "NetworkPolicy")
     allowed = {p["port"] for rule in policy["spec"]["ingress"] for p in rule.get("ports", []) if isinstance(p["port"], str)}
     deployments = _deployments(docs)
-    assert {"s-master", "s-worker"} <= set(deployments)
-    for name in ("s-master", "s-worker"):
+    assert {"master", "worker"} <= set(deployments)
+    for name in ("master", "worker"):
         assert allowed <= _port_names(deployments[name]), name
 
 
 def test_worker_metrics_port_matches_its_scrape_annotation():
-    worker = _deployments(_render())["s-worker"]
+    worker = _deployments(_render())["worker"]
     annotations = worker["spec"]["template"]["metadata"].get("annotations", {})
     container = worker["spec"]["template"]["spec"]["containers"][0]
     rest = next(p for p in container["ports"] if p["name"] == "rest")
