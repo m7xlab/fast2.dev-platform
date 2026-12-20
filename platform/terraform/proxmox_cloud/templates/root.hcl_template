@@ -1,0 +1,24 @@
+# Rendered by the installer into terragrunt/bi-platform/root.hcl. Values come from
+# terragrunt/defaults.yaml; the Proxmox API token comes from the environment.
+remote_state {
+  backend = "local"
+  generate = {
+    path      = "backend.tf"
+    if_exists = "overwrite"
+  }
+  config = {
+    path = "${get_terragrunt_dir()}/.terraform/${local.customer}/${path_relative_to_include()}/terraform.tfstate"
+  }
+}
+
+locals {
+  cfg      = yamldecode(file(find_in_parent_folders("defaults.yaml")))
+  customer = local.cfg.customer
+
+  tf_modules_mode  = lookup(local.cfg, "terraform_modules", "local")
+  tf_modules_local = coalesce(lookup(local.cfg, "terraform_modules_local_path", ""), abspath("${get_parent_terragrunt_dir()}/../../../../../terraform-modules"))
+  tf_modules_repo  = lookup(local.cfg, "terraform_modules_repo", "git::https://github.com/m7xlab/data-platform-terraform-module.git")
+  tf_modules_ref   = lookup(local.cfg, "terraform_modules_ref", "v1.1.0.1")
+  module_base      = local.tf_modules_mode == "local" ? "${local.tf_modules_local}/" : "${local.tf_modules_repo}//"
+  module_ref       = local.tf_modules_mode == "local" ? "" : "?ref=${local.tf_modules_ref}"
+}
