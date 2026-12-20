@@ -75,3 +75,20 @@ def test_package_pin_variants_and_line_endings(tmp_path, monkeypatch):
         b"fast2dev-dbt-runner[bigquery]==1.1.1\r\n"
         b"fast2dev-dbt-runner==1.1.1\r\n"
     )
+
+
+def test_service_readmes_are_synced(tmp_path, monkeypatch):
+    mod = _versions()
+    readme = tmp_path / "services" / "analysis" / "metabase" / "README.md"
+    notes = tmp_path / "services" / "analysis" / "metabase" / "NOTES.md"
+    skipped = tmp_path / "services" / "analysis" / "metabase" / "node_modules" / "README.md"
+    for p in (readme, notes, skipped):
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("docker pull m7xlab/fast2dev-analysis-metabase:v0.65.6-1.0.0\n")
+    monkeypatch.setattr(mod, "ROOT", tmp_path)
+    monkeypatch.setattr(mod, "SCAN_ROOTS", [])
+
+    assert list(mod.iter_files()) == [readme]
+    assert mod.rewrite_text(readme.read_text(), {"fast2dev-analysis-metabase": "v0.65.6-1.1.0"}) == (
+        "docker pull m7xlab/fast2dev-analysis-metabase:v0.65.6-1.1.0\n"
+    )
