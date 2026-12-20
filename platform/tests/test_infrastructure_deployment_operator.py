@@ -50,7 +50,7 @@ def test_operator_builds_local_vault_client(secret_file):
     assert operator.vault_client.secret_file == str(secret_file)
     assert operator.vault_client.namespace == "vault"
     assert operator.vault_client.kube_config == "/nonexistent/kubeconfig.yaml"
-    assert operator.git_manager.credentials == {"access_token": "provided-token"}
+    assert operator.git_manager.access_token == "provided-token"
 
 
 def test_operator_requires_the_secret_file(secrets_dir):

@@ -10,6 +10,7 @@ import subprocess
 from typing import Any
 from jinja2 import Environment, FileSystemLoader
 from cli.state import vault_structure_path
+from utils import git_auth
 
 AIRFLOW_VERSIONED_TEMPLATE = re.compile(r"^(.+)_template_airflow_(\d+)\.x$")
 
@@ -454,31 +455,25 @@ Host data_model
             raise
 
     def _setup_access_token(self) -> None:
-        """Set up Git access token authentication."""
+        """Check the access tokens. They reach git only per command (see _git_env)."""
         if self.dry_run:
-            logger.info("[DRY-RUN] Nothing is cloned; git credentials are not written")
+            logger.info("[DRY-RUN] Nothing is cloned; git credentials are not used")
             return
-        try:
-            # Configure git to use the access tokens
-            subprocess.run(['git', 'config', '--global', 'credential.helper', 'store'], check=True)
-            credential_file = os.path.expanduser('~/.git-credentials')
-            
-            git_host = self._extract_git_host()
-            
-            # Write credentials for both repositories
-            with open(credential_file, 'w') as f:
-                if self.data_orchestrator_repo_access_token:
-                    f.write(f"https://oauth2:{self.data_orchestrator_repo_access_token}@{git_host}\n")
-                if self.data_model_repo_access_token and self.data_model_repo_access_token != self.data_orchestrator_repo_access_token:
-                    f.write(f"https://oauth2:{self.data_model_repo_access_token}@{git_host}\n")
-                elif self.global_access_token:
-                    f.write(f"https://oauth2:{self.global_access_token}@{git_host}\n")
-            
-            os.chmod(credential_file, 0o600)
+        for repo_type in ("data_orchestrator", "data_model"):
+            if not self._repo_token(repo_type):
+                raise ValueError(f"No access token available for the {repo_type} repository")
 
-        except Exception as e:
-            logger.error(f"Failed to set up access token: {str(e)}")
-            raise
+    def _repo_token(self, repo_type: str) -> str | None:
+        token = (self.data_orchestrator_repo_access_token if repo_type == "data_orchestrator"
+                 else self.data_model_repo_access_token)
+        return token or self.global_access_token
+
+    def _git_env(self, repo_type: str) -> dict[str, str] | None:
+        """Environment for a networked git command on one repository."""
+        if self.repo_authentication != "access_token":
+            return None
+        url = self.data_orchestrator_repo_url if repo_type == "data_orchestrator" else self.data_model_repo_url
+        return git_auth.token_env(url, self._repo_token(repo_type), self.git_provider)
 
     def _extract_git_host(self) -> str:
         """Extract git host from repository URL."""
@@ -690,21 +685,14 @@ Host data_model
                     host, sep, path = host_and_path.partition(':')
                     repo_url = f"https://{host}/{path}"
                 
-                token = (self.data_orchestrator_repo_access_token 
-                        if repo_type == "data_orchestrator" 
-                        else self.data_model_repo_access_token) or self.global_access_token
-                
-                # For GitHub, use the token directly as username, for others use oauth2
-                if 'github.com' in repo_url:
-                    clone_url = repo_url.replace('https://', f'https://{token}@')
-                else:
-                    clone_url = repo_url.replace('https://', f'https://oauth2:{token}@')
+                clone_url = git_auth.https_url(repo_url)
 
             # Clone repository
             logger.info(f"Cloning {repo_type} repository to {work_dir}")
+            env = self._git_env(repo_type)
             
             try:
-                subprocess.run(['git', 'clone', clone_url, work_dir], check=True)
+                subprocess.run(['git', 'clone', clone_url, work_dir], check=True, env=env)
                 logger.info(f"Successfully cloned {repo_type} repository")
             except subprocess.CalledProcessError as e:
                 # Check if the error is due to empty repository
@@ -712,11 +700,11 @@ Host data_model
                     logger.info("Repository is empty, initializing with default branch")
                     # Try to clone with --allow-empty-repository flag if available
                     try:
-                        subprocess.run(['git', 'clone', '--allow-empty-repository', clone_url, work_dir], check=True)
+                        subprocess.run(['git', 'clone', '--allow-empty-repository', clone_url, work_dir], check=True, env=env)
                         logger.info("Successfully cloned empty repository")
                     except subprocess.CalledProcessError:
                         # Fallback: clone and initialize manually
-                        subprocess.run(['git', 'clone', clone_url, work_dir], check=False)
+                        subprocess.run(['git', 'clone', clone_url, work_dir], check=False, env=env)
                         # Initialize the repository manually
                         self._initialize_empty_repository(work_dir)
                 else:
@@ -866,7 +854,7 @@ Host data_model
                 # Try to push changes to the correct branch
                 try:
                     # First, try to push with upstream tracking
-                    subprocess.run(['git', 'push', '-u', 'origin', default_branch], cwd=work_dir, check=True)
+                    subprocess.run(['git', 'push', '-u', 'origin', default_branch], cwd=work_dir, check=True, env=self._git_env(repo_type))
                     logger.info(f"Successfully pushed changes to {repo_type} repository on branch {default_branch}")
                 except subprocess.CalledProcessError as e:
                     # Check if the error is about default branch not existing or protected branch or permissions

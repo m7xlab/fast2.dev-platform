@@ -3383,136 +3383,42 @@ class DeploymentManager:
             click.echo(f"❌ Error during data services deployment: {str(e)}")
             return False
 
-    def _fetch_argo_workflow_sa_token(self) -> str:
-        """Fetch ARGO_WORKFLOW_SA_TOKEN from Kubernetes secrets"""
-        try:
-            # In dry-run mode, skip actual secret fetching
-            if self.dry_run:
-                click.echo("[GENERATE-ONLY] ARGO_WORKFLOW_SA_TOKEN is created by the cluster; set it in your Git repository after deploying")
-                return None
-            
-            # Set KUBECONFIG environment variable
-            if self.state.kubeconfig_path:
-                os.environ['KUBECONFIG'] = self.state.kubeconfig_path
-            
-            # Get the secret
-            cmd = [
-                'kubectl', 'get', 'secret',
-                ARGO_SUBMITTER_TOKEN_SECRET,
-                '-n', 'data-cicd-workflows',
-                '-o', 'jsonpath={.data.token}'
-            ]
-            
-            result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
-            
-            if result.returncode == 0 and result.stdout.strip():
-                # Decode the base64 encoded token
-                token = base64.b64decode(result.stdout.strip()).decode('utf-8')
-                return token
-            else:
-                self.log_and_echo(f"Failed to fetch ARGO_WORKFLOW_SA_TOKEN: {result.stderr}", "warning")
-                return None
-                
-        except Exception as e:
-            self.log_and_echo(f"Error fetching ARGO_WORKFLOW_SA_TOKEN: {str(e)}", "warning")
-            return None
+    def _argo_token_command(self) -> str:
+        """Shell command that prints the ARGO_WORKFLOW_SA_TOKEN; the token itself is never printed."""
+        kubeconfig = self.state.kubeconfig_path
+        flag = f" --kubeconfig {kubeconfig}" if kubeconfig and Path(kubeconfig).exists() else ""
+        return (f"kubectl{flag} get secret {ARGO_SUBMITTER_TOKEN_SECRET} -n data-cicd-workflows "
+                "-o jsonpath='{.data.token}' | base64 -d")
 
-    def _display_gitlab_cicd_instructions(self, token: str, data_repo_url: str):
-        """Display GitLab CI/CD configuration instructions"""
-        click.echo("\n" + "="*80)
-        click.echo("🔧 GITLAB CI/CD CONFIGURATION REQUIRED")
-        click.echo("="*80)
-        click.echo(f"\n📋 Repository: {data_repo_url}")
-        click.echo("\n🔑 ARGO_WORKFLOW_SA_TOKEN:")
-        click.echo(f"   {token}")
-        click.echo("\n📝 Configuration Steps:")
-        click.echo("   1. Navigate to your GitLab repository")
-        click.echo("   2. Go to Settings → CI/CD")
-        click.echo("   3. Expand the 'Variables' section")
-        click.echo("   4. Click 'Add variable'")
-        click.echo("   5. Set the following:")
-        click.echo("      • Key: ARGO_WORKFLOW_SA_TOKEN")
-        click.echo("      • Value: [Copy the token above]")
-        click.echo("      • Type: Variable")
-        click.echo("      • Environment scope: All (default)")
-        click.echo("      • Protect variable: ✓ (recommended)")
-        click.echo("      • Mask variable: ✓ (recommended)")
-        click.echo("   6. Click 'Add variable'")
-        click.echo("\n✅ This token is required for Argo Workflows to authenticate with your Kubernetes cluster")
-        click.echo("="*80)
-
-    def _display_github_cicd_instructions(self, token: str, data_repo_url: str):
-        """Display GitHub CI/CD configuration instructions"""
-        click.echo("\n" + "="*80)
-        click.echo("🔧 GITHUB CI/CD CONFIGURATION REQUIRED")
-        click.echo("="*80)
-        click.echo(f"\n📋 Repository: {data_repo_url}")
-        click.echo("\n🔑 ARGO_WORKFLOW_SA_TOKEN:")
-        click.echo(f"   {token}")
-        click.echo("\n📝 Configuration Steps:")
-        click.echo("   1. Navigate to your GitHub repository")
-        click.echo("   2. Go to Settings → Security")
-        click.echo("   3. Click on 'Secrets and variables' → 'Actions'")
-        click.echo("   4. Click 'New repository secret'")
-        click.echo("   5. Set the following:")
-        click.echo("      • Name: ARGO_WORKFLOW_SA_TOKEN")
-        click.echo("      • Secret: [Copy the token above]")
-        click.echo("   6. Click 'Add secret'")
-        click.echo("\n✅ This token is required for Argo Workflows to authenticate with your Kubernetes cluster")
-        click.echo("="*80)
-
-    def _display_generic_cicd_instructions(self, token: str, data_repo_url: str):
-        """Display generic CI/CD configuration instructions for other platforms"""
-        click.echo("\n" + "="*80)
-        click.echo("🔧 CI/CD CONFIGURATION REQUIRED")
-        click.echo("="*80)
-        click.echo(f"\n📋 Repository: {data_repo_url}")
-        click.echo("\n🔑 ARGO_WORKFLOW_SA_TOKEN:")
-        click.echo(f"   {token}")
-        click.echo("\n📝 Configuration Steps:")
-        click.echo("   1. Navigate to your repository settings")
-        click.echo("   2. Find the CI/CD or Secrets section")
-        click.echo("   3. Add a new secret/variable with:")
-        click.echo("      • Key/Name: ARGO_WORKFLOW_SA_TOKEN")
-        click.echo("      • Value: [Copy the token above]")
-        click.echo("   4. Save the configuration")
-        click.echo("\n✅ This token is required for Argo Workflows to authenticate with your Kubernetes cluster")
-        click.echo("="*80)
-
-    def _display_argo_workflow_sa_token_instructions(self, token: str | None = None):
-        """Display ARGO_WORKFLOW_SA_TOKEN configuration instructions based on git provider"""
-        try:
-            click.echo("\n" + "="*80)
-            click.echo("⚠️  SECURITY NOTICE: SENSITIVE TOKEN DISPLAYED IN TERMINAL ONLY")
-            click.echo("="*80)
-            click.echo("This token is displayed ONCE in your terminal and is NOT saved to any file.")
-            click.echo("Make sure to copy and configure it immediately in your Git repository settings.")
-            click.echo("")
-            
-            if token is None:
-                token = self._fetch_argo_workflow_sa_token()
-            if not token:
-                click.echo("\n⚠️  Could not fetch ARGO_WORKFLOW_SA_TOKEN from Kubernetes cluster")
-                click.echo("   Please manually retrieve the token using:")
-                click.echo(f"   kubectl get secret {ARGO_SUBMITTER_TOKEN_SECRET} -n data-cicd-workflows -o jsonpath={{.data.token}} | base64 -d")
-                return
-            
-            # Get data repository URL from configuration
-            data_repo_url = self.state.config.get('data_repo_url', 'your-data-repository')
-            
-            # Get git provider from configuration
-            git_provider = self.state.config.get('secrets_git_provider', '').lower()
-            
-            # Display instructions based on git provider
-            if git_provider == 'gitlab':
-                self._display_gitlab_cicd_instructions(token, data_repo_url)
-            elif git_provider == 'github':
-                self._display_github_cicd_instructions(token, data_repo_url)
-            else:
-                self._display_generic_cicd_instructions(token, data_repo_url)
-                
-        except Exception as e:
-            self.log_and_echo(f"Error displaying ARGO_WORKFLOW_SA_TOKEN instructions: {str(e)}", "warning")
+    def _display_argo_workflow_sa_token_instructions(self):
+        """Explain where ARGO_WORKFLOW_SA_TOKEN goes and how to read it, per git provider"""
+        data_repo_url = self.state.config.get('data_repo_url', 'your-data-repository')
+        git_provider = self.state.config.get('secrets_git_provider', '').lower()
+        steps = {
+            'gitlab': [
+                "Open the repository: Settings → CI/CD → Variables → Add variable",
+                "Key: ARGO_WORKFLOW_SA_TOKEN · Value: the token · Protect and Mask: on",
+            ],
+            'github': [
+                "Open the repository: Settings → Secrets and variables → Actions → New repository secret",
+                "Name: ARGO_WORKFLOW_SA_TOKEN · Secret: the token",
+            ],
+        }.get(git_provider, [
+            "Open the repository's CI/CD secrets or variables settings",
+            "Add a secret named ARGO_WORKFLOW_SA_TOKEN with the token as its value",
+        ])
+        click.echo("\n" + "=" * 80)
+        click.echo("🔧 CI/CD CONFIGURATION REQUIRED: ARGO_WORKFLOW_SA_TOKEN")
+        click.echo("=" * 80)
+        click.echo(f"📋 Repository: {data_repo_url}")
+        click.echo("🔑 Read the token (it is not shown here):")
+        click.echo(f"   {self._argo_token_command()}")
+        click.echo("   Add '| pbcopy' (macOS) or '| xclip -selection clipboard' (Linux) to copy it instead of printing it.")
+        click.echo("📝 Then:")
+        for i, step in enumerate(steps, 1):
+            click.echo(f"   {i}. {step}")
+        click.echo("✅ Argo Workflows uses this token to authenticate CI/CD runs with the cluster")
+        click.echo("=" * 80)
 
     def _collect_finalization_parameters(self) -> dict:
         """Collect parameters needed for deployment finalization"""
@@ -3688,8 +3594,6 @@ class DeploymentManager:
                 bi_tool=self._bi_platform() or None,
             )
 
-            argo_token = self._fetch_argo_workflow_sa_token() or ""
-
             # Execute deployment finalization
             click.echo("🚀 Finalizing deployment and saving files to repository...")
             result = deployment_operator.collect_and_store_infrastructure()
@@ -3705,7 +3609,7 @@ class DeploymentManager:
                 click.echo("   decrypted if the cluster is lost. Restore on any machine with:")
                 click.echo(f"   f2dev restore {finalization_config['git_repo_url']} --key-file <key file>")
                 
-                self._display_argo_workflow_sa_token_instructions(argo_token)
+                self._display_argo_workflow_sa_token_instructions()
                 
                 kc = self.state.kubeconfig_path
                 if kc and Path(kc).exists():
