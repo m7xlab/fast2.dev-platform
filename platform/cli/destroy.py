@@ -624,6 +624,9 @@ class EnvironmentDestroyer:
 
     def _cleanup_state(self) -> None:
         click.echo("🧹 Step 3: Cleaning up state and configuration...")
+        if self.cloud_errors:
+            click.echo("  ⚠️  Destroy is incomplete: the state file is kept so destroy can be run again")
+            return
         try:
             if Path(self.state_file).exists():
                 os.remove(self.state_file)

@@ -101,3 +101,12 @@ def test_stuck_namespaces_are_reported(tmp_path, monkeypatch):
     _record_kubectl(monkeypatch)
     d._destroy_kubernetes_resources()
     assert d.cloud_errors == ["platform namespaces are still terminating"]
+
+
+def test_state_is_kept_when_destroy_is_incomplete(tmp_path, monkeypatch):
+    d, kc = _destroyer(tmp_path, cloud="gcp")
+    monkeypatch.setattr(d, "_cleanup_temp_files", lambda: None)
+    d.cloud_errors.append("GCP terragrunt destroy timed out")
+    d._cleanup_state()
+    assert Path(d.state_file).exists()
+    assert kc.exists()
