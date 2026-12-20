@@ -61,6 +61,8 @@ def token_env(repo_url: str, token: str, provider: str | None, base: dict[str, s
         env[f"GIT_CONFIG_VALUE_{start + offset}"] = value
     env["GIT_CONFIG_COUNT"] = str(start + len(entries))
     env["GIT_TERMINAL_PROMPT"] = "0"
+    for key in [k for k in env if k.startswith("GIT_TRACE") or k == "GIT_CURL_VERBOSE"]:
+        del env[key]
     return env
 
 

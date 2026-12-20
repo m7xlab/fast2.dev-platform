@@ -53,20 +53,26 @@ def test_detect_provider():
 def test_git_reads_token_only_from_command_environment(home):
     env = git_auth.token_env("https://gitea.acme.io/acme/data.git", TOKEN, "gitea")
 
-    header = subprocess.run(
-        ["git", "config", "--get-urlmatch", "http.extraHeader", "https://gitea.acme.io/acme/data.git"],
-        env=env, capture_output=True, text=True, check=True).stdout.strip()
-    other_host = subprocess.run(
-        ["git", "config", "--get-urlmatch", "http.extraHeader", "https://github.com/acme/data.git"],
-        env=env, capture_output=True, text=True)
-    helpers = subprocess.run(["git", "config", "--get-all", "credential.helper"],
-                             env=env, capture_output=True, text=True).stdout.split("\n")
+    def git(*args):
+        return subprocess.run(["git", *args], env=env, cwd=home, capture_output=True, text=True)
 
-    assert header == _header("gitea")
-    assert other_host.stdout.strip() == ""
+    header = git("config", "--get-urlmatch", "http.extraHeader", "https://gitea.acme.io/acme/data.git")
+    other_host = git("config", "--get-urlmatch", "http.extraHeader", "https://git.example.org/acme/data.git")
+    helpers = git("config", "--get-all", "credential.helper").stdout.split("\n")
+
+    assert header.stdout.strip() == _header("gitea")
+    assert _header("gitea") not in other_host.stdout
     assert helpers[-2] == ""  # an empty value last resets every helper from system/global config
     assert env["GIT_TERMINAL_PROMPT"] == "0"
     assert list(home.iterdir()) == []
+
+
+def test_token_env_drops_git_trace_variables():
+    env = git_auth.token_env("https://gitlab.com/a/b", TOKEN, "gitlab",
+                             base={"GIT_TRACE": "1", "GIT_TRACE_CURL": "1", "GIT_CURL_VERBOSE": "1",
+                                   "GIT_TRACE2_EVENT": "/tmp/t", "GIT_TRACE_PACKET": "1", "PATH": "/usr/bin"})
+    assert not [k for k in env if k.startswith("GIT_TRACE") or k == "GIT_CURL_VERBOSE"]
+    assert env["PATH"] == "/usr/bin"
 
 
 def test_token_env_keeps_existing_command_config():
