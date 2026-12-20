@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.5.4](https://github.com/m7xlab/fast2.dev-platform/compare/v1.5.3...v1.5.4) (2026-12-20)
+
+
+### Bug Fixes
+
+* **images:** rebuild orchestrator on Python 3.11.18 and publish the Metabase image ([#64](https://github.com/m7xlab/fast2.dev-platform/issues/64)) ([3e4397c](https://github.com/m7xlab/fast2.dev-platform/commit/3e4397ccea2b2e7426dc58dd21d134ba91f60f19))
+
 ## [1.5.3](https://github.com/m7xlab/fast2.dev-platform/compare/v1.5.2...v1.5.3) (2026-12-20)
 
 
