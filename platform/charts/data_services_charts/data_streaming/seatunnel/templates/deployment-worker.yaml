@@ -59,6 +59,8 @@ spec:
           ports:
             - name: hazelcast
               containerPort: 5801
+            - name: rest
+              containerPort: {{ .Values.rest.port }}
           env:
             {{- include "seatunnel.pod.env" . | nindent 12 }}
           {{- with .Values.envFrom }}
