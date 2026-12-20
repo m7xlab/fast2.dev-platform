@@ -20,10 +20,10 @@ cluster is healthy, the Cilium LoadBalancer IP pool and L2 announcement policy a
 | proxmox_api_url | Proxmox API URL ending in `/api2/json` | `string` | required |
 | proxmox_token_id | Token for the CCM and CSI driver | `string` | required |
 | proxmox_token_secret | Token secret (sensitive) | `string` | required |
-| proxmox_insecure | Skip TLS verification of the Proxmox API | `bool` | `true` |
+| proxmox_insecure | Skip TLS verification of the Proxmox API | `bool` | `false` |
 | csi_storage | Storage for Kubernetes volumes | `string` | required |
 | lb_pool_start / lb_pool_stop | LoadBalancer IP range | `string` | required |
-| versions | Add-on versions (`cilium`, `cilium_cli`, `proxmox_ccm`, `proxmox_csi`, `kubelet_serving_cert_approver`, `metrics_server`) | `object` | required |
+| versions | Add-on versions (`cilium`, `cilium_cli`, `proxmox_ccm`, `proxmox_csi`, `kubelet_serving_cert_approver`, `metrics_server`, `etcd_backup_image`) | `object` | required |
 | output_path | Directory for kubeconfig and talosconfig | `string` | required |
 
 ## Outputs

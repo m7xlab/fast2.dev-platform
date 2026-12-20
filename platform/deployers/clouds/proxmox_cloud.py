@@ -36,6 +36,7 @@ ADDON_VERSIONS = {
     "proxmox_csi": "v0.23.0",
     "kubelet_serving_cert_approver": "v0.12.1",
     "metrics_server": "v0.9.2",
+    "etcd_backup_image": "alpine:3.22",
 }
 
 NODE_SIZES = {
@@ -187,7 +188,7 @@ def build_cluster_config(config: dict) -> dict:
         "versions": dict(ADDON_VERSIONS),
         "proxmox_api_url": f"{_api_base(config['proxmox_api_url'])}/api2/json",
         "proxmox_token_id": config["proxmox_token_id"],
-        "proxmox_insecure": bool(config.get("proxmox_insecure", True)),
+        "proxmox_insecure": bool(config.get("proxmox_insecure", False)),
         "image_storage": config["proxmox_image_storage"],
         "image_storage_shared": bool(config.get("proxmox_image_storage_shared", False)),
         "vm_storage": config["proxmox_vm_storage"],
@@ -239,15 +240,21 @@ class ProxmoxCloudManager:
         self.logger.info("Rendered %s and %s", defaults, BI_PLATFORM_DIR / "root.hcl")
 
     def cleanup_caches(self) -> None:
-        """Remove Terragrunt caches and lock files; keep .terraform folders that hold this customer's state."""
-        customer = self.cluster["customer"]
+        """Remove Terragrunt caches, provider downloads and lock files.
+
+        ``.terraform/<customer>/`` holds the local state of every customer and is never removed;
+        only the provider/module cache and backend metadata next to it are."""
         for root, dirs, files in os.walk(TERRAGRUNT_DIR, topdown=False):
             for name in dirs:
                 path = os.path.join(root, name)
                 if name == ".terragrunt-cache":
                     shutil.rmtree(path, ignore_errors=True)
-                elif name == ".terraform" and not os.path.exists(os.path.join(path, customer)):
-                    shutil.rmtree(path, ignore_errors=True)
+                elif name == ".terraform":
+                    for entry in os.scandir(path):
+                        if entry.name in ("providers", "modules"):
+                            shutil.rmtree(entry.path, ignore_errors=True)
+                        elif entry.is_file():
+                            os.remove(entry.path)
             for name in files:
                 if name == ".terraform.lock.hcl":
                     os.remove(os.path.join(root, name))

@@ -32,8 +32,8 @@ def _selected_infrastructure(infra: dict, cloud_provider: str) -> dict:
     A configuration may list every provider (``gcp: {enabled: false}`` ...); without this the
     first block present would win, whatever ``cloud_provider`` says."""
     key = {"gcp": "gcp", "aws": "aws", "azure": "azure", "self-managed": "onprem"}.get(cloud_provider)
-    if key and key in infra:
-        return {key: infra[key]}
+    if key:
+        return {key: infra[key]} if key in infra else {}
     return infra
 
 

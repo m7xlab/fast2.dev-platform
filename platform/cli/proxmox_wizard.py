@@ -23,6 +23,18 @@ def _split(value) -> list[str]:
     return [v.strip() for v in str(value or "").split(",") if v.strip()]
 
 
+def _ask_int(prompt: str, default: str = "", allow_empty: bool = False, minimum: int = 0) -> int | None:
+    """Prompt until the answer is a whole number (or empty when allowed)."""
+    for _ in range(3):
+        answer = safe_input(prompt, default=default, required=not allow_empty).strip()
+        if allow_empty and not answer:
+            return None
+        if answer.isdigit() and int(answer) >= minimum:
+            return int(answer)
+        click.echo(f"❌ '{answer}' is not a whole number{f' of at least {minimum}' if minimum else ''}.")
+    raise click.ClickException(f"No valid answer for: {prompt}")
+
+
 def _ask(cfg: dict, key: str, prompt: str, default: str = "", required: bool = True) -> str:
     if cfg.get(key) not in (None, ""):
         return cfg[key]
@@ -54,14 +66,16 @@ def connect(cfg: dict) -> ProxmoxApi | None:
     if "proxmox_insecure" not in cfg:
         cfg["proxmox_insecure"] = safe_select(
             "Does the Proxmox API use a certificate from a trusted CA?",
-            ["No, self-signed (skip TLS verification)", "Yes, verify TLS"],
-            default="No, self-signed (skip TLS verification)",
+            ["Yes, verify TLS", "No, self-signed (skip TLS verification)"],
+            default="Yes, verify TLS",
         ).startswith("No")
     api = ProxmoxApi(url, token_id, cfg.get(SECRET_KEY, ""), verify_tls=not cfg["proxmox_insecure"])
     try:
         click.echo(f"✅ Connected to Proxmox VE {api.version()}")
     except ProxmoxApiError as exc:
         click.echo(f"❌ {exc}")
+        if "not trusted" in str(exc):
+            cfg.pop("proxmox_insecure", None)
         return None
     return api
 
@@ -90,7 +104,7 @@ def collect_proxmox_parameters(cfg: dict) -> bool:
             cfg["proxmox_control_planes"] = int(safe_select(
                 "Control-plane nodes (3 for high availability):", ["1", "3"], default="1"))
         if "proxmox_workers" not in cfg:
-            cfg["proxmox_workers"] = int(safe_input("Worker nodes", default="3", required=True))
+            cfg["proxmox_workers"] = _ask_int("Worker nodes", default="3", minimum=1)
 
         image_options = api.common_storages(hosts, "import")
         if not _choose_storage(cfg, "proxmox_image_storage", "Storage for the Talos disk image:", image_options, "local"):
@@ -115,12 +129,11 @@ def collect_proxmox_parameters(cfg: dict) -> bool:
             cfg["proxmox_bridge"] = safe_select("Network bridge:", bridges or ["vmbr0"],
                                                 default="vmbr0" if "vmbr0" in bridges else None)
         if "proxmox_vlan_id" not in cfg:
-            vlan = safe_input("VLAN tag (empty for none)", default="", required=False).strip()
-            cfg["proxmox_vlan_id"] = int(vlan) if vlan else None
+            cfg["proxmox_vlan_id"] = _ask_int("VLAN tag (empty for none)", allow_empty=True, minimum=1)
 
         used = api.used_vmids()
         if not cfg.get("proxmox_vmid_start"):
-            cfg["proxmox_vmid_start"] = int(safe_input("First VM ID", default=str(api.next_vmid()), required=True))
+            cfg["proxmox_vmid_start"] = _ask_int("First VM ID", default=str(api.next_vmid()), minimum=100)
     except ProxmoxApiError as exc:
         click.echo(f"❌ {exc}")
         return False
@@ -134,7 +147,7 @@ def collect_proxmox_parameters(cfg: dict) -> bool:
         click.echo(f"❌ VM IDs already in use: {', '.join(map(str, taken))}. Choose another first VM ID.")
         if attempt == 2:
             return False
-        cfg["proxmox_vmid_start"] = int(safe_input("First VM ID", default=str(max(used) + 1), required=True))
+        cfg["proxmox_vmid_start"] = _ask_int("First VM ID", default=str(max(used) + 1), minimum=100)
 
     for attempt in range(3):
         if _collect_network(cfg, total):
@@ -152,9 +165,8 @@ def collect_proxmox_parameters(cfg: dict) -> bool:
         for role, prefix in (("controlplane", "proxmox_cp"), ("worker", "proxmox_worker")):
             for k, v in NODE_SIZES[role].items():
                 label = {"cores": "vCPU", "memory_gb": "RAM (GB)", "disk_gb": "disk (GB)"}[k]
-                cfg[f"{prefix}_{k}"] = v if keep == "Use these sizes" else int(
-                    safe_input(f"{'Control plane' if role == 'controlplane' else 'Worker'} {label}",
-                               default=str(v), required=True))
+                cfg[f"{prefix}_{k}"] = v if keep == "Use these sizes" else _ask_int(
+                    f"{'Control plane' if role == 'controlplane' else 'Worker'} {label}", default=str(v), minimum=1)
     return True
 
 
@@ -163,10 +175,12 @@ def _collect_network(cfg: dict, total: int) -> bool:
     try:
         net = ipaddress.ip_network(cidr, strict=False)
     except ValueError:
-        click.echo(f"❌ '{cidr}' is not a network CIDR")
+        net = None
+    if net is None or net.prefixlen > 29:
+        click.echo(f"❌ '{cidr}' is not a node network CIDR (for example 192.168.10.0/24)")
         cfg.pop("proxmox_network_cidr", None)
         return False
-    _ask(cfg, "proxmox_gateway", "Default gateway", default=str(next(net.hosts())))
+    _ask(cfg, "proxmox_gateway", "Default gateway", default=str(next(iter(net.hosts()))))
     if not cfg.get("proxmox_dns_servers"):
         cfg["proxmox_dns_servers"] = _split(safe_input("DNS servers, comma-separated", default="1.1.1.1,8.8.8.8"))
     _ask(cfg, "proxmox_vip", "Kubernetes API virtual IP (a free IP in the node network)")
@@ -184,7 +198,8 @@ def _collect_network(cfg: dict, total: int) -> bool:
     if problems:
         for p in problems:
             click.echo(f"❌ {p}")
-        for key in ("proxmox_vip", "proxmox_node_ips", "proxmox_lb_pool"):
+        for key in ("proxmox_network_cidr", "proxmox_gateway", "proxmox_dns_servers", "proxmox_vip",
+                    "proxmox_node_ips", "proxmox_lb_pool"):
             cfg.pop(key, None)
         return False
     return True

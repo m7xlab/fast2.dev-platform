@@ -41,6 +41,10 @@ class ProxmoxApi:
         try:
             resp = self.session.get(f"{self.base}{path}", params=params or None,
                                     verify=self.verify, timeout=self.timeout)
+        except requests.exceptions.SSLError as exc:
+            raise ProxmoxApiError(
+                f"The Proxmox certificate at {self.base} is not trusted. If Proxmox uses its own "
+                "self-signed certificate, answer 'No, self-signed' to the certificate question.") from exc
         except requests.RequestException as exc:
             raise ProxmoxApiError(f"Cannot reach the Proxmox API at {self.base}: {exc.__class__.__name__}") from exc
         if resp.status_code == 401:

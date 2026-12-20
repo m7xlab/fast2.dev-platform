@@ -140,7 +140,7 @@ locals {
                 tolerations   = [{ key = "node-role.kubernetes.io/control-plane", operator = "Exists", effect = "NoSchedule" }]
                 containers = [{
                   name    = "snapshot"
-                  image   = "alpine:3.22"
+                  image   = var.versions.etcd_backup_image
                   command = ["/bin/sh", "-c"]
                   args = [join("\n", [
                     "set -eu",

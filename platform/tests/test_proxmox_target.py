@@ -234,8 +234,8 @@ def test_wizard_rejects_vmids_in_use(monkeypatch, capsys):
 
 def test_wizard_asks_network_again(monkeypatch):
     monkeypatch.setattr(proxmox_wizard, "ProxmoxApi", FakeApi)
-    answers = iter(["192.168.10.10", "192.168.10.11,192.168.10.21,192.168.10.22,192.168.10.23",
-                    "192.168.10.50-192.168.10.54"])
+    answers = iter(["192.168.10.0/24", "192.168.10.1", "1.1.1.1", "192.168.10.10",
+                    "192.168.10.11,192.168.10.21,192.168.10.22,192.168.10.23", "192.168.10.50-192.168.10.54"])
     monkeypatch.setattr(proxmox_wizard, "safe_input", lambda *a, **k: next(answers))
     cfg = {**_wizard_state(), "proxmox_vip": "192.168.10.11"}
     assert proxmox_wizard.collect_proxmox_parameters(cfg) is True
@@ -273,3 +273,60 @@ def test_existing_kubeconfig_installs_keep_their_path(monkeypatch):
     manager = DeploymentManager.__new__(DeploymentManager)
     manager.state = state
     assert manager._onprem_provisioner() == "kubeconfig"
+
+
+# ---------------------------------------------------------------- review fixes
+
+
+def test_cleanup_keeps_state_of_every_customer(tmp_path, monkeypatch):
+    shutil.copytree(PLATFORM / "terraform" / "proxmox_cloud", tmp_path / "terraform" / "proxmox_cloud")
+    monkeypatch.chdir(tmp_path)
+    unit = tmp_path / pc.BI_PLATFORM_DIR / "01-talos-vms" / ".terraform"
+    for customer in ("acme", "other"):
+        (unit / customer / "01-talos-vms").mkdir(parents=True)
+        (unit / customer / "01-talos-vms" / "terraform.tfstate").write_text("{}")
+    (unit / "providers").mkdir()
+    (unit / "terraform.tfstate").write_text("backend metadata")
+    (unit.parent / ".terragrunt-cache").mkdir()
+    pc.ProxmoxCloudManager(dict(STATE), "s3cret", dry_run=True).cleanup_caches()
+    assert (unit / "acme" / "01-talos-vms" / "terraform.tfstate").exists()
+    assert (unit / "other" / "01-talos-vms" / "terraform.tfstate").exists()
+    assert not (unit / "providers").exists()
+    assert not (unit / "terraform.tfstate").exists()
+    assert not (unit.parent / ".terragrunt-cache").exists()
+
+
+def test_missing_provider_block_does_not_fall_back_to_another(tmp_path):
+    f = tmp_path / "c.yaml"
+    f.write_text(yaml.safe_dump({
+        "basic": {"customer": "acme", "cloud_provider": "self-managed"},
+        "infrastructure_deployment": {"gcp": {"project_id": "x", "billing_account_id": "y"}},
+    }))
+    cfg = load_config_from_file(str(f))
+    assert not any(k.startswith("gcp_") for k in cfg)
+
+
+def test_tls_is_verified_unless_chosen(monkeypatch):
+    assert pc.build_cluster_config({k: v for k, v in STATE.items() if k != "proxmox_insecure"})["proxmox_insecure"] is False
+    seen = {}
+    monkeypatch.setattr(proxmox_wizard, "safe_select", lambda prompt, choices, default=None: seen.setdefault("d", default))
+    monkeypatch.setattr(proxmox_wizard, "ProxmoxApi", FakeApi)
+    cfg = {k: v for k, v in _wizard_state().items() if k != "proxmox_insecure"}
+    proxmox_wizard.connect(cfg)
+    assert seen["d"] == "Yes, verify TLS" and cfg["proxmox_insecure"] is False
+
+
+def test_numbers_are_asked_again(monkeypatch):
+    answers = iter(["three", "0", "3"])
+    monkeypatch.setattr(proxmox_wizard, "safe_input", lambda *a, **k: next(answers))
+    assert proxmox_wizard._ask_int("Worker nodes", minimum=1) == 3
+
+
+def test_wrong_gateway_is_asked_again(monkeypatch):
+    monkeypatch.setattr(proxmox_wizard, "ProxmoxApi", FakeApi)
+    answers = iter(["192.168.10.0/24", "192.168.10.1", "1.1.1.1", "192.168.10.10",
+                    "192.168.10.11,192.168.10.21,192.168.10.22,192.168.10.23", "192.168.10.50-192.168.10.54"])
+    monkeypatch.setattr(proxmox_wizard, "safe_input", lambda *a, **k: next(answers))
+    cfg = {**_wizard_state(), "proxmox_gateway": "192.168.99.1"}
+    assert proxmox_wizard.collect_proxmox_parameters(cfg) is True
+    assert cfg["proxmox_gateway"] == "192.168.10.1"

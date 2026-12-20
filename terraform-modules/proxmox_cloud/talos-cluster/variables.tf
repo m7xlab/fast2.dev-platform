@@ -58,7 +58,7 @@ variable "proxmox_token_secret" {
 variable "proxmox_insecure" {
   description = "Skip TLS verification of the Proxmox API (self-signed Proxmox certificate)"
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "csi_storage" {
@@ -85,6 +85,7 @@ variable "versions" {
     proxmox_csi                   = string
     kubelet_serving_cert_approver = string
     metrics_server                = string
+    etcd_backup_image             = string
   })
 }
 
