@@ -12,6 +12,7 @@ ENV FC_LANG=en-US \
 
 RUN set -eux; \
     apt-get update; \
+    apt-get upgrade -y; \
     apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core curl ca-certificates; \
     rm -rf /var/lib/apt/lists/*; \
     groupadd --system --gid 2000 metabase; \

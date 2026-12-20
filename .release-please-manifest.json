@@ -5,6 +5,7 @@
   "services/analysis/import": "1.1.0",
   "services/analysis/lightdash-init-job": "1.0.1",
   "services/analysis/superset": "1.1.0",
+  "services/analysis/metabase": "1.0.0",
   "services/cicd/runner": "1.1.0",
   "services/console/idp": "1.0.1",
   "services/control_plane": "1.5.0",

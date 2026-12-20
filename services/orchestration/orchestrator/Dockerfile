@@ -15,7 +15,7 @@ FROM --platform=$build_for gcr.io/google.com/cloudsdktool/google-cloud-cli:slim 
 
 ##
 # base image (abstract)
-FROM --platform=$build_for python:3.11.14-slim-bookworm AS base
+FROM --platform=$build_for python:3.11.18-slim-bookworm AS base
 LABEL maintainer=support@fast2.dev
 
 # Re-declare build arg so it is accessible in this stage
