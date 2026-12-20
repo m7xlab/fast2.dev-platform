@@ -1,13 +1,9 @@
-import shutil
 import subprocess
 from pathlib import Path
 
-import pytest
 import yaml
 
 CHART = Path(__file__).resolve().parents[1] / "charts/data_services_charts/data_streaming/seatunnel"
-
-pytestmark = pytest.mark.skipif(shutil.which("helm") is None, reason="helm is not installed")
 
 
 def _render() -> list[dict]:
