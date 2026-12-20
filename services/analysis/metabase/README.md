@@ -5,7 +5,7 @@ MotherDuck DuckDB driver 1.5.5.0 built in. The official image is Alpine (musl), 
 DuckDB JDBC native library cannot load, so MotherDuck installs use this image.
 
 ```bash
-docker pull m7xlab/fast2dev-analysis-metabase:v0.65.6-1.0.0
+docker pull m7xlab/fast2dev-analysis-metabase:v0.65.6-1.1.0
 ```
 
 The tag is `v<metabase version>-<fast2.dev build>`. The driver JAR is checked against its

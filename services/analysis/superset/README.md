@@ -5,7 +5,7 @@ instead of on every pod start: BigQuery, Snowflake, Redshift, SQL Server and Pos
 Prophet forecasting, OAuth (Authlib), the MCP server (fastmcp) and StatsD metrics.
 
 ```bash
-docker pull m7xlab/fast2dev-analysis-superset:v6.1.0-1.0.0
+docker pull m7xlab/fast2dev-analysis-superset:v6.1.0-1.1.0
 ```
 
 ## MCP tools

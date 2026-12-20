@@ -73,6 +73,9 @@ def iter_files():
         for p in base.rglob("*"):
             if p.is_file() and not (SKIP_PARTS & set(p.parts)) and (p.suffix in SCAN_SUFFIXES or p.name.endswith("_template")):
                 yield p
+    for p in (ROOT / "services").rglob("README.md"):
+        if not (SKIP_PARTS & set(p.parts)):
+            yield p
 
 
 def rewrite_text(text: str, tags: dict[str, str]) -> str:
