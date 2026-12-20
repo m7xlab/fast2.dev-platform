@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.5.3](https://github.com/m7xlab/fast2.dev-platform/compare/v1.5.2...v1.5.3) (2026-12-20)
+
+
+### Bug Fixes
+
+* **data-streaming:** declare the REST port on the worker so Prometheus can scrape it ([#62](https://github.com/m7xlab/fast2.dev-platform/issues/62)) ([66afcde](https://github.com/m7xlab/fast2.dev-platform/commit/66afcdeb119359270e512c4916799696a378d2db))
+
 ## [1.5.2](https://github.com/m7xlab/fast2.dev-platform/compare/v1.5.1...v1.5.2) (2026-12-19)
 
 
