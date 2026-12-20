@@ -52,7 +52,7 @@ def test_argo_instructions_print_command_not_token(tmp_path, capsys):
     manager = object.__new__(main.DeploymentManager)
     manager.state = SimpleNamespace(
         kubeconfig_path=str(kubeconfig),
-        config={"data_repo_url": "https://github.com/acme/data", "secrets_git_provider": "github"},
+        config={"secrets_data_repo_url": "https://github.com/acme/dbt-project", "secrets_git_provider": "github"},
     )
 
     manager._display_argo_workflow_sa_token_instructions()
@@ -62,3 +62,4 @@ def test_argo_instructions_print_command_not_token(tmp_path, capsys):
     assert "| base64 -d" in out
     assert "ARGO_WORKFLOW_SA_TOKEN" in out
     assert "Secrets and variables" in out
+    assert "dbt project repository: https://github.com/acme/dbt-project" in out

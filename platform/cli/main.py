@@ -3392,7 +3392,7 @@ class DeploymentManager:
 
     def _display_argo_workflow_sa_token_instructions(self, command: str | None = None):
         """Explain where ARGO_WORKFLOW_SA_TOKEN goes and how to read it, per git provider"""
-        data_repo_url = self.state.config.get('data_repo_url', 'your-data-repository')
+        data_repo_url = self.state.config.get('secrets_data_repo_url') or 'your dbt project repository'
         git_provider = self.state.config.get('secrets_git_provider', '').lower()
         steps = {
             'gitlab': [
@@ -3410,7 +3410,7 @@ class DeploymentManager:
         click.echo("\n" + "=" * 80)
         click.echo("🔧 CI/CD CONFIGURATION REQUIRED: ARGO_WORKFLOW_SA_TOKEN")
         click.echo("=" * 80)
-        click.echo(f"📋 Repository: {data_repo_url}")
+        click.echo(f"📋 dbt project repository: {data_repo_url}")
         click.echo("🔑 Read the token (it is not shown here):")
         click.echo(f"   {command or self._argo_token_command()}")
         click.echo("   Add '| pbcopy' (macOS) or '| xclip -selection clipboard' (Linux) to copy it instead of printing it.")
