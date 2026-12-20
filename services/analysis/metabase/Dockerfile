@@ -11,6 +11,7 @@ ENV FC_LANG=en-US \
     MB_PLUGINS_DIR=/plugins
 
 RUN set -eux; \
+    export DEBIAN_FRONTEND=noninteractive; \
     apt-get update; \
     apt-get upgrade -y; \
     apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core curl ca-certificates; \
