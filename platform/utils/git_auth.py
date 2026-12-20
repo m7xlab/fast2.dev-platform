@@ -49,6 +49,8 @@ def token_env(repo_url: str, token: str, provider: str | None, base: dict[str, s
     """Environment for one git command that authenticates to repo_url with token."""
     env = dict(os.environ if base is None else base)
     parts = urlsplit(https_url(repo_url))
+    if parts.scheme != "https":
+        raise ValueError(f"Refusing to send an access token to a non-HTTPS remote: {parts.netloc}")
     origin = f"{parts.scheme}://{parts.netloc}/"
     basic = base64.b64encode(f"{token_username(provider)}:{token}".encode()).decode()
     entries = [

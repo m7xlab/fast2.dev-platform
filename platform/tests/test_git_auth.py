@@ -67,6 +67,11 @@ def test_git_reads_token_only_from_command_environment(home):
     assert list(home.iterdir()) == []
 
 
+def test_token_is_never_sent_over_plain_http():
+    with pytest.raises(ValueError, match="non-HTTPS"):
+        git_auth.token_env("http://gitea.internal/acme/data.git", TOKEN, "gitea")
+
+
 def test_token_env_drops_git_trace_variables():
     env = git_auth.token_env("https://gitlab.com/a/b", TOKEN, "gitlab",
                              base={"GIT_TRACE": "1", "GIT_TRACE_CURL": "1", "GIT_CURL_VERBOSE": "1",

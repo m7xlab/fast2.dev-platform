@@ -1,4 +1,4 @@
-"""Phase 6 explains how to read the Argo token and never prints the token itself."""
+"""Phase 6 explains how to read the Argo token (built while the kubeconfig still exists) and never prints the token."""
 from types import SimpleNamespace
 
 from cli import main
@@ -31,16 +31,18 @@ def test_phase6_shows_argo_instructions_without_token(monkeypatch):
     monkeypatch.setattr(manager, "_collect_finalization_parameters", lambda: {
         "customer": "acme", "cloud_provider": "gcp", "git_provider": "gitlab",
         "git_repo_url": "u", "kube_config_path": "/kc", "git_access_token": "t"}, raising=False)
+    monkeypatch.setattr(manager, "_argo_token_command",
+                        lambda: events.append("command") or "kubectl --kubeconfig /kc get secret x", raising=False)
     shown = []
     monkeypatch.setattr(manager, "_display_argo_workflow_sa_token_instructions",
-                        lambda: shown.append("instructions"), raising=False)
+                        lambda command=None: shown.append(command), raising=False)
     monkeypatch.setattr(manager, "_display_backup_notice", lambda: None, raising=False)
 
     manager.phase_6_finalize()
 
     assert events[0] == ("init", "superset")
-    assert "collect" in events
-    assert shown == ["instructions"]
+    assert events.index("command") < events.index("collect")
+    assert shown == ["kubectl --kubeconfig /kc get secret x"]
     assert not hasattr(main.DeploymentManager, "_fetch_argo_workflow_sa_token")
 
 

@@ -3390,7 +3390,7 @@ class DeploymentManager:
         return (f"kubectl{flag} get secret {ARGO_SUBMITTER_TOKEN_SECRET} -n data-cicd-workflows "
                 "-o jsonpath='{.data.token}' | base64 -d")
 
-    def _display_argo_workflow_sa_token_instructions(self):
+    def _display_argo_workflow_sa_token_instructions(self, command: str | None = None):
         """Explain where ARGO_WORKFLOW_SA_TOKEN goes and how to read it, per git provider"""
         data_repo_url = self.state.config.get('data_repo_url', 'your-data-repository')
         git_provider = self.state.config.get('secrets_git_provider', '').lower()
@@ -3412,7 +3412,7 @@ class DeploymentManager:
         click.echo("=" * 80)
         click.echo(f"📋 Repository: {data_repo_url}")
         click.echo("🔑 Read the token (it is not shown here):")
-        click.echo(f"   {self._argo_token_command()}")
+        click.echo(f"   {command or self._argo_token_command()}")
         click.echo("   Add '| pbcopy' (macOS) or '| xclip -selection clipboard' (Linux) to copy it instead of printing it.")
         click.echo("📝 Then:")
         for i, step in enumerate(steps, 1):
@@ -3594,6 +3594,8 @@ class DeploymentManager:
                 bi_tool=self._bi_platform() or None,
             )
 
+            argo_token_command = self._argo_token_command()
+
             # Execute deployment finalization
             click.echo("🚀 Finalizing deployment and saving files to repository...")
             result = deployment_operator.collect_and_store_infrastructure()
@@ -3609,7 +3611,7 @@ class DeploymentManager:
                 click.echo("   decrypted if the cluster is lost. Restore on any machine with:")
                 click.echo(f"   f2dev restore {finalization_config['git_repo_url']} --key-file <key file>")
                 
-                self._display_argo_workflow_sa_token_instructions()
+                self._display_argo_workflow_sa_token_instructions(argo_token_command)
                 
                 kc = self.state.kubeconfig_path
                 if kc and Path(kc).exists():
