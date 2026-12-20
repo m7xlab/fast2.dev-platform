@@ -18,6 +18,7 @@ from pathlib import Path
 from cryptography.fernet import Fernet, InvalidToken
 
 from cli.state import vault_structure_path
+from utils import git_auth
 
 ROOT_FOLDERS = {
     "core-infrastructure-deployment": "core_infrastructure",
@@ -47,12 +48,14 @@ class RestorePlan:
 
 
 def clone(repo_url: str, target: Path, access_token: str | None = None) -> None:
+    env = None
     url = repo_url
-    if access_token and url.startswith("https://"):
-        url = url.replace("https://", f"https://oauth2:{access_token}@", 1)
-    result = subprocess.run(["git", "clone", "--depth", "1", url, str(target)], capture_output=True, text=True)
+    if access_token:
+        url = git_auth.https_url(repo_url)
+        env = git_auth.token_env(url, access_token, git_auth.detect_provider(url))
+    result = subprocess.run(["git", "clone", "--depth", "1", url, str(target)], capture_output=True, text=True, env=env)
     if result.returncode != 0:
-        message = result.stderr.replace(access_token, "***") if access_token else result.stderr
+        message = git_auth.redact(result.stderr, access_token)
         raise RestoreError(f"git clone failed: {message.strip()[:300]}")
 
 

@@ -11,6 +11,7 @@ import time
 import tempfile
 from cli.state import secrets_dir, vault_structure_path
 from utils.vault_structure_sync import refresh_from_vault
+from utils import git_auth
 
 # Configure logging
 logging.basicConfig(
@@ -48,9 +49,6 @@ class InfrastructureDeploymentOperator:
                  git_provider: str | None = None,
                  git_repo_url: str | None = None,
                  git_access_token: str | None = None,
-                 git_private_key: str | None = None,
-                 git_username: str | None = None,
-                 git_password: str | None = None,
                  # Kubernetes configuration
                  kube_config_path: str | None = None,
                  namespace: str = "vault",
@@ -69,10 +67,7 @@ class InfrastructureDeploymentOperator:
             terraform_state: Terraform state storage ('local' or 'remote')
             git_provider: Git provider (auto-detected if not provided)
             git_repo_url: Git repository URL
-            git_access_token: Git access token
-            git_private_key: Path to Git private key file
-            git_username: Git username
-            git_password: Git password
+            git_access_token: Git access token (read from Vault when not given)
             kube_config_path: Path to kubeconfig file
             namespace: Kubernetes namespace for vault
             force_deployment: Force deployment even if no infrastructure files are found
@@ -89,9 +84,6 @@ class InfrastructureDeploymentOperator:
         self.git_provider = git_provider
         self.git_repo_url = git_repo_url
         self.git_access_token = git_access_token
-        self.git_private_key = git_private_key
-        self.git_username = git_username
-        self.git_password = git_password
         
         # Kubernetes configuration
         self.kube_config_path = kube_config_path
@@ -204,7 +196,8 @@ class InfrastructureDeploymentOperator:
         
         return GitManager(
             repo_url=self.git_repo_url,
-            credentials=self._get_git_credentials(),
+            access_token=self.git_access_token,
+            provider=self.git_provider,
             working_dir=self.working_dir
         )
         
@@ -222,31 +215,12 @@ class InfrastructureDeploymentOperator:
         )
             
     def _validate_git_credentials(self):
-        """Validate git credentials based on provider"""
-        if self.git_provider in ['github', 'gitlab', 'bitbucket']:
-            if not (self.git_access_token or (self.git_private_key and self.git_username)):
-                raise ValueError(f"Either access token or private key + username required for {self.git_provider}")
-        elif self.git_provider == 'gitea':
-            if not (self.git_access_token or (self.git_username and self.git_password)):
-                raise ValueError("Either access token or username + password required for Gitea")
-        else:
+        """The deployment repository is reached with an access token."""
+        if self.git_provider not in git_auth.TOKEN_USERNAMES:
             raise ValueError(f"Unsupported git provider: {self.git_provider}")
-                
-    def _get_git_credentials(self) -> dict:
-        """Get git credentials based on provider"""
-        credentials = {}
-        
-        if self.git_access_token:
-            credentials['access_token'] = self.git_access_token
-        elif self.git_private_key:
-            credentials['private_key'] = self.git_private_key
-            credentials['username'] = self.git_username
-        else:
-            credentials['username'] = self.git_username
-            credentials['password'] = self.git_password
-            
-        return credentials
-        
+        if not self.git_access_token:
+            raise ValueError(f"An access token is required for {self.git_provider}")
+
     def _detect_git_provider(self, repo_url: str) -> str:
         """Detect git provider from repository URL"""
         if not repo_url:
@@ -1245,78 +1219,34 @@ class InfrastructureDeploymentOperator:
             raise ValueError(f"{self.git_provider.capitalize()} access token is required. Either provide it directly via --git_access_token parameter or ensure it exists in vault at the configured path")
 
 class GitManager:
-    """Handles Git operations with different authentication methods"""
-    
-    def __init__(self, repo_url: str, credentials: dict, working_dir: str):
-        self.repo_url = repo_url
-        self.credentials = credentials
+    """Clones and pushes the deployment repository with an access token.
+
+    The token is passed to each git command through its environment only
+    (utils.git_auth); the operator's git and SSH configuration is never changed.
+    """
+
+    def __init__(self, repo_url: str, access_token: str, provider: str | None, working_dir: str):
+        self.repo_url = git_auth.https_url(repo_url)
+        self.access_token = access_token
+        self.provider = provider
         self.working_dir = working_dir
-        
+
+    def _env(self) -> dict[str, str]:
+        return git_auth.token_env(self.repo_url, self.access_token, self.provider)
+
+    def _error(self, e: subprocess.CalledProcessError) -> str:
+        return git_auth.redact((e.stderr or b"").decode(errors="replace"), self.access_token)
+
     def clone_repository(self):
-        """Clone repository with appropriate authentication"""
+        """Clone the repository into the working directory"""
         if os.path.exists(self.working_dir):
             shutil.rmtree(self.working_dir)
-        
-        if self.credentials.get('access_token'):
-            # Use token-based authentication
-            repo_url_with_token = self._add_token_to_url(self.repo_url, self.credentials['access_token'])
-            self._git_clone(repo_url_with_token)
-        elif self.credentials.get('private_key'):
-            # Use SSH-based authentication
-            self._setup_ssh_key()
-            self._git_clone(self.repo_url)
-        else:
-            # Use basic authentication
-            self._git_clone_with_basic_auth(self.repo_url, 
-                                          self.credentials['username'],
-                                          self.credentials['password'])
-                                          
-    def _add_token_to_url(self, url: str, token: str) -> str:
-        """Add access token to repository URL"""
-        if "https://" in url:
-            # GitHub uses a different format: https://username:token@github.com/...
-            # For GitHub, we'll use 'oauth2' as username for consistency
-            return url.replace("https://", f"https://oauth2:{token}@")
-        return url
-        
-    def _setup_ssh_key(self):
-        """Setup SSH key for authentication"""
-        ssh_dir = os.path.expanduser("~/.ssh")
-        os.makedirs(ssh_dir, exist_ok=True)
-        
-        # Write private key
-        with open(os.path.join(ssh_dir, "id_rsa"), "w") as f:
-            f.write(self.credentials['private_key'])
-            
-        # Set permissions
-        os.chmod(os.path.join(ssh_dir, "id_rsa"), 0o600)
-        
-    def _git_clone(self, repo_url: str):
-        """Execute git clone command"""
         try:
-            subprocess.run(['git', 'clone', repo_url, self.working_dir], 
-                         check=True, capture_output=True)
+            subprocess.run(['git', 'clone', self.repo_url, self.working_dir],
+                           check=True, capture_output=True, env=self._env())
         except subprocess.CalledProcessError as e:
-            raise GitError(f"Failed to clone repository: {e.stderr.decode()}")
-            
-    def _git_clone_with_basic_auth(self, repo_url: str, username: str, password: str):
-        """Execute git clone with basic authentication"""
-        try:
-            # Create credentials file
-            credentials_file = os.path.join(self.working_dir, ".git-credentials")
-            with open(credentials_file, "w") as f:
-                f.write(f"{repo_url}\n")
-                
-            # Configure git to use credentials
-            subprocess.run(['git', 'config', '--global', 'credential.helper', 'store'], 
-                         check=True, capture_output=True)
-                         
-            # Clone repository
-            self._git_clone(repo_url)
-            
-        except Exception as e:
-            raise GitError(f"Failed to clone repository with basic auth: {str(e)}")
-            
+            raise GitError(f"Failed to clone repository: {self._error(e)}")
+
     def commit_and_push(self, message: str):
         """Commit and push changes"""
         try:
@@ -1336,12 +1266,12 @@ class GitManager:
                          check=True, capture_output=True)
                          
             # Push changes
-            subprocess.run(['git', 'push'], 
+            subprocess.run(['git', 'push'],
                          cwd=self.working_dir,
-                         check=True, capture_output=True)
+                         check=True, capture_output=True, env=self._env())
             return True
         except subprocess.CalledProcessError as e:
-            raise GitError(f"Failed to commit and push changes: {e.stderr.decode()}")
+            raise GitError(f"Failed to commit and push changes: {self._error(e)}")
 
 class LocalVaultClient:
     """Client for local vault"""
@@ -1486,9 +1416,6 @@ def main():
     # Git authentication
     git_auth_group = parser.add_argument_group('git authentication')
     git_auth_group.add_argument('--git_access_token', help='Git access token')
-    git_auth_group.add_argument('--git_private_key', help='Path to Git private key file')
-    git_auth_group.add_argument('--git_username', help='Git username')
-    git_auth_group.add_argument('--git_password', help='Git password')
     
     # Kubernetes configuration
     k8s_group = parser.add_argument_group('kubernetes configuration')
@@ -1513,9 +1440,6 @@ def main():
             git_provider=args.git_provider,
             git_repo_url=args.git_repo_url,
             git_access_token=args.git_access_token,
-            git_private_key=args.git_private_key,
-            git_username=args.git_username,
-            git_password=args.git_password,
             kube_config_path=args.kube_config_path,
             namespace=args.namespace,
             force_deployment=args.force_deployment,

@@ -1,11 +1,11 @@
-"""Phase 6 reads the Argo token while the kubeconfig still exists."""
+"""Phase 6 explains how to read the Argo token (built while the kubeconfig still exists) and never prints the token."""
 from types import SimpleNamespace
 
 from cli import main
 from utils import infrastructure_deployment_operator as ido
 
 
-def test_argo_token_fetched_before_cleanup(monkeypatch):
+def test_phase6_shows_argo_instructions_without_token(monkeypatch):
     events = []
 
     class FakeOperator:
@@ -31,15 +31,34 @@ def test_argo_token_fetched_before_cleanup(monkeypatch):
     monkeypatch.setattr(manager, "_collect_finalization_parameters", lambda: {
         "customer": "acme", "cloud_provider": "gcp", "git_provider": "gitlab",
         "git_repo_url": "u", "kube_config_path": "/kc", "git_access_token": "t"}, raising=False)
-    monkeypatch.setattr(manager, "_fetch_argo_workflow_sa_token",
-                        lambda: events.append("fetch") or "tok", raising=False)
+    monkeypatch.setattr(manager, "_argo_token_command",
+                        lambda: events.append("command") or "kubectl --kubeconfig /kc get secret x", raising=False)
     shown = []
     monkeypatch.setattr(manager, "_display_argo_workflow_sa_token_instructions",
-                        lambda token=None: shown.append(token), raising=False)
+                        lambda command=None: shown.append(command), raising=False)
     monkeypatch.setattr(manager, "_display_backup_notice", lambda: None, raising=False)
 
     manager.phase_6_finalize()
 
     assert events[0] == ("init", "superset")
-    assert events.index("fetch") < events.index("collect")
-    assert shown == ["tok"]
+    assert events.index("command") < events.index("collect")
+    assert shown == ["kubectl --kubeconfig /kc get secret x"]
+    assert not hasattr(main.DeploymentManager, "_fetch_argo_workflow_sa_token")
+
+
+def test_argo_instructions_print_command_not_token(tmp_path, capsys):
+    kubeconfig = tmp_path / "kubeconfig"
+    kubeconfig.write_text("")
+    manager = object.__new__(main.DeploymentManager)
+    manager.state = SimpleNamespace(
+        kubeconfig_path=str(kubeconfig),
+        config={"data_repo_url": "https://github.com/acme/data", "secrets_git_provider": "github"},
+    )
+
+    manager._display_argo_workflow_sa_token_instructions()
+
+    out = capsys.readouterr().out
+    assert f"kubectl --kubeconfig {kubeconfig} get secret {main.ARGO_SUBMITTER_TOKEN_SECRET}" in out
+    assert "| base64 -d" in out
+    assert "ARGO_WORKFLOW_SA_TOKEN" in out
+    assert "Secrets and variables" in out
