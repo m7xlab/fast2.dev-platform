@@ -23,7 +23,7 @@ services:
     description: "fast2.dev installer: deploys the whole data platform to Kubernetes in one run."
     area: installer
     context: .
-    version: v1.5.3
+    version: v1.5.4
     chart: null
     domain: installer
     deps: []
@@ -219,7 +219,7 @@ services:
     image: docker.io/m7xlab/fast2dev-orchestrator
     description: "Airflow DAG templates and helpers that run dbt projects on Kubernetes, GKE, API or bash."
     area: orchestration
-    version: v1.0.0
+    version: v1.0.1
     chart: null
     domain: orchestration
     deps: []
@@ -277,7 +277,7 @@ services:
     image: docker.io/m7xlab/fast2dev-analysis-metabase
     description: "Metabase on a glibc Java runtime with the MotherDuck DuckDB driver built in."
     area: analysis
-    version: v0.65.6-1.0.0
+    version: v0.65.6-1.1.0
     upstream: "0.65.6"
     chart: platform/charts/data_services_charts/data_analysis
     domain: analysis

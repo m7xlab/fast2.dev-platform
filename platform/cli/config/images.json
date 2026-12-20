@@ -7,7 +7,7 @@
   "images": {
     "platform": {
       "repository": "docker.io/m7xlab/fast2dev-platform",
-      "tag": "v1.5.3",
+      "tag": "v1.5.4",
       "path": "platform"
     },
     "control-plane": {
@@ -92,7 +92,7 @@
     },
     "orchestrator": {
       "repository": "docker.io/m7xlab/fast2dev-orchestrator",
-      "tag": "v1.0.0",
+      "tag": "v1.0.1",
       "path": "services/orchestration/orchestrator"
     },
     "modeling-code-server": {
@@ -117,7 +117,7 @@
     },
     "analysis-metabase": {
       "repository": "docker.io/m7xlab/fast2dev-analysis-metabase",
-      "tag": "v0.65.6-1.0.0",
+      "tag": "v0.65.6-1.1.0",
       "path": "services/analysis/metabase"
     },
     "lightdash-init-job": {

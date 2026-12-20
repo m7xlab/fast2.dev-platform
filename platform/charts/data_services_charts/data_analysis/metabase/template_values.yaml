@@ -27,7 +27,7 @@ podLabels:
 image:
 {%- if dwh_type == 'motherduck' %}
   repository: docker.io/m7xlab/fast2dev-analysis-metabase
-  tag: "v0.65.6-1.0.0"
+  tag: "v0.65.6-1.1.0"
 {%- else %}
   repository: metabase/metabase
   # Overrides the image tag whose default is the chart appVersion.
