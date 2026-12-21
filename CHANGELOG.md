@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.5.6](https://github.com/m7xlab/fast2.dev-platform/compare/v1.5.5...v1.5.6) (2026-12-21)
+
+
+### Bug Fixes
+
+* **console-idp:** upgrade Keycloak to 26.8.4 ([#74](https://github.com/m7xlab/fast2.dev-platform/issues/74)) ([90a52e2](https://github.com/m7xlab/fast2.dev-platform/commit/90a52e21fa065d7e9fc94f8f44e0b9227c0baa2e))
+
 ## [1.5.5](https://github.com/m7xlab/fast2.dev-platform/compare/v1.5.4...v1.5.5) (2026-12-20)
 
 

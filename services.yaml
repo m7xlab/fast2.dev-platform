@@ -23,7 +23,7 @@ services:
     description: "fast2.dev installer: deploys the whole data platform to Kubernetes in one run."
     area: installer
     context: .
-    version: v1.5.5
+    version: v1.5.6
     chart: null
     domain: installer
     deps: []
@@ -45,7 +45,7 @@ services:
     image: docker.io/m7xlab/fast2dev-console-idp
     description: "Keycloak identity provider with fast2.dev themes: single sign-on for every platform service."
     area: identity
-    version: v26.8.4-1.0.1
+    version: v26.8.4-1.0.2
     upstream: "26.8.4"
     chart: platform/charts/infra_services_charts/idp_sso_manager
     domain: console

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/m7xlab/fast2.dev-platform/compare/console-idp-v1.0.1...console-idp-v1.0.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **console-idp:** upgrade Keycloak to 26.8.4 ([#74](https://github.com/m7xlab/fast2.dev-platform/issues/74)) ([90a52e2](https://github.com/m7xlab/fast2.dev-platform/commit/90a52e21fa065d7e9fc94f8f44e0b9227c0baa2e))
+
 ## [1.0.1](https://github.com/m7xlab/fast2.dev-platform/compare/console-idp-v1.0.0...console-idp-v1.0.1) (2026-12-06)
 
 
