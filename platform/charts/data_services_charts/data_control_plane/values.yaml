@@ -406,7 +406,7 @@ valkey:
   enabled: true
   image:
     repository: docker.io/valkey/valkey
-    tag: "9.2.1-alpine"
+    tag: "9.2.2-alpine"
     pullPolicy: IfNotPresent
   maxmemory: "256mb"
   resources:
