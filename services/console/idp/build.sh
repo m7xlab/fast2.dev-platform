@@ -11,7 +11,7 @@ catch() {
 }
 trap 'catch $? $LINENO' EXIT
 
-keycloak_version="v26.8.2"
+keycloak_version="v26.8.4"
 
 docker buildx build . \
   --pull \
