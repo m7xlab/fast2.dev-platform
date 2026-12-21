@@ -119,6 +119,9 @@ class EnvironmentDestroyer:
         path = self.state.kubeconfig_path
         if path and Path(path).exists():
             return path
+        if not self._owns_cluster():
+            own = self.state.config.get("onprem_kubeconfig_path")
+            return own if own and Path(own).exists() else None
         if not path or self.state.config.get("cloud_provider") != "gcp":
             return None
         module_dir = Path("terraform/google_cloud/terragrunt/bi-platform/17-kubeconfig")
@@ -141,6 +144,10 @@ class EnvironmentDestroyer:
         if not Path(path).exists():
             self._kubeconfig_from_gcloud(path)
         return path if Path(path).exists() else None
+
+    def _owns_cluster(self) -> bool:
+        """False for a self-managed cluster: the user created it and keeps it after destroy."""
+        return self.state.config.get("cloud_provider") != "self-managed"
 
     def _kubeconfig_from_gcloud(self, path: str) -> None:
         """Write a kubeconfig with gcloud when the Terragrunt files are gone (after phase 6)."""
@@ -180,6 +187,9 @@ class EnvironmentDestroyer:
         os.environ["KUBECONFIG"] = kubeconfig_path
 
         try:
+            if not self._owns_cluster():
+                self._remove_platform_from_cluster()
+                return
             self._destroy_data_services()
             self._destroy_infrastructure_services()
             self._delete_custom_namespaces()
@@ -189,12 +199,39 @@ class EnvironmentDestroyer:
             click.echo(f"❌ Error destroying Kubernetes resources: {e}")
             click.echo("⚠️  You may need to manually clean up Kubernetes resources")
 
+    def _remove_platform_from_cluster(self, timeout_s: int = 1500) -> None:
+        """Self-managed cluster: remove everything fast2.dev installed and leave the cluster
+        and the user's own workloads as they were before the install."""
+        if self._clean_cluster(timeout_s):
+            click.echo("✅ fast2.dev removed from the cluster")
+        else:
+            self.cloud_errors.append("platform namespaces are still terminating")
+
+    def _clean_cluster(self, timeout_s: int) -> bool:
+        """Uninstall every release and delete the platform namespaces, webhooks, CRDs and
+        released volumes. False when namespaces are still terminating after timeout_s."""
+        self._destroy_data_services()
+        self._destroy_infrastructure_services()
+        self._delete_pod_disruption_budgets()
+        namespaces = self._present_custom_namespaces()
+        for ns in namespaces:
+            subprocess.run(["kubectl", "delete", "namespace", ns, "--wait=false"],
+                           capture_output=True, text=True, timeout=60)
+        if not self._wait_namespaces_gone(namespaces, timeout_s):
+            return False
+        self._delete_webhooks_for(set(self.CUSTOM_NAMESPACES))
+        self._delete_crds()
+        self._delete_released_volumes(set(self.CUSTOM_NAMESPACES))
+        return True
+
     def _delete_pod_disruption_budgets(self) -> None:
         """Remove every PodDisruptionBudget before the cloud teardown deletes the
         node pool. A PDB that allows 0 disruptions (e.g. kube-system
         filestore-lock-release-controller-pdb) blocks GKE node drain, wedging
         DELETE_NODE_POOL for hours. The cluster is being destroyed, so dropping all
         PDBs is safe."""
+        if not self._owns_cluster():
+            return
         click.echo("  🛡️  Removing PodDisruptionBudgets (unblocks node-pool drain)...")
         try:
             result = subprocess.run(
@@ -394,18 +431,8 @@ class EnvironmentDestroyer:
             return False
         os.environ["KUBECONFIG"] = kubeconfig
 
-        self._destroy_data_services()
-        self._destroy_infrastructure_services()
-        self._delete_pod_disruption_budgets()
-        namespaces = self._present_custom_namespaces()
-        for ns in namespaces:
-            subprocess.run(["kubectl", "delete", "namespace", ns, "--wait=false"],
-                           capture_output=True, text=True, timeout=60)
-        if not self._wait_namespaces_gone(namespaces, timeout_s):
+        if not self._clean_cluster(timeout_s):
             return False
-        self._delete_webhooks_for(set(self.CUSTOM_NAMESPACES))
-        self._delete_crds()
-        self._delete_released_volumes(set(self.CUSTOM_NAMESPACES))
 
         for flag in ("secrets_generated", "repositories_configured", "infra_services_deployed",
                      "data_services_deployed", "deployment_finalized"):
@@ -526,6 +553,9 @@ class EnvironmentDestroyer:
         if not cloud_provider:
             click.echo("⚠️  No cloud provider configured. Skipping infrastructure destruction.")
             return
+        if not self._owns_cluster():
+            click.echo("  ℹ️  Self-managed cluster: it was not created by fast2.dev and keeps running.")
+            return
         try:
             if cloud_provider == "gcp":
                 self._destroy_gcp_infrastructure()
@@ -594,13 +624,16 @@ class EnvironmentDestroyer:
 
     def _cleanup_state(self) -> None:
         click.echo("🧹 Step 3: Cleaning up state and configuration...")
+        if self.cloud_errors:
+            click.echo("  ⚠️  Destroy is incomplete: the state file is kept so destroy can be run again")
+            return
         try:
             if Path(self.state_file).exists():
                 os.remove(self.state_file)
                 click.echo("  ✅ State file deleted")
 
             kubeconfig_path = self.state.kubeconfig_path
-            if kubeconfig_path and Path(kubeconfig_path).exists():
+            if self._owns_cluster() and kubeconfig_path and Path(kubeconfig_path).exists():
                 os.remove(kubeconfig_path)
                 click.echo("  ✅ Kubeconfig file deleted")
 
