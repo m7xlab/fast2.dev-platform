@@ -180,8 +180,13 @@ def _gate_idp_sso(service, ns, kc, log):
     realm = service.customer
     r.wait_http_ok(ns, svc, 80, f"realms/{realm}/.well-known/openid-configuration", kc, GATE_TIMEOUT_S, log)
     log(f"      realm {realm} answers OIDC discovery")
-    # Vault's OIDC login is configured by a Job that waits for Keycloak.
-    r.wait_job_complete("vault", "vault-oidc-config", kc, GATE_TIMEOUT_S, log)
+    # Vault's OIDC login is configured by a Job that waits for Keycloak. The Job removes itself
+    # 24h after it completes, so a later Keycloak upgrade checks the configuration it left in Vault.
+    if r.get_json(["get", "job", "vault-oidc-config", "-n", "vault"], kc) is not None:
+        r.wait_job_complete("vault", "vault-oidc-config", kc, GATE_TIMEOUT_S, log)
+        return
+    _vault_exec(kc, "vault", "vault read auth/oidc/config >/dev/null && vault read auth/oidc/role/vault-access >/dev/null")
+    log("      vault OIDC login configured (vault-oidc-config job already finished and removed)")
 
 
 def _gate_data_replication(service, ns, kc, log):

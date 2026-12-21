@@ -254,3 +254,43 @@ def test_admin_token_gives_up_after_the_wait(monkeypatch):
     with pytest.raises(requests.HTTPError):
         kc.KeycloakAdmin("https://login.example.com", "acme", "admin", "pw", session=session)
     assert session.calls < 10
+
+
+def _idp_gate(monkeypatch, job_present, vault_ok=True):
+    from cli import service_gates as g
+    calls = {"waited": False, "vault": []}
+    monkeypatch.setattr(g.r, "wait_namespace_converged", lambda *a, **k: None)
+    monkeypatch.setattr(g.r, "items", lambda *a, **k: [{"metadata": {"name": "kc-http"},
+                                                     "spec": {"clusterIP": "10.0.0.1", "ports": [{"port": 80}]}}])
+    monkeypatch.setattr(g.r, "wait_http_ok", lambda *a, **k: None)
+    monkeypatch.setattr(g.r, "get_json", lambda args, kc: {"kind": "Job"} if job_present else None)
+    monkeypatch.setattr(g.r, "wait_job_complete", lambda *a, **k: calls.__setitem__("waited", True))
+
+    def vault(kc, ns, command):
+        calls["vault"].append(command)
+        if not vault_ok:
+            raise g.r.GateError("vault command failed: No value found at auth/oidc/config")
+        return ""
+    monkeypatch.setattr(g, "_vault_exec", vault)
+    service = type("S", (), {"customer": "acme"})()
+    return g, service, calls
+
+
+def test_idp_gate_waits_for_a_present_oidc_job(monkeypatch):
+    g, service, calls = _idp_gate(monkeypatch, job_present=True)
+    g._gate_idp_sso(service, "sso-keycloak", "kc", lambda m: None)
+    assert calls["waited"] and not calls["vault"]
+
+
+def test_idp_gate_checks_vault_when_the_oidc_job_was_cleaned_up(monkeypatch):
+    g, service, calls = _idp_gate(monkeypatch, job_present=False)
+    g._gate_idp_sso(service, "sso-keycloak", "kc", lambda m: None)
+    assert not calls["waited"]
+    assert "auth/oidc/config" in calls["vault"][0] and "auth/oidc/role/vault-access" in calls["vault"][0]
+
+
+def test_idp_gate_fails_when_vault_oidc_is_missing(monkeypatch):
+    import pytest
+    g, service, calls = _idp_gate(monkeypatch, job_present=False, vault_ok=False)
+    with pytest.raises(g.r.GateError):
+        g._gate_idp_sso(service, "sso-keycloak", "kc", lambda m: None)
