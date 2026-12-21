@@ -242,6 +242,58 @@ class PlatformDataModeling:
             f"{timeout_seconds}s. Last status: {last_status}"
         )
 
+    def _wait_for_rollouts(self, release_name, namespace, timeout_seconds=600, poll_interval=5):
+        """Poll the release's Deployments until each has rolled out.
+
+        `helm --wait` also waits for the continuous image-puller DaemonSet, which is
+        only ready once every node has pulled the IDE images. A new multi-GB image
+        then outlasts the Helm timeout although the hub is already serving.
+        """
+        if self.dry_run:
+            return
+        deadline = time.monotonic() + timeout_seconds
+        last_status = ""
+        while time.monotonic() < deadline:
+            cmd = [
+                "kubectl", "get", "deployments",
+                "-n", namespace,
+                "-l", f"app.kubernetes.io/instance={release_name}",
+                "-o", "jsonpath={range .items[*]}{.metadata.name} {.metadata.generation} {.status.observedGeneration} {.spec.replicas} {.status.updatedReplicas} {.status.availableReplicas}{\"\\n\"}{end}",
+                "--kubeconfig", self.kube_config,
+            ]
+            try:
+                result = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+            except subprocess.TimeoutExpired:
+                last_status = "kubectl get deployments timed out"
+                logger.warning("%s; retrying", last_status)
+                time.sleep(poll_interval)
+                continue
+            if result.returncode != 0:
+                last_status = f"kubectl error: {(result.stderr or '').strip()}"
+                logger.warning("kubectl get deployments failed: %s", last_status)
+                time.sleep(poll_interval)
+                continue
+            lines = [ln.split() for ln in result.stdout.splitlines() if ln.strip()]
+            if not lines:
+                last_status = "no deployments yet"
+                time.sleep(poll_interval)
+                continue
+            pending = []
+            for parts in lines:
+                name, generation, observed, wanted, updated, available = (parts + ["0"] * 6)[:6]
+                if observed != generation or updated != wanted or available != wanted:
+                    pending.append(f"{name} {available}/{wanted}")
+            if not pending:
+                logger.info("Rolled out: %s", ", ".join(p[0] for p in lines))
+                return
+            last_status = "; ".join(pending)
+            logger.info("Waiting for rollout: %s", last_status)
+            time.sleep(poll_interval)
+        raise TimeoutError(
+            f"Deployments of {release_name!r} in {namespace!r} not rolled out after "
+            f"{timeout_seconds}s: {last_status}"
+        )
+
     @staticmethod
     def _parse_image_ref(ref, default_name, default_tag):
         """Split "registry/repo:tag" into (name, tag). Returns the given defaults on None."""
@@ -272,7 +324,6 @@ class PlatformDataModeling:
                 "--version", chart_version,
                 "--namespace", namespace,
                 "--create-namespace",
-                "--wait",
                 "--values", values_path,
                 "--kubeconfig", self.kube_config
             ]
@@ -536,6 +587,7 @@ class PlatformDataModeling:
             )
             # Wait for Data Modeling to be ready.
             logger.info("Waiting for Data Modeling to be ready...")
+            self._wait_for_rollouts(self.data_modeling_deployment_name, self.namespace)
             self._wait_for_pods_ready(
                 label_selector="fast2dev=data-modeling",
                 namespace=self.namespace,

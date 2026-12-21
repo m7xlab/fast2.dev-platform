@@ -57,3 +57,67 @@ def test_installer_passes_the_warehouse_to_data_modeling():
     block = source[source.index('if service_file == "6.0_data_modeling":'):]
     block = block[:block.index('if service_file == "8.0_data_analysis":')]
     assert "params['dwh_type']" in block
+
+
+def _deployer(monkeypatch, outputs):
+    import importlib.util
+    import subprocess
+    from types import SimpleNamespace
+
+    spec = importlib.util.spec_from_file_location(
+        "data_modeling_deployer", PLATFORM_DIR / "deployers/services/data_services/6.0_data_modeling.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    cls = next(c for c in vars(module).values() if isinstance(c, type) and hasattr(c, "_wait_for_rollouts"))
+    deployer = cls.__new__(cls)
+    deployer.dry_run, deployer.kube_config = False, "kubeconfig"
+    calls = []
+
+    def run(cmd, **_):
+        calls.append(cmd)
+        return SimpleNamespace(returncode=0, stdout=outputs.pop(0) if len(outputs) > 1 else (outputs[0] if outputs else ""), stderr="")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(module.time, "sleep", lambda _: None)
+    deployer.execute_command = calls.append
+    deployer._add_or_keep_helm_repo = lambda *_: None
+    return deployer, calls
+
+
+def test_helm_does_not_wait_for_the_image_puller(monkeypatch):
+    deployer, calls = _deployer(monkeypatch, [])
+    deployer.deploy_service("jupyterhub", "https://example.invalid", "data-modeling-hub", "jupyterhub/jupyterhub",
+                            "4.4.5", "data-modeling", __file__)
+    helm = next(c for c in calls if c[:2] == ["helm", "upgrade"])
+    assert "--wait" not in helm
+
+
+def test_rollout_wait_covers_the_release_deployments_only(monkeypatch):
+    rolling = "hub 2 1 1 1 1\nproxy 3 3 1 1 1\n"
+    done = "hub 2 2 1 1 1\nproxy 3 3 1 1 1\n"
+    deployer, calls = _deployer(monkeypatch, [rolling, done])
+    deployer._wait_for_rollouts("data-modeling-hub", "data-modeling")
+    assert len(calls) == 2
+    assert calls[0][:3] == ["kubectl", "get", "deployments"]
+    assert "app.kubernetes.io/instance=data-modeling-hub" in calls[0]
+
+
+def test_rollout_wait_fails_when_the_hub_never_becomes_available(monkeypatch):
+    import pytest
+
+    deployer, _ = _deployer(monkeypatch, ["hub 2 2 1 1\n"])
+    with pytest.raises(TimeoutError, match="hub 0/1"):
+        deployer._wait_for_rollouts("data-modeling-hub", "data-modeling", timeout_seconds=0.05)
+
+
+def test_rollout_timeout_reports_the_kubectl_error(monkeypatch):
+    import subprocess
+    from types import SimpleNamespace
+
+    import pytest
+
+    deployer, _ = _deployer(monkeypatch, [])
+    monkeypatch.setattr(subprocess, "run", lambda *_, **__: SimpleNamespace(
+        returncode=1, stdout="", stderr="deployments.apps is forbidden"))
+    with pytest.raises(TimeoutError, match="kubectl error: deployments.apps is forbidden"):
+        deployer._wait_for_rollouts("data-modeling-hub", "data-modeling", timeout_seconds=0.05)
