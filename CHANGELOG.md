@@ -4,6 +4,14 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.5.8](https://github.com/m7xlab/fast2.dev-platform/compare/v1.5.7...v1.5.8) (2026-12-21)
+
+
+### Bug Fixes
+
+* **data-modeling:** IDE upgrades no longer time out while nodes pull a new image ([#79](https://github.com/m7xlab/fast2.dev-platform/issues/79)) ([64e5898](https://github.com/m7xlab/fast2.dev-platform/commit/64e5898194ae02e7d1722728ecd6534281a3f505))
+* **installer:** keep the user's cluster intact when destroying a self-managed install ([#71](https://github.com/m7xlab/fast2.dev-platform/issues/71)) ([7a05695](https://github.com/m7xlab/fast2.dev-platform/commit/7a056959b368f5bcd38fc65dae19b351a0aaaefe))
+
 ## [1.5.7](https://github.com/m7xlab/fast2.dev-platform/compare/v1.5.6...v1.5.7) (2026-12-21)
 
 
