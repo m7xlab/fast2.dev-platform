@@ -1,5 +1,5 @@
 # Use the official Keycloak image as the base
-FROM keycloak/keycloak:26.8.2
+FROM keycloak/keycloak:26.8.4
 LABEL maintainer=support@fast2.dev
 
 # Switch to root user to have permission to copy files

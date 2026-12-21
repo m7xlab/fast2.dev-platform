@@ -45,8 +45,8 @@ services:
     image: docker.io/m7xlab/fast2dev-console-idp
     description: "Keycloak identity provider with fast2.dev themes: single sign-on for every platform service."
     area: identity
-    version: v26.8.2-1.0.1
-    upstream: "26.8.2"
+    version: v26.8.4-1.0.1
+    upstream: "26.8.4"
     chart: platform/charts/infra_services_charts/idp_sso_manager
     domain: console
     deps: []

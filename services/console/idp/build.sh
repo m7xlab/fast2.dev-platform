@@ -11,11 +11,12 @@ catch() {
 }
 trap 'catch $? $LINENO' EXIT
 
-keycloak_version="v26.8.2"
+repo_root="$(git rev-parse --show-toplevel)"
+version="$(python3 -c "import yaml,sys; print(next(s['version'] for s in yaml.safe_load(open(sys.argv[1]))['services'] if s['slug']=='console-idp'))" "${repo_root}/services.yaml")"
 
 docker buildx build . \
   --pull \
-  --tag docker.io/m7xlab/fast2dev-console-idp:${keycloak_version}-1.0.0 \
+  --tag docker.io/m7xlab/fast2dev-console-idp:${version} \
   --tag docker.io/m7xlab/fast2dev-console-idp:latest \
   --platform linux/amd64 \
   --push

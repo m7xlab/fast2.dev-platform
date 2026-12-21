@@ -9,7 +9,7 @@ This image packages Fast2.Dev Keycloak themes and configuration on top of the of
 ## Docker Image
 
 ### Base Image
-- **Base**: keycloak/keycloak:26.8.2
+- **Base**: keycloak/keycloak:26.8.4
 
 ### Build
 
