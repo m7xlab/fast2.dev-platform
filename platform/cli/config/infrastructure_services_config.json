@@ -57,7 +57,7 @@
     },
     "5.0_stackgres_postgresql": {
       "name": "StackGres PostgreSQL",
-      "chart_version": "1.19.6",
+      "chart_version": "1.19.8",
       "namespace": "global-postgresql",
       "required_params": [
         "customer",

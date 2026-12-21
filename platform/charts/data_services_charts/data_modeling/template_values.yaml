@@ -651,7 +651,7 @@ singleuser:
             mountPath: /home/coder
         extra_containers:
           - name: path-shim
-            image: nginxinc/nginx-unprivileged:1.27-alpine
+            image: nginxinc/nginx-unprivileged:1.30-alpine
             imagePullPolicy: IfNotPresent
             env:
               - name: JH_USER
@@ -1116,7 +1116,7 @@ prePuller:
   extraImages:
     path-shim:
       name: nginxinc/nginx-unprivileged
-      tag: 1.27-alpine
+      tag: 1.30-alpine
     working-dir-init:
       name: busybox
       tag: 1.38.0

@@ -40,7 +40,7 @@ class CustomerDataPlatformRepositoryOperator:
                  data_orchestrator_repo_access_token: str | None = None,
                  data_model_repo_access_token: str | None = None,
                  argo_server_url_type: str = "internal",
-                 argo_cli_version: str = "v4.1.7",
+                 argo_cli_version: str = "v4.1.8",
                  cicd_workflows_template_version: str = "latest",
                  airflow_version: str = "3",
                  dry_run: bool = False):
@@ -1043,7 +1043,7 @@ def main():
     )
     advanced_args.add_argument(
         '--argo_cli_version',
-        default='v4.1.7',
+        default='v4.1.8',
         help='Argo CLI version downloaded by the data-repo CI trigger (must match the cluster)'
     )
     advanced_args.add_argument(

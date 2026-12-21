@@ -37,7 +37,7 @@ def test_images_are_pre_pulled_in_the_background_without_blocking_deploys():
     assert pre["continuous"]["enabled"] is True
     assert pre["pullProfileListImages"] is True
     assert {(i["name"], i["tag"]) for i in pre["extraImages"].values()} == {
-        ("nginxinc/nginx-unprivileged", "1.27-alpine"), ("busybox", "1.38.0")}
+        ("nginxinc/nginx-unprivileged", "1.30-alpine"), ("busybox", "1.38.0")}
 
 
 def test_pre_pulled_init_image_is_the_one_the_init_containers_run():

@@ -118,7 +118,7 @@ images:
     repository: redis
     # Redis is limited to 7.2-bookworm due to licencing change
     # https://redis.io/blog/redis-adopts-dual-source-available-licensing/
-    tag: 7.2-bookworm
+    tag: 7.2.17-bookworm
     pullPolicy: Always
   pgbouncer:
     repository: apache/airflow
