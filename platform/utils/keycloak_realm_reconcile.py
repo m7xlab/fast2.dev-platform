@@ -21,6 +21,9 @@ import requests
 logger = logging.getLogger(__name__)
 
 TIMEOUT = 30
+READY_WAIT_S = 300
+RETRY_INTERVAL_S = 5
+RETRY_STATUS = {502, 503, 504}
 
 
 class KeycloakAdmin:
@@ -28,14 +31,27 @@ class KeycloakAdmin:
         self.base_url = base_url.rstrip("/")
         self.realm = realm
         self.session = session or requests.Session()
-        response = self.session.post(
-            f"{self.base_url}/realms/master/protocol/openid-connect/token",
-            data={"grant_type": "password", "client_id": "admin-cli",
-                  "username": username, "password": password},
-            timeout=TIMEOUT,
-        )
-        response.raise_for_status()
+        response = self._token(username, password)
         self.session.headers["Authorization"] = f"Bearer {response.json()['access_token']}"
+
+    def _token(self, username: str, password: str, wait_s: int = READY_WAIT_S):
+        """Request an admin token, waiting while Keycloak or its ingress is still starting.
+
+        Right after a rollout the pod can be Ready before the ingress routes to it, so the
+        proxy answers 502/503/504 for a short time."""
+        deadline = time.monotonic() + wait_s
+        while True:
+            response = self.session.post(
+                f"{self.base_url}/realms/master/protocol/openid-connect/token",
+                data={"grant_type": "password", "client_id": "admin-cli",
+                      "username": username, "password": password},
+                timeout=TIMEOUT,
+            )
+            if response.status_code not in RETRY_STATUS or time.monotonic() >= deadline:
+                response.raise_for_status()
+                return response
+            logger.info(f"Keycloak at {self.base_url} is not ready yet (HTTP {response.status_code}); retrying")
+            time.sleep(RETRY_INTERVAL_S)
 
     def _url(self, path: str) -> str:
         return f"{self.base_url}/admin/realms/{quote(self.realm)}{path}"
