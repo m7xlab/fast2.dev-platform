@@ -54,7 +54,7 @@
     "3.0_data_cicd_workflows": {
       "name": "Argo Workflows",
       "chart_version": "2.0.19",
-      "app_version": "v4.1.7",
+      "app_version": "v4.1.8",
       "namespace": "data-cicd-workflows",
       "templates_chart": "charts/data_services_charts/argo_workflows/workflow_templates",
       "templates_release": "data-cicd-workflow-templates",
@@ -130,7 +130,7 @@
         "project_id"
       ],
       "image_versions": {
-        "code_server_image": "docker.io/m7xlab/fast2dev-modeling-code-server:v4.150.0-1.2.0",
+        "code_server_image": "docker.io/m7xlab/fast2dev-modeling-code-server:v4.151.0-1.2.0",
         "jupyterlab_image": "docker.io/m7xlab/fast2dev-modeling-jupyterlab:v2026-11-16-1.1.0"
       }
     },

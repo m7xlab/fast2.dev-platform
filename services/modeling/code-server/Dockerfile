@@ -1,5 +1,5 @@
 ARG build_for=linux/amd64
-ARG BASE_CODE_SERVER_IMAGE="codercom/code-server:4.150.0-noble"
+ARG BASE_CODE_SERVER_IMAGE="codercom/code-server:4.151.0-noble"
 
 FROM --platform=$build_for golang:1.27.5-bookworm AS fixuid
 ARG FIXUID_VERSION=v0.6.0

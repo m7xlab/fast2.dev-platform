@@ -1851,7 +1851,7 @@ temporal:
     # -- The pull policy for the temporal image
     pullPolicy: IfNotPresent
     # -- The temporal image tag to use
-    tag: "1.30.8"
+    tag: "1.30.10"
 
   adminTools:
     image:

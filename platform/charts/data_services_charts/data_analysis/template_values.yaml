@@ -86,7 +86,7 @@ manifests:
           fsGroup: 999
         containers:
           - name: valkey
-            image: docker.io/valkey/valkey:9.2.1-alpine
+            image: docker.io/valkey/valkey:9.2.2-alpine
             imagePullPolicy: IfNotPresent
             command: ["sh", "-c"]
             args:
