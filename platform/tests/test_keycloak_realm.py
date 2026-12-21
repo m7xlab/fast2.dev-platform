@@ -196,3 +196,101 @@ def test_generator_creates_a_password_and_keeps_it_on_rerun(monkeypatch, tmp_pat
 def test_generator_leaves_the_administrator_unset_without_a_username(monkeypatch, tmp_path):
     admin = _generate(monkeypatch, tmp_path, None, "ignored")
     assert admin == {"username": "EMPTY", "email": "EMPTY", "password": "EMPTY"}
+
+
+class _Resp:
+    def __init__(self, status, body=None):
+        self.status_code = status
+        self._body = body or {}
+
+    def json(self):
+        return self._body
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            import requests
+            raise requests.HTTPError(f"{self.status_code} error")
+
+
+class _Session:
+    def __init__(self, statuses):
+        self.statuses = list(statuses)
+        self.headers = {}
+        self.calls = 0
+
+    def post(self, *a, **k):
+        self.calls += 1
+        status = self.statuses.pop(0)
+        return _Resp(status, {"access_token": "t"} if status == 200 else None)
+
+
+def test_admin_token_waits_while_ingress_returns_503(monkeypatch):
+    from utils import keycloak_realm_reconcile as kc
+    monkeypatch.setattr(kc.time, "sleep", lambda s: None)
+    session = _Session([503, 502, 200])
+    api = kc.KeycloakAdmin("https://login.example.com", "acme", "admin", "pw", session=session)
+    assert session.calls == 3
+    assert api.session.headers["Authorization"] == "Bearer t"
+
+
+def test_admin_token_does_not_retry_wrong_credentials(monkeypatch):
+    import pytest
+    import requests
+    from utils import keycloak_realm_reconcile as kc
+    monkeypatch.setattr(kc.time, "sleep", lambda s: pytest.fail("retried a 401"))
+    session = _Session([401])
+    with pytest.raises(requests.HTTPError):
+        kc.KeycloakAdmin("https://login.example.com", "acme", "admin", "pw", session=session)
+
+
+def test_admin_token_gives_up_after_the_wait(monkeypatch):
+    import pytest
+    import requests
+    from utils import keycloak_realm_reconcile as kc
+    clock = iter(range(0, 10_000, 100))
+    monkeypatch.setattr(kc.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(kc.time, "sleep", lambda s: None)
+    session = _Session([503] * 50)
+    with pytest.raises(requests.HTTPError):
+        kc.KeycloakAdmin("https://login.example.com", "acme", "admin", "pw", session=session)
+    assert session.calls < 10
+
+
+def _idp_gate(monkeypatch, job_present, vault_ok=True):
+    from cli import service_gates as g
+    calls = {"waited": False, "vault": []}
+    monkeypatch.setattr(g.r, "wait_namespace_converged", lambda *a, **k: None)
+    monkeypatch.setattr(g.r, "items", lambda *a, **k: [{"metadata": {"name": "kc-http"},
+                                                     "spec": {"clusterIP": "10.0.0.1", "ports": [{"port": 80}]}}])
+    monkeypatch.setattr(g.r, "wait_http_ok", lambda *a, **k: None)
+    monkeypatch.setattr(g.r, "get_json", lambda args, kc: {"kind": "Job"} if job_present else None)
+    monkeypatch.setattr(g.r, "wait_job_complete", lambda *a, **k: calls.__setitem__("waited", True))
+
+    def vault(kc, ns, command):
+        calls["vault"].append(command)
+        if not vault_ok:
+            raise g.r.GateError("vault command failed: No value found at auth/oidc/config")
+        return ""
+    monkeypatch.setattr(g, "_vault_exec", vault)
+    service = type("S", (), {"customer": "acme"})()
+    return g, service, calls
+
+
+def test_idp_gate_waits_for_a_present_oidc_job(monkeypatch):
+    g, service, calls = _idp_gate(monkeypatch, job_present=True)
+    g._gate_idp_sso(service, "sso-keycloak", "kc", lambda m: None)
+    assert calls["waited"] and not calls["vault"]
+
+
+def test_idp_gate_checks_vault_when_the_oidc_job_was_cleaned_up(monkeypatch):
+    g, service, calls = _idp_gate(monkeypatch, job_present=False)
+    g._gate_idp_sso(service, "sso-keycloak", "kc", lambda m: None)
+    assert not calls["waited"]
+    assert "auth/oidc/config" in calls["vault"][0] and "auth/oidc/role/vault-access" in calls["vault"][0]
+
+
+def test_idp_gate_fails_when_vault_oidc_is_missing(monkeypatch):
+    import pytest
+    g, service, calls = _idp_gate(monkeypatch, job_present=False, vault_ok=False)
+    with pytest.raises(g.r.GateError):
+        g._gate_idp_sso(service, "sso-keycloak", "kc", lambda m: None)
