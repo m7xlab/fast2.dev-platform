@@ -264,11 +264,13 @@ class PlatformDataModeling:
             try:
                 result = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
             except subprocess.TimeoutExpired:
-                logger.warning("kubectl get deployments timed out; retrying")
+                last_status = "kubectl get deployments timed out"
+                logger.warning("%s; retrying", last_status)
                 time.sleep(poll_interval)
                 continue
             if result.returncode != 0:
-                logger.warning("kubectl get deployments failed: %s", (result.stderr or "").strip())
+                last_status = f"kubectl error: {(result.stderr or '').strip()}"
+                logger.warning("kubectl get deployments failed: %s", last_status)
                 time.sleep(poll_interval)
                 continue
             lines = [ln.split() for ln in result.stdout.splitlines() if ln.strip()]

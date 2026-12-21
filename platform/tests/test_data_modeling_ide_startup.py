@@ -108,3 +108,16 @@ def test_rollout_wait_fails_when_the_hub_never_becomes_available(monkeypatch):
     deployer, _ = _deployer(monkeypatch, ["hub 2 2 1 1\n"])
     with pytest.raises(TimeoutError, match="hub 0/1"):
         deployer._wait_for_rollouts("data-modeling-hub", "data-modeling", timeout_seconds=0.05)
+
+
+def test_rollout_timeout_reports_the_kubectl_error(monkeypatch):
+    import subprocess
+    from types import SimpleNamespace
+
+    import pytest
+
+    deployer, _ = _deployer(monkeypatch, [])
+    monkeypatch.setattr(subprocess, "run", lambda *_, **__: SimpleNamespace(
+        returncode=1, stdout="", stderr="deployments.apps is forbidden"))
+    with pytest.raises(TimeoutError, match="kubectl error: deployments.apps is forbidden"):
+        deployer._wait_for_rollouts("data-modeling-hub", "data-modeling", timeout_seconds=0.05)
