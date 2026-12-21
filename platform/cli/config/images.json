@@ -7,7 +7,7 @@
   "images": {
     "platform": {
       "repository": "docker.io/m7xlab/fast2dev-platform",
-      "tag": "v1.5.6",
+      "tag": "v1.5.7",
       "path": "platform"
     },
     "control-plane": {
@@ -97,7 +97,7 @@
     },
     "modeling-code-server": {
       "repository": "docker.io/m7xlab/fast2dev-modeling-code-server",
-      "tag": "v4.151.0-1.2.0",
+      "tag": "v4.151.0-1.2.1",
       "path": "services/modeling/code-server"
     },
     "modeling-jupyterlab": {

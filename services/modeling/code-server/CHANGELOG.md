@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/m7xlab/fast2.dev-platform/compare/modeling-code-server-v1.2.0...modeling-code-server-v1.2.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **security:** update third-party images with published security fixes ([#78](https://github.com/m7xlab/fast2.dev-platform/issues/78)) ([edeaa2c](https://github.com/m7xlab/fast2.dev-platform/commit/edeaa2cd97522b8dea8ad0ea973d838747ca11e0))
+
 ## [1.2.0](https://github.com/m7xlab/fast2.dev-platform/compare/modeling-code-server-v1.1.0...modeling-code-server-v1.2.0) (2026-12-16)
 
 
