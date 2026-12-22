@@ -84,20 +84,19 @@ ARG TEA_VERSION=0.16.0
 ARG TEA_SHA256=9c142c8a0b31485eea2387031c1c404f12b7141075eb4ffbd7ced49441590636
 ARG GITEA_MCP_VERSION=1.14.0
 ARG GITEA_MCP_SHA256=38936d2c533e956caa70e986c3698f4923c57bde4c12c5b1aff59e30d3943656
-RUN cd /tmp \
-  && curl -fsSL -o gh.tgz https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_amd64.tar.gz \
-  && echo "${GH_SHA256}  gh.tgz" | sha256sum -c - \
-  && tar xzf gh.tgz --strip-components=2 -C /usr/local/bin gh_${GH_VERSION}_linux_amd64/bin/gh \
-  && curl -fsSL -o glab.tgz https://gitlab.com/gitlab-org/cli/-/releases/v${GLAB_VERSION}/downloads/glab_${GLAB_VERSION}_linux_amd64.tar.gz \
-  && echo "${GLAB_SHA256}  glab.tgz" | sha256sum -c - \
-  && tar xzf glab.tgz -C /usr/local/bin --strip-components=1 bin/glab \
+RUN curl -fsSL -o /tmp/gh.tgz https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_amd64.tar.gz \
+  && echo "${GH_SHA256}  /tmp/gh.tgz" | sha256sum -c - \
+  && tar xzf /tmp/gh.tgz --strip-components=2 -C /usr/local/bin gh_${GH_VERSION}_linux_amd64/bin/gh \
+  && curl -fsSL -o /tmp/glab.tgz https://gitlab.com/gitlab-org/cli/-/releases/v${GLAB_VERSION}/downloads/glab_${GLAB_VERSION}_linux_amd64.tar.gz \
+  && echo "${GLAB_SHA256}  /tmp/glab.tgz" | sha256sum -c - \
+  && tar xzf /tmp/glab.tgz -C /usr/local/bin --strip-components=1 bin/glab \
   && curl -fsSL -o /usr/local/bin/tea https://gitea.com/gitea/tea/releases/download/v${TEA_VERSION}/tea-${TEA_VERSION}-linux-amd64 \
   && echo "${TEA_SHA256}  /usr/local/bin/tea" | sha256sum -c - \
-  && curl -fsSL -o gitea-mcp.tgz https://gitea.com/gitea/gitea-mcp/releases/download/v${GITEA_MCP_VERSION}/gitea-mcp_Linux_x86_64.tar.gz \
-  && echo "${GITEA_MCP_SHA256}  gitea-mcp.tgz" | sha256sum -c - \
-  && tar xzf gitea-mcp.tgz -C /usr/local/bin gitea-mcp \
+  && curl -fsSL -o /tmp/gitea-mcp.tgz https://gitea.com/gitea/gitea-mcp/releases/download/v${GITEA_MCP_VERSION}/gitea-mcp_Linux_x86_64.tar.gz \
+  && echo "${GITEA_MCP_SHA256}  /tmp/gitea-mcp.tgz" | sha256sum -c - \
+  && tar xzf /tmp/gitea-mcp.tgz -C /usr/local/bin gitea-mcp \
   && chmod 755 /usr/local/bin/gh /usr/local/bin/glab /usr/local/bin/tea /usr/local/bin/gitea-mcp \
-  && rm -f gh.tgz glab.tgz gitea-mcp.tgz \
+  && rm -f /tmp/gh.tgz /tmp/glab.tgz /tmp/gitea-mcp.tgz \
   && gh --version && glab --version && tea --version && gitea-mcp --version
 
 ARG NODE_MAJOR=26
