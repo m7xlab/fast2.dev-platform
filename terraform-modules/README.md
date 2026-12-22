@@ -8,5 +8,6 @@ new deployment. They are not published as a separate module registry.
 |---|---|
 | [Google Cloud](google_cloud/) | Organisation folder, project, APIs, networking, GKE, DNS, service accounts, kubeconfig |
 | [AWS](aws_cloud/) (preview) | VPC, EKS, DNS zone delegation |
+| [Proxmox VE](proxmox_cloud/) | Talos image, VMs, Talos cluster with Cilium, Proxmox CCM and CSI |
 | [Azure](azure_cloud/) | Planned |
 | [Oracle Cloud](oracle_cloud/) | Planned |

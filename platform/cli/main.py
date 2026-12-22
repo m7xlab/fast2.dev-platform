@@ -875,8 +875,71 @@ class DeploymentManager:
 
         return aws_config
 
+    def _onprem_provisioner(self) -> str:
+        """Who creates the self-managed cluster: 'proxmox' (Phase 1 builds it) or 'kubeconfig' (the user's)."""
+        if self.state.config.get('onprem_provisioner'):
+            return self.state.config['onprem_provisioner']
+        choice = safe_select(
+            "How is the Kubernetes cluster provided?",
+            ["Create a Talos cluster on Proxmox VE", "Use my own cluster (kubeconfig)"],
+            default="Use my own cluster (kubeconfig)",
+        )
+        self.state.config['onprem_provisioner'] = 'proxmox' if choice.startswith("Create") else 'kubeconfig'
+        self.state.save_state()
+        return self.state.config['onprem_provisioner']
+
+    def _deploy_proxmox_infrastructure(self) -> bool:
+        """Create VMs, Talos and the cluster add-ons on Proxmox VE with Terragrunt."""
+        from cli.proxmox_wizard import SECRET_KEY, collect_proxmox_parameters
+        from deployers.clouds import proxmox_cloud
+
+        # Generate-only renders from the given settings and never contacts Proxmox.
+        ok = True if self.dry_run else collect_proxmox_parameters(self.state.config)
+        self.state.save_state()
+        if not ok:
+            click.echo("❌ Proxmox settings are incomplete; nothing was created.")
+            return False
+        try:
+            manager = proxmox_cloud.ProxmoxCloudManager(
+                self.state.config, self.state.config.get(SECRET_KEY, ""), dry_run=self.dry_run)
+        except proxmox_cloud.ProxmoxConfigError as e:
+            click.echo(f"❌ {e}")
+            return False
+
+        c = manager.cluster
+        click.echo("\n📋 Proxmox VE (Talos) cluster:")
+        click.echo(f"  Cluster: {c['cluster_name']} · Talos {c['talos_version']} · Kubernetes {c['kubernetes_version']}")
+        click.echo(f"  API VIP: {c['vip']} · LoadBalancer pool: {c['lb_pool_start']}-{c['lb_pool_stop']}")
+        click.echo(f"  Storage: image {c['image_storage']}, VM disks {c['vm_storage']}, volumes {c['csi_storage']}")
+        vlan = f" VLAN {c['vlan_id']}" if c['vlan_id'] else ""
+        click.echo(f"  Network: bridge {c['bridge']}{vlan}, gateway {c['gateway']}")
+        for name, n in c['nodes'].items():
+            click.echo(f"  {name:<22} {n['role']:<12} {n['host']:<12} {n['ip']:<15} VM {n['vm_id']} · "
+                       f"{n['cores']} vCPU / {n['memory_mib'] // 1024} GB / {n['disk_gb']} GB")
+        if not self.non_interactive and not self.dry_run:
+            if safe_select("Create these VMs on Proxmox?", ['Yes', 'No']) == 'No':
+                click.echo("❌ Cancelled; nothing was created.")
+                return False
+
+        if not manager.apply():
+            self.log_and_echo("❌ Proxmox cluster creation failed. Fix the cause and run the installer again; "
+                              "it continues from the VMs already created.", "error")
+            return False
+
+        self.state.kubeconfig_path = str(PLACEHOLDER_KUBECONFIG) if self.dry_run else proxmox_cloud.KUBECONFIG_PATH
+        self.state.config['onprem_cluster_name'] = c['cluster_name']
+        self.state.config['onprem_storage_class'] = proxmox_cloud.DEFAULT_STORAGE_CLASS
+        self.state.config.setdefault('object_storage_class', proxmox_cloud.OBJECT_STORAGE_CLASS)
+        self.state.config.setdefault('infra_external_ip', c['lb_pool_stop'])
+        self.state.infrastructure_deployed = True
+        self.state.save_state()
+        self.log_and_echo(f"✅ Proxmox cluster {c['cluster_name']} is ready (kubeconfig: {self.state.kubeconfig_path})")
+        return True
+
     def _deploy_onprem_infrastructure(self) -> bool:
         """Deploy on-premise infrastructure by collecting kubeconfig and storage class"""
+        if self._onprem_provisioner() == 'proxmox':
+            return self._deploy_proxmox_infrastructure()
         click.echo("🔧 Configuring on-premise infrastructure...")
         
         # Collect on-premise specific parameters
