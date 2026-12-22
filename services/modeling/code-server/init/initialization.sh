@@ -61,6 +61,12 @@ done
 
 /usr/init/ai_tools_setup.sh || echo "Warning: AI tools setup failed"
 
+. /usr/init/git_cli_env.sh
+if [ -n "${GITEA_HOST:-}" ] && ! tea login list -o simple 2>/dev/null | grep -q .; then
+    tea login add --name workspace --url "$GITEA_HOST" --token "$GITEA_ACCESS_TOKEN" >/dev/null 2>&1 \
+        || echo "Warning: tea login failed"
+fi
+
 # Install vscode Settings
 echo 'Installing vscode Settings...'
 VSCODE_USER_DIR=/home/coder/.local/share/code-server/User

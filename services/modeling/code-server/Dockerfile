@@ -76,6 +76,30 @@ ARG YQ_VERSION=v4.54.3
 RUN curl -fsSL -o /usr/local/bin/yqs https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64 \
   && chmod a+x /usr/local/bin/yqs
 
+ARG GH_VERSION=2.108.0
+ARG GH_SHA256=09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e
+ARG GLAB_VERSION=1.141.0
+ARG GLAB_SHA256=0147da1669cc0833533cc31d444294a9cac14577637eb181a327383c7a063893
+ARG TEA_VERSION=0.16.0
+ARG TEA_SHA256=9c142c8a0b31485eea2387031c1c404f12b7141075eb4ffbd7ced49441590636
+ARG GITEA_MCP_VERSION=1.14.0
+ARG GITEA_MCP_SHA256=38936d2c533e956caa70e986c3698f4923c57bde4c12c5b1aff59e30d3943656
+RUN cd /tmp \
+  && curl -fsSL -o gh.tgz https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_amd64.tar.gz \
+  && echo "${GH_SHA256}  gh.tgz" | sha256sum -c - \
+  && tar xzf gh.tgz --strip-components=2 -C /usr/local/bin gh_${GH_VERSION}_linux_amd64/bin/gh \
+  && curl -fsSL -o glab.tgz https://gitlab.com/gitlab-org/cli/-/releases/v${GLAB_VERSION}/downloads/glab_${GLAB_VERSION}_linux_amd64.tar.gz \
+  && echo "${GLAB_SHA256}  glab.tgz" | sha256sum -c - \
+  && tar xzf glab.tgz -C /usr/local/bin --strip-components=1 bin/glab \
+  && curl -fsSL -o /usr/local/bin/tea https://gitea.com/gitea/tea/releases/download/v${TEA_VERSION}/tea-${TEA_VERSION}-linux-amd64 \
+  && echo "${TEA_SHA256}  /usr/local/bin/tea" | sha256sum -c - \
+  && curl -fsSL -o gitea-mcp.tgz https://gitea.com/gitea/gitea-mcp/releases/download/v${GITEA_MCP_VERSION}/gitea-mcp_Linux_x86_64.tar.gz \
+  && echo "${GITEA_MCP_SHA256}  gitea-mcp.tgz" | sha256sum -c - \
+  && tar xzf gitea-mcp.tgz -C /usr/local/bin gitea-mcp \
+  && chmod 755 /usr/local/bin/gh /usr/local/bin/glab /usr/local/bin/tea /usr/local/bin/gitea-mcp \
+  && rm -f gh.tgz glab.tgz gitea-mcp.tgz \
+  && gh --version && glab --version && tea --version && gitea-mcp --version
+
 ARG NODE_MAJOR=26
 ARG LIGHTDASH_CLI_VERSION=3.351.4
 ARG CLAUDE_CODE_VERSION=2.1.329
@@ -156,7 +180,8 @@ COPY ./init/ /usr/init
 COPY ./data-modeling.md /usr/init/data-modeling.md
 
 RUN chmod +x /usr/init/*.sh && chown -R coder:coder /usr/settings /usr/init \
-  && echo 'export PATH="$HOME/.local/bin:/opt/npm-global/bin:$PATH"' >> /etc/bash.bashrc
+  && echo 'export PATH="$HOME/.local/bin:/opt/npm-global/bin:$PATH"' >> /etc/bash.bashrc \
+  && echo '. /usr/init/git_cli_env.sh' >> /etc/bash.bashrc
 
 USER 1000
 
