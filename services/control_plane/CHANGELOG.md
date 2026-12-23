@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.0](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.5.0...control-plane-v1.6.0) (2026-12-23)
+
+
+### Features
+
+* **control-plane:** show the platform version and available upgrades to administrators ([#84](https://github.com/m7xlab/fast2.dev-platform/issues/84)) ([24c32af](https://github.com/m7xlab/fast2.dev-platform/commit/24c32af1ad5c13d738083f9a39ea87aa2835301d))
+
 ## [1.5.0](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.4.0...control-plane-v1.5.0) (2026-12-16)
 
 
