@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.1](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.6.0...control-plane-v1.6.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **control-plane:** remove the hardcoded build version from the sign-in page ([#87](https://github.com/m7xlab/fast2.dev-platform/issues/87)) ([1d419d0](https://github.com/m7xlab/fast2.dev-platform/commit/1d419d0677b8cd4e3a787c7530d20ddd41200edb))
+
 ## [1.6.0](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.5.0...control-plane-v1.6.0) (2026-12-23)
 
 
