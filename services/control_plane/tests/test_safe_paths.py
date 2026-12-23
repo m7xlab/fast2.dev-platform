@@ -55,3 +55,11 @@ def test_project_console_escapes_html():
         kwargs["theme"] = "light"
     page = _render_dbt_project_console(**kwargs)
     assert "<script>alert(1)" not in page and "&lt;script&gt;" in page and "<b>" not in page
+
+
+def test_request_manifest_path_rejects_parent_directory():
+    from app.services.catalog.registry import request_manifest_path
+
+    assert request_manifest_path("sales").parts[-3:] == ("sales", "target", "manifest.json")
+    with pytest.raises(UnsafePathError):
+        request_manifest_path("..")

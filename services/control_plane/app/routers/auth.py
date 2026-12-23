@@ -13,6 +13,7 @@ already works in production for the legacy User Console.
 from __future__ import annotations
 
 import logging
+from urllib.parse import urlsplit
 from typing import Any
 
 import httpx
@@ -127,6 +128,15 @@ def _set_auth_cookies(response: Response, access_token: str, expires_in: int, re
 # ----- Login: redirect to Keycloak -------------------------------------------
 
 
+def safe_next(value: str | None) -> str:
+    if not value or not value.startswith("/") or value.startswith("//") or value.startswith("/\\"):
+        return "/"
+    parts = urlsplit(value)
+    if parts.scheme or parts.netloc or any(c in value for c in "\r\n\t"):
+        return "/"
+    return value
+
+
 @router.get("/api/auth/login", summary="Redirect to Keycloak")
 async def login(request: Request, next: str | None = None) -> RedirectResponse:
     """302-redirect the browser to Keycloak's authorization endpoint.
@@ -165,7 +175,7 @@ async def login(request: Request, next: str | None = None) -> RedirectResponse:
     if next:
         redirect.set_cookie(
             "f2d_next",
-            next,
+            safe_next(next),
             httponly=True,
             secure=True,
             samesite="lax",
@@ -199,7 +209,7 @@ async def callback(
     if expected and state != expected:
         raise HTTPException(status_code=400, detail="state mismatch")
 
-    next_path = request.cookies.get("f2d_next") or "/"
+    next_path = safe_next(request.cookies.get("f2d_next"))
     secret = _client_secret()
     if not secret:
         logger.error("keycloak_client_secret not configured; cannot exchange code")

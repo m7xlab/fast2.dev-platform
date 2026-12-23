@@ -516,7 +516,7 @@ async def regenerate(
             "state": "error",
             "started_at": None,
             "finished_at": finished_at.isoformat(),
-            "error": f"regenerate crashed: {exc!r}",
+            "error": "regenerate failed; see the control plane logs",
             "build_id": None,
         }
     return {
