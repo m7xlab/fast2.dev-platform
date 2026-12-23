@@ -1,7 +1,7 @@
 name: PR Agent
 
 # AI review of pull requests with PR-Agent (https://github.com/the-pr-agent/pr-agent).
-# Model: MiMo through its OpenAI-compatible endpoint. Review rules live in .pr_agent.toml,
+# Model: MiMo through its OpenAI-compatible endpoint, Gemini Carbon as fallback. Review rules live in .pr_agent.toml,
 # read from the default branch.
 
 on:
@@ -29,8 +29,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OPENAI.KEY: ${{ secrets.PR_AGENT_API_KEY }}
           OPENAI.API_BASE: "https://token-plan-ams.xiaomimimo.com/v1"
+          GOOGLE_AI_STUDIO.GEMINI_API_KEY: ${{ secrets.PR_AGENT_GEMINI_API_KEY }}
           config.model: "openai/mimo-v2.6-pro"
-          config.fallback_models: '["openai/mimo-v2.6-pro"]'
+          config.fallback_models: '["gemini/gemini-4-carbon"]'
           config.custom_model_max_tokens: "1000000"
           config.max_model_tokens: "400000"
           config.ai_timeout: "600"
