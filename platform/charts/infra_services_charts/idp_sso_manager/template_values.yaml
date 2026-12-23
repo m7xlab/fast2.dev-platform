@@ -171,7 +171,8 @@ keycloak:
   ## @param keycloak.extraArgsPrefix Additional arguments to pass before the start command (e.g., for --config-file)
   extraArgsPrefix: []
   ## @param keycloak.extraArgs Additional arguments to pass to the Keycloak startup command
-  extraArgs: []
+  extraArgs:
+    - --spi-events-listener--jboss-logging--success-level=info
 
 ## @section TLS Configuration
 tls:

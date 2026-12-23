@@ -39,9 +39,13 @@ loki:
       insecure: true
   limits_config:
     retention_period: {{ size.retention }}
+    retention_stream:
+      - selector: '{audit=~".+"}'
+        priority: 1
+        period: {{ size.audit_retention }}
     ingestion_rate_mb: {{ size.ingestion_rate_mb }}
     ingestion_burst_size_mb: {{ size.ingestion_burst_mb }}
-    max_query_lookback: {{ size.retention }}
+    max_query_lookback: {{ size.audit_retention }}
     volume_enabled: true
   compactor:
     retention_enabled: true

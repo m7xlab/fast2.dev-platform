@@ -143,6 +143,7 @@ services_metrics:
 services_logs:
   production:
     retention: 720h
+    audit_retention: 2160h
     storage: 20Gi
     ingestion_rate_mb: 16
     ingestion_burst_mb: 32
@@ -154,6 +155,7 @@ services_logs:
     alloy_memory_limit: 512Mi
   development:
     retention: 168h
+    audit_retention: 2160h
     storage: 10Gi
     ingestion_rate_mb: 8
     ingestion_burst_mb: 16

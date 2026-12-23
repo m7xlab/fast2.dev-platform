@@ -2192,4 +2192,135 @@ data:
                 type: gt
                 params:
                 - 200
+    - orgId: 1
+      name: security
+      folder: Platform Alerts
+      interval: 1m
+      rules:
+      - uid: f2d-auth-failed-logins-per-ip
+        title: Repeated failed sign-ins from one IP
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: security
+          fast2dev: platform
+        annotations:
+          summary: '{{ $labels.ip }} failed to sign in {{ printf "%.0f" $values.A.Value }} times in 10 min'
+          description: Many failed sign-ins from one address can be a password guessing attempt.
+          action: Open Security and Access, filter by this IP, and block it at the firewall if it is not a known user.
+          dashboard_url: /d/f2d-security
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: loki
+          model:
+            refId: A
+            expr: 'sum by (ip) (count_over_time({audit="auth"} |= `org.keycloak.events` |= `type="LOGIN_ERROR"` | regexp `ipAddress="(?P<ip>[^"]+)"` [10m]))'
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+            queryType: instant
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 20
+      - uid: f2d-auth-failed-logins-per-user
+        title: Repeated failed sign-ins for one user
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: security
+          fast2dev: platform
+        annotations:
+          summary: '{{ $labels.username }} failed to sign in {{ printf "%.0f" $values.A.Value }} times in 10 min'
+          description: Many failed sign-ins for one account can mean its password is being guessed.
+          action: Open Security and Access, filter by this user, and check the source IPs with the account owner.
+          dashboard_url: /d/f2d-security
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 600
+            to: 0
+          datasourceUid: loki
+          model:
+            refId: A
+            expr: 'sum by (username) (count_over_time({audit="auth"} |= `org.keycloak.events` |= `type="LOGIN_ERROR"` | regexp `username="(?P<username>[^"]+)"` [10m]))'
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+            queryType: instant
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 10
+      - uid: f2d-auth-admin-user-or-role-change
+        title: User or role changed in Keycloak
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+          layer: security
+          fast2dev: platform
+        annotations:
+          summary: '{{ printf "%.0f" $values.A.Value }} user or role changes in Keycloak in 5 min'
+          description: A user was created or deleted, or a role or group was granted or removed, through the Keycloak admin API.
+          action: Open Security and Access, Admin changes, and confirm the change was expected.
+          dashboard_url: /d/f2d-security
+        data:
+        - refId: A
+          relativeTimeRange:
+            from: 300
+            to: 0
+          datasourceUid: loki
+          model:
+            refId: A
+            expr: 'sum(count_over_time({audit="auth"} |= `org.keycloak.events` |= `operationType=` |~ `resourceType="(USER|REALM_ROLE_MAPPING|CLIENT_ROLE_MAPPING|GROUP_MEMBERSHIP)"` |~ `operationType="(CREATE|DELETE)"` [5m]))'
+            instant: true
+            intervalMs: 1000
+            maxDataPoints: 43200
+            queryType: instant
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange:
+            from: 0
+            to: 0
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            conditions:
+            - evaluator:
+                type: gt
+                params:
+                - 0
 {% endraw %}

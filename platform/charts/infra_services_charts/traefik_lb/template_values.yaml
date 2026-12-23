@@ -1199,6 +1199,7 @@ service:
   # Cannot contain selector or ports entries.
   spec:
     type: LoadBalancer
+    externalTrafficPolicy: Local
 {%- if cloud_provider == "self-managed" and loadBalancerIP %}
     loadBalancerIP: "{{ loadBalancerIP }}"
 {%- endif %}
