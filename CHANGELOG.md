@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.7.1](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.0...v1.7.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **security:** close path traversal, XSS, YAML injection and secret exposure found by CodeQL ([#89](https://github.com/m7xlab/fast2.dev-platform/issues/89)) ([3ae6875](https://github.com/m7xlab/fast2.dev-platform/commit/3ae68754a638a6f27b692f6171487c1cc8860fde))
+
 ## [1.7.0](https://github.com/m7xlab/fast2.dev-platform/compare/v1.6.0...v1.7.0) (2026-12-23)
 
 
