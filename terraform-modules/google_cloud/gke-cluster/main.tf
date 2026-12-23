@@ -93,8 +93,11 @@ resource "google_container_cluster" "cluster" {
     disk_size_gb = 50
     disk_type    = "pd-standard"
     image_type   = "COS_CONTAINERD"
-    workload_metadata_config {
-      mode = "GKE_METADATA"
+    dynamic "workload_metadata_config" {
+      for_each = local.workload_identity_config
+      content {
+        mode = "GKE_METADATA"
+      }
     }
   }
   enable_shielded_nodes = false
