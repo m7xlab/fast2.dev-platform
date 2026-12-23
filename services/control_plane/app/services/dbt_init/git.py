@@ -308,7 +308,11 @@ async def publish_project(
         branch = branch_name or (
             "DD_" + "".join(random.choices(string.ascii_uppercase + string.digits, k=8))
         )
-        if branch in ("main", "master", repo.active_branch.name):
+        try:
+            default_branch = repo.active_branch.name
+        except TypeError:
+            default_branch = "main"
+        if branch in ("main", "master", default_branch):
             shutil.rmtree(clone_dir, ignore_errors=True)
             return {"success": False, "error_message": "pushing to the default branch is not allowed; use a review branch"}
         repo.git.checkout("-B", branch)

@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 
 from app.services import airflow_api
-from app.services.shared.paths import safe_name
+from app.services.shared.paths import UnsafePathError, safe_name
 
 logger = logging.getLogger("control_plane.dbt_init.airflow")
 
@@ -31,6 +31,8 @@ async def trigger_dag_run(dag_id: str, conf: dict[str, Any] | None = None) -> di
 
 async def get_dag_run(dag_id: str, dag_run_id: str) -> dict[str, Any]:
     try:
+        if dag_run_id in ("", ".", ".."):
+            raise UnsafePathError("invalid DAG run id")
         return await airflow_api.request("GET", f"/dags/{safe_name(dag_id)}/dagRuns/{quote(dag_run_id, safe='')}", timeout=15.0)
     except airflow_api.AirflowNotConfigured as exc:
         raise RuntimeError(str(exc)) from exc

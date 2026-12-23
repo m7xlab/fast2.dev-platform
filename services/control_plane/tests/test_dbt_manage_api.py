@@ -659,3 +659,17 @@ def test_validation_summary_badges(env, monkeypatch):
     resp2 = client.get("/api/dbt/manage/projects/validation-summary")
     assert resp2.status_code == 200
     assert "carbid_faker_sales" in resp2.json()["projects"]
+
+
+def test_publish_refuses_the_default_branch(env, monkeypatch):
+    manager, bare = env
+    client = _client(monkeypatch, manager)
+    fh = client.get("/api/dbt/manage/projects/carbid_faker_sales/files/dbt_project")
+    client.put(
+        "/api/dbt/manage/projects/carbid_faker_sales/files/dbt_project",
+        json={"patches": [{"path": ["models", "carbid_faker_sales", "+meta", "owner"], "value": "X"}], "base_sha": fh.json()["sha"]},
+    )
+    before = _branch_files(bare, "main")
+    resp = client.post("/api/dbt/manage/projects/carbid_faker_sales/publish", json={"branch": "main", "message": "x"})
+    assert resp.status_code == 409
+    assert _branch_files(bare, "main") == before

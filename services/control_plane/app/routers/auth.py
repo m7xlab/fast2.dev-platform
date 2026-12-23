@@ -207,7 +207,7 @@ async def callback(
         raise HTTPException(status_code=400, detail="missing state")
 
     expected = request.cookies.get("f2d_oauth_state")
-    if not expected or not hmac.compare_digest(state, expected):
+    if not expected or not hmac.compare_digest(state.encode(), expected.encode()):
         raise HTTPException(status_code=400, detail="state mismatch")
 
     next_path = safe_next(request.cookies.get("f2d_next"))
