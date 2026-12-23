@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
+from app.middleware.origin_check import OriginCheckMiddleware
 from app.config import settings
 from app.db import ensure_schema, SessionLocal
 # JSON structured logs to stdout + OTLP/HTTP export +
@@ -476,6 +477,7 @@ def create_app() -> FastAPI:
     # OUTSIDE so the access log line already has ``request_id`` set.
     # Starlette runs middleware in reverse-registration order on the
     # request, so the LAST one registered runs FIRST on the request.
+    app.add_middleware(OriginCheckMiddleware)
     app.add_middleware(RequestIDMiddleware)
     app.add_middleware(AccessLogMiddleware)
     app.add_middleware(AuditMiddleware)
