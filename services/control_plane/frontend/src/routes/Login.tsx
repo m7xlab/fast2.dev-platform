@@ -240,7 +240,6 @@ export function Login() {
 
               <div className="mt-8 flex items-center justify-between border-t border-black/10 pt-4 text-[11px] text-black/40">
                 <span>© fast2.dev</span>
-                <span>Build dev - v1.0.0</span>
               </div>
             </div>
           </div>
