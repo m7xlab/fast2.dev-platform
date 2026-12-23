@@ -71,6 +71,15 @@ class KeycloakAdmin:
         response = self.session.put(self._url(path), json=body, timeout=TIMEOUT)
         response.raise_for_status()
 
+    def realm_settings(self, name: str) -> dict:
+        response = self.session.get(f"{self.base_url}/admin/realms/{quote(name)}", timeout=TIMEOUT)
+        response.raise_for_status()
+        return response.json()
+
+    def update_realm_settings(self, name: str, body: dict) -> None:
+        response = self.session.put(f"{self.base_url}/admin/realms/{quote(name)}", json=body, timeout=TIMEOUT)
+        response.raise_for_status()
+
     def clients(self) -> list[dict]:
         return self.get("/clients")
 
@@ -286,9 +295,31 @@ def _reconcile_groups(api, desired: list[dict], current: list[dict], parent_id, 
             _reconcile_groups(api, group["subGroups"], children, group_id, path, changes, roles)
 
 
+MAX_LOGIN_FAILURES = 10
+SECURITY_SETTINGS = {
+    "bruteForceProtected": True,
+    "eventsEnabled": True,
+    "adminEventsEnabled": True,
+    "adminEventsDetailsEnabled": True,
+}
+
+
+def harden_realm(api, name: str, changes: list[str]) -> None:
+    """Brute-force lockout and audit events on ``name``; only ever tightens."""
+    current = api.realm_settings(name)
+    update = {k: v for k, v in SECURITY_SETTINGS.items() if current.get(k) != v}
+    if int(current.get("failureFactor") or 0) > MAX_LOGIN_FAILURES or not current.get("failureFactor"):
+        update["failureFactor"] = MAX_LOGIN_FAILURES
+    if update:
+        api.update_realm_settings(name, update)
+        changes.append(f"realm {name} security settings {sorted(update)}")
+
+
 def reconcile_realm(api, realm: dict) -> list[str]:
     """Create what ``realm`` defines but the live realm lacks. Returns a list of changes."""
     changes: list[str] = []
+    harden_realm(api, "master", changes)
+    harden_realm(api, api.realm, changes)
     _reconcile_clients(api, realm.get("clients") or [], changes)
     roles = _Roles(api, realm)
     roles.ensure_all(changes)

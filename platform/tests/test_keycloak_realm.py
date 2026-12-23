@@ -294,3 +294,39 @@ def test_idp_gate_fails_when_vault_oidc_is_missing(monkeypatch):
     g, service, calls = _idp_gate(monkeypatch, job_present=False, vault_ok=False)
     with pytest.raises(g.r.GateError):
         g._gate_idp_sso(service, "sso-keycloak", "kc", lambda m: None)
+
+
+class _RealmApi:
+    realm = "data"
+
+    def __init__(self, settings):
+        self.settings = settings
+        self.updates = {}
+
+    def realm_settings(self, name):
+        return dict(self.settings[name])
+
+    def update_realm_settings(self, name, body):
+        self.updates[name] = body
+        self.settings[name].update(body)
+
+
+def test_realms_get_lockout_and_audit_events():
+    from utils import keycloak_realm_reconcile as kc
+
+    api = _RealmApi({
+        "master": {"bruteForceProtected": False, "failureFactor": 30, "eventsEnabled": False},
+        "data": {"bruteForceProtected": True, "failureFactor": 5, "eventsEnabled": True,
+                 "adminEventsEnabled": True, "adminEventsDetailsEnabled": True},
+    })
+    changes = []
+    kc.harden_realm(api, "master", changes)
+    kc.harden_realm(api, "data", changes)
+    assert api.updates["master"] == {
+        "bruteForceProtected": True, "failureFactor": 10, "eventsEnabled": True,
+        "adminEventsEnabled": True, "adminEventsDetailsEnabled": True,
+    }
+    assert "data" not in api.updates
+    changes.clear()
+    kc.harden_realm(api, "master", changes)
+    assert changes == []
