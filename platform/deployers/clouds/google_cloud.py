@@ -4,7 +4,7 @@ import shutil
 import json
 import sys
 import argparse
-from jinja2 import Environment, FileSystemLoader
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 import logging
 
 class Config:
@@ -115,7 +115,7 @@ class GoogleCloudManager:
         #MetadataCollection
 
     def render_template(self, template_path, output_path, context):
-        env = Environment(loader=FileSystemLoader(os.path.dirname(template_path)))
+        env = Environment(autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False), loader=FileSystemLoader(os.path.dirname(template_path)))
         template = env.get_template(os.path.basename(template_path))
         output = template.render(context)
         with open(output_path, 'w') as f:

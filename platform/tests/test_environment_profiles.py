@@ -18,7 +18,7 @@ from pathlib import Path
 from unittest import mock
 
 import yaml
-from jinja2 import Environment, FileSystemLoader
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from cli import wizard
 from cli.config import load_config_from_file
@@ -50,7 +50,7 @@ def deployer_class(module_file: str, class_name: str):
 
 def render(template: str, service: str, environment: str, **context) -> str:
     path = CHARTS / template
-    env = Environment(loader=FileSystemLoader(str(path.parent)))
+    env = Environment(autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False), loader=FileSystemLoader(str(path.parent)))
     source = path.read_text()
     if template in HELM_ESCAPED_TEMPLATES:
         source = deployer_class(*HELM_ESCAPED_TEMPLATES[template])._escape_helm_template_syntax(source)

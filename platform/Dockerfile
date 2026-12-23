@@ -39,17 +39,17 @@ RUN apt-get update \
 RUN mkdir -p /etc/apt/keyrings
 RUN echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" | tee /etc/apt/sources.list.d/google-cloud-sdk.list
 RUN curl https://packages.cloud.google.com/apt/doc/apt-key.gpg | apt-key --keyring /usr/share/keyrings/cloud.google.gpg add -
-RUN apt update && apt install google-cloud-cli -y
+RUN apt update && apt install -y --no-install-recommends google-cloud-cli
 
 # Install gke-gcloud-auth-plugin
-RUN apt-get install google-cloud-cli-gke-gcloud-auth-plugin -y
+RUN apt-get install -y --no-install-recommends google-cloud-cli-gke-gcloud-auth-plugin
 
 # Setup Kubernetes
 RUN curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.30/deb/Release.key | gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
 RUN chmod 644 /etc/apt/keyrings/kubernetes-apt-keyring.gpg
 RUN echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.30/deb/ /' | tee /etc/apt/sources.list.d/kubernetes.list
 RUN chmod 644 /etc/apt/sources.list.d/kubernetes.list
-RUN apt-get update && apt-get install -y kubectl
+RUN apt-get update && apt-get install -y --no-install-recommends kubectl
 
 # Setup Helm
 RUN curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/master/scripts/get-helm-3
@@ -59,7 +59,7 @@ RUN ./get_helm.sh
 # Setup Terraform
 RUN curl -fsSL https://apt.releases.hashicorp.com/gpg | gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
 RUN echo "deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" | tee /etc/apt/sources.list.d/hashicorp.list
-RUN apt-get update && apt-get install -y terraform
+RUN apt-get update && apt-get install -y --no-install-recommends terraform
 
 # Setup Terragrunt
 RUN wget https://github.com/gruntwork-io/terragrunt/releases/download/v1.2.4/terragrunt_linux_amd64

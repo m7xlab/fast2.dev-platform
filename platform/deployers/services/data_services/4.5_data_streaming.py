@@ -17,7 +17,7 @@ import sys
 import time
 from datetime import datetime
 
-from jinja2 import Environment, FileSystemLoader, TemplateNotFound  # type: ignore
+from jinja2 import Environment, FileSystemLoader, TemplateNotFound, select_autoescape  # type: ignore
 
 from cli.state import vault_structure_path
 from utils.helm_utils import add_or_keep_helm_repo
@@ -113,7 +113,7 @@ class PlatformDataStreaming:
 
     def render_template(self, template_path, output_path, context):
         try:
-            env = Environment(loader=FileSystemLoader(os.path.dirname(template_path)))
+            env = Environment(autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False), loader=FileSystemLoader(os.path.dirname(template_path)))
             output = env.get_template(os.path.basename(template_path)).render(context)
             with open(output_path, 'w') as f:
                 f.write(output)

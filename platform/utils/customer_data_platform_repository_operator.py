@@ -8,7 +8,7 @@ import tempfile
 import shutil
 import subprocess
 from typing import Any
-from jinja2 import Environment, FileSystemLoader
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 from cli.state import vault_structure_path
 from utils import git_auth
 
@@ -366,7 +366,7 @@ The Airflow service requires SSH access to pull DAGs from the repository.
             }
 
             # Create template environment
-            env = Environment(
+            env = Environment(autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False), 
                 loader=FileSystemLoader(os.path.dirname(template_path)),
                 trim_blocks=True,
                 lstrip_blocks=True

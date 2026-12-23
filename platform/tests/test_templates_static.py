@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from jinja2 import ChainableUndefined, Environment, FileSystemLoader, TemplateSyntaxError
+from jinja2 import ChainableUndefined, Environment, FileSystemLoader, TemplateSyntaxError, select_autoescape
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES = sorted(p for p in (ROOT / "charts").rglob("template_*") if p.suffix in (".yaml", ".yml", ".j2"))
@@ -50,7 +50,7 @@ class _Placeholder(ChainableUndefined):
 
 
 def _render(path: Path) -> str:
-    env = Environment(loader=FileSystemLoader(str(path.parent)), undefined=_Placeholder)
+    env = Environment(autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False), loader=FileSystemLoader(str(path.parent)), undefined=_Placeholder)
     env.policies["json.dumps_kwargs"] = {"sort_keys": True, "default": str}
     try:
         return env.get_template(path.name).render()

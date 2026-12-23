@@ -9,11 +9,11 @@ from app.services.dbt_init.project import _patch_dbt_project_yml
 
 
 def test_packages_template_uses_f2dq_tarball_when_dq_enabled():
-    from jinja2 import Environment, FileSystemLoader
+    from jinja2 import Environment, FileSystemLoader, select_autoescape
 
     from app.services.dbt_init.renderer import _TEMPLATES_DIR
 
-    env = Environment(loader=FileSystemLoader(str(_TEMPLATES_DIR)))
+    env = Environment(autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False), loader=FileSystemLoader(str(_TEMPLATES_DIR)))
     body = env.get_template("dbt_packages.yml.j2").render(data_quality_enabled=True)
     packages = yaml.safe_load(body)
     assert not any("git" in p for p in packages["packages"])

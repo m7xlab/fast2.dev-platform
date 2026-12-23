@@ -319,8 +319,8 @@ class InfrastructureDeploymentOperator:
         }
 
     def render_readme(self) -> str:
-        from jinja2 import Environment, FileSystemLoader
-        env = Environment(loader=FileSystemLoader(self.TEMPLATE_DIR), trim_blocks=True, lstrip_blocks=True,
+        from jinja2 import Environment, FileSystemLoader, select_autoescape
+        env = Environment(autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False), loader=FileSystemLoader(self.TEMPLATE_DIR), trim_blocks=True, lstrip_blocks=True,
                           keep_trailing_newline=True)
         return env.get_template('README.md.j2').render(**self._readme_context())
 

@@ -7,7 +7,7 @@ import logging
 import sys
 import argparse
 from pathlib import Path
-from jinja2 import Environment, FileSystemLoader, TemplateNotFound
+from jinja2 import Environment, FileSystemLoader, TemplateNotFound, select_autoescape
 from cli.state import vault_structure_path
 from utils.helm_utils import add_or_keep_helm_repo
 from utils.helm_utils import wait_for_pods_ready
@@ -554,7 +554,7 @@ class DataGovernanceDeployer:
         """Render a Jinja2 template to a file"""
         try:
             logger.debug(f"Rendering template {template_path} to {output_path}")
-            env = Environment(loader=FileSystemLoader(os.path.dirname(template_path)))
+            env = Environment(autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False), loader=FileSystemLoader(os.path.dirname(template_path)))
             template = env.get_template(os.path.basename(template_path))
             output = template.render({**context, 'size': self.size, 'platform_environment': self.platform_environment})
             

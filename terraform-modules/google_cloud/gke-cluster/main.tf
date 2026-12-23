@@ -84,15 +84,21 @@ resource "google_container_cluster" "cluster" {
   # with no node pools.
   remove_default_node_pool = true
 
-  initial_node_count    = 1
-  
+  initial_node_count = 1
+
   # Configure the initial default node pool to use the specified machine type
   # This prevents GKE from using default e2-medium instances that may not be available
   node_config {
     machine_type = var.machine_type
     disk_size_gb = 50
-    disk_type = "pd-standard"
-    image_type = "COS_CONTAINERD"
+    disk_type    = "pd-standard"
+    image_type   = "COS_CONTAINERD"
+    dynamic "workload_metadata_config" {
+      for_each = local.workload_identity_config
+      content {
+        mode = "GKE_METADATA"
+      }
+    }
   }
   enable_shielded_nodes = false
   # If we have an alternative default service account to use, set on the node_config so that the default node pool can
@@ -219,7 +225,7 @@ resource "google_container_cluster" "cluster" {
     }
   }
 
-  resource_labels = var.resource_labels
+  resource_labels     = var.resource_labels
   deletion_protection = var.deletion_protection
   depends_on = [
     google_kms_crypto_key.cluster-encryption-key,
@@ -335,11 +341,11 @@ resource "time_sleep" "wait_for_service_account" {
 
 # Only create IAM bindings if we're using a shared VPC (network_project != project)
 module "iam_user" {
-  source                       = "github.com/GoogleCloudPlatform/cloud-foundation-fabric.git//modules/iam-service-account?ref=v60.0.0"
-  project_id                   = var.network_project
-  name                         = data.google_service_account.gke_service_account.account_id
+  source     = "github.com/GoogleCloudPlatform/cloud-foundation-fabric.git//modules/iam-service-account?ref=v60.0.0"
+  project_id = var.network_project
+  name       = data.google_service_account.gke_service_account.account_id
   # fabric >= v46: reuse the existing SA (only add role bindings)
-  service_account_reuse        = {}
+  service_account_reuse = {}
 
   # Non-authoritative roles granted *to* the service account on the shared VPC project
   iam_project_roles = {

@@ -37,7 +37,7 @@ ARG LIGHTDASH_CLI_VERSION=3.351.4
 ARG CLAUDE_CODE_VERSION=2.1.329
 ARG CODEX_VERSION=0.171.0
 RUN curl -fsSL https://deb.nodesource.com/setup_${NODE_MAJOR}.x | bash - \
-  && apt-get install -yq nodejs \
+  && apt-get install -yq --no-install-recommends nodejs \
   && mkdir -p /opt/npm-global \
   && npm install -g --prefix /opt/npm-global @lightdash/cli@${LIGHTDASH_CLI_VERSION} @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} @openai/codex@${CODEX_VERSION} \
   && npm cache clean --force \
@@ -53,7 +53,7 @@ RUN curl -fsSL https://packages.cloud.google.com/apt/doc/apt-key.gpg \
   && echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" \
     > /etc/apt/sources.list.d/google-cloud-sdk.list \
   && apt-get update \
-  && apt-get install -y google-cloud-cli=${GCLOUD_SDK_VERSION}-0 \
+  && apt-get install -y --no-install-recommends google-cloud-cli=${GCLOUD_SDK_VERSION}-0 \
   && rm -rf /usr/lib/google-cloud-sdk/.install/.backup /var/lib/apt/lists/* \
   && find /usr/lib/google-cloud-sdk -depth -name __pycache__ -type d -exec rm -rf {} +
 

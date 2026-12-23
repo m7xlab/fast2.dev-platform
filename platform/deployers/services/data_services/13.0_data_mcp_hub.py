@@ -19,7 +19,7 @@ import subprocess
 import sys
 from datetime import datetime
 
-from jinja2 import Environment, FileSystemLoader, TemplateNotFound  # type: ignore
+from jinja2 import Environment, FileSystemLoader, TemplateNotFound, select_autoescape  # type: ignore
 
 from utils.helm_utils import wait_for_pods_ready
 from utils.environment_profiles import ENVIRONMENTS, resolve_environment, service_size
@@ -151,7 +151,7 @@ class PlatformMcpHub:
 
     def render_template(self, template_path, output_path, context):
         try:
-            env = Environment(loader=FileSystemLoader(os.path.dirname(template_path)))
+            env = Environment(autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False), loader=FileSystemLoader(os.path.dirname(template_path)))
             output = env.get_template(os.path.basename(template_path)).render(context)
             with open(output_path, 'w') as f:
                 f.write(output)
