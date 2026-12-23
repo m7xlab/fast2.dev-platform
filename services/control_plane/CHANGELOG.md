@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.3](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.6.2...control-plane-v1.6.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **control-plane:** block open redirect after sign-in and stop returning exception text ([#92](https://github.com/m7xlab/fast2.dev-platform/issues/92)) ([c1bcc55](https://github.com/m7xlab/fast2.dev-platform/commit/c1bcc5595fee4eb32c6273df1469ca9bc00a309c))
+
 ## [1.6.2](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.6.1...control-plane-v1.6.2) (2026-12-23)
 
 
