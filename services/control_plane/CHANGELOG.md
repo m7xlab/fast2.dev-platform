@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.2](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.6.1...control-plane-v1.6.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **security:** close path traversal, XSS, YAML injection and secret exposure found by CodeQL ([#89](https://github.com/m7xlab/fast2.dev-platform/issues/89)) ([3ae6875](https://github.com/m7xlab/fast2.dev-platform/commit/3ae68754a638a6f27b692f6171487c1cc8860fde))
+
 ## [1.6.1](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.6.0...control-plane-v1.6.1) (2026-12-23)
 
 
