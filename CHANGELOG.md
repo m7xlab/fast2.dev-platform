@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.7.2](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.1...v1.7.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **sso:** turn on brute-force lockout and audit events for the master and platform realms ([#94](https://github.com/m7xlab/fast2.dev-platform/issues/94)) ([a5e843e](https://github.com/m7xlab/fast2.dev-platform/commit/a5e843e236c1c5fa6dc5d0493b0198d9d521eaf5))
+
 ## [1.7.1](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.0...v1.7.1) (2026-12-23)
 
 
