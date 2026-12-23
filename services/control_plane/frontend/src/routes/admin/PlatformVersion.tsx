@@ -34,9 +34,11 @@ function summary(data: PlatformVersion) {
     case "security":
       return `This installation is ${data.behind} release${data.behind === 1 ? "" : "s"} behind, including security fixes. Upgrade as soon as possible.`;
     case "outdated":
-      return `This installation is ${data.behind} releases behind. Upgrade to keep all components supported and patched.`;
-    default:
+      return `This installation is ${data.behind} release${data.behind === 1 ? "" : "s"} behind. Upgrade to keep all components supported and patched.`;
+    case "update":
       return "A newer release is available.";
+    default:
+      return "No platform release could be compared with this installation.";
   }
 }
 
@@ -50,9 +52,17 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 export function AdminPlatformVersion() {
-  const { data, isLoading } = usePlatformVersion(true);
+  const { data, isError } = usePlatformVersion(true);
 
-  if (isLoading || !data) {
+  if (isError) {
+    return (
+      <p className="p-10 text-center text-sm text-muted-foreground">
+        The platform version could not be loaded. Reload the page to try again.
+      </p>
+    );
+  }
+
+  if (!data) {
     return (
       <div className="flex justify-center p-10 text-muted-foreground">
         <Loader2 className="h-5 w-5 animate-spin" />
