@@ -409,6 +409,7 @@ def _resolve_public_ip(raw: str) -> tuple[str | None, str]:
     """Return (ip, reason): the checked public address to connect to, or None and why."""
     try:
         u = urlparse(raw)
+        _ = u.port
     except ValueError:
         return None, "invalid url"
     if u.scheme not in ("https",):
