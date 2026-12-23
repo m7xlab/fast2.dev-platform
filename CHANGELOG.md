@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.6.0](https://github.com/m7xlab/fast2.dev-platform/compare/v1.5.8...v1.6.0) (2026-12-23)
+
+
+### Features
+
+* **security:** send sign-ins and access logs to Loki with the client IP ([#82](https://github.com/m7xlab/fast2.dev-platform/issues/82)) ([8b28b93](https://github.com/m7xlab/fast2.dev-platform/commit/8b28b933bcdba3a53008dc58df1b28c364107c73))
+
 ## [1.5.8](https://github.com/m7xlab/fast2.dev-platform/compare/v1.5.7...v1.5.8) (2026-12-21)
 
 
