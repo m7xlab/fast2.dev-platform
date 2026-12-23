@@ -12,7 +12,7 @@
     },
     "control-plane": {
       "repository": "docker.io/m7xlab/fast2dev-control-plane",
-      "tag": "v1.6.3",
+      "tag": "v1.6.4",
       "path": "services/control_plane"
     },
     "console-idp": {
