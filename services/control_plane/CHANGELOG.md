@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.4](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.6.3...control-plane-v1.6.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **control-plane:** refuse cross-site writes authenticated by the session cookie ([#95](https://github.com/m7xlab/fast2.dev-platform/issues/95)) ([0dc1dc5](https://github.com/m7xlab/fast2.dev-platform/commit/0dc1dc59245b865daaa0331ba422e48ccc033ccb))
+
 ## [1.6.3](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.6.2...control-plane-v1.6.3) (2026-12-23)
 
 

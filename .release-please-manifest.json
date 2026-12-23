@@ -8,7 +8,7 @@
   "services/analysis/metabase": "1.1.0",
   "services/cicd/runner": "1.1.0",
   "services/console/idp": "1.0.2",
-  "services/control_plane": "1.6.3",
+  "services/control_plane": "1.6.4",
   "services/dbt/api-server": "1.1.0",
   "services/dbt/service-controller": "1.1.0",
   "services/dbt/workflow-core": "1.1.0",
