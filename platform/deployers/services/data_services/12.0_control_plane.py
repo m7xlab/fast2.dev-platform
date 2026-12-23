@@ -13,6 +13,7 @@ import io
 import logging
 import os
 import subprocess
+import re
 import tarfile
 from pathlib import Path
 from typing import Any
@@ -158,6 +159,20 @@ class ControlPlaneDeployer:
 
     # ------------------------------------------------------------------ utils
 
+    def _platform_version(self) -> str:
+        for candidate in (self._detect_repo_root(), Path(__file__).resolve().parents[4]):
+            pyproject = candidate / "pyproject.toml"
+            if pyproject.is_file():
+                match = re.search(r'^version\s*=\s*"([^"]+)"', pyproject.read_text(), re.MULTILINE)
+                if match:
+                    return match.group(1)
+        try:
+            from importlib import metadata
+
+            return metadata.version("fast2dev")
+        except Exception:  # noqa: BLE001
+            return ""
+
     def _detect_repo_root(self) -> Path:
         env = os.environ.get("FAST2DEV_REPO_ROOT")
         if env:
@@ -238,6 +253,7 @@ class ControlPlaneDeployer:
             keycloak_client_secret=self.keycloak_client_secret,
             session_secret=self._session_secret(),
             cluster_name=self.cluster_name,
+            platform_version=self._platform_version(),
         )
         out_path = self.chart_dir / "deploy_values.yaml"
         out_path.write_text(rendered)

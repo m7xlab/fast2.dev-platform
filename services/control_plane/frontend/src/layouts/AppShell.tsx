@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { HorizontalLockup } from "@/components/Logo";
 import { AvatarMenu } from "@/components/AvatarMenu";
+import { VersionBadge } from "@/components/VersionBadge";
 import { IframePill, type IframePillSpec } from "@/components/IframePill";
 import { ToastViewport } from "@/components/Toast";
 import { api } from "@/lib/api";
@@ -690,6 +691,7 @@ export function AppShell() {
                 Both were inert (no data behind them); they are reintroduced
                 once enable_whats_new / enable_notifications feature flags
                 land. */}
+            <VersionBadge isAdmin={Boolean(user?.is_admin)} />
             <AvatarMenu />
           </div>
         </header>
