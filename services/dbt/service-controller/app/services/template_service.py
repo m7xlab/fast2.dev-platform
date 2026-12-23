@@ -1,7 +1,7 @@
 from typing import Dict, Any
 import yaml
 from datetime import datetime
-from jinja2 import Environment, FileSystemLoader
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 import os
 from pathlib import Path
 import subprocess
@@ -64,7 +64,7 @@ class TemplateService:
         hashed_credentials = self.generate_htpasswd(basic_auth_user, basic_auth_password)
 
         # Create Jinja2 environment
-        env = Environment(
+        env = Environment(autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False), 
             loader=FileSystemLoader(str(self.template_dir)),
             trim_blocks=True,
             lstrip_blocks=True

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
-from jinja2 import Environment, meta
+from jinja2 import Environment, meta, select_autoescape
 
 from cli.config import load_config_from_file
 from cli.main import DeploymentManager
@@ -110,7 +110,7 @@ def _template_source(path: Path) -> str:
 
 
 def test_templates_do_not_need_removed_context_variables():
-    env = Environment()
+    env = Environment(autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False))
     templates = [
         path for path in sorted(CHARTS.rglob("template*"))
         if path.is_file() and not path.relative_to(CHARTS).as_posix().startswith(PARKED_TEMPLATE_DIRS)

@@ -99,7 +99,7 @@ def test_missing_key_after_sync_does_not_restart_airflow(module, monkeypatch, tm
 
 
 def _manifests(post_deploy):
-    from jinja2 import Environment, Undefined
+    from jinja2 import Environment, Undefined, select_autoescape
 
     class _Placeholder(Undefined):
         def __str__(self):
@@ -112,7 +112,7 @@ def _manifests(post_deploy):
 
     template = (PLATFORM_DIR / "charts/data_services_charts/data_governance/template_values.yaml").read_text()
     rendered = yaml.safe_load(
-        Environment(undefined=_Placeholder).from_string(template).render(post_deploy=post_deploy, cloud_provider="gcp")
+        Environment(autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False), undefined=_Placeholder).from_string(template).render(post_deploy=post_deploy, cloud_provider="gcp")
     )
     manifests = next(value for value in rendered.values() if isinstance(value, list))
     return {(item["kind"], item["metadata"]["name"]) for item in manifests}

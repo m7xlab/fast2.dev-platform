@@ -3,7 +3,7 @@ import re
 
 import pytest
 import yaml
-from jinja2 import Environment, FileSystemLoader
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "utils", "templates", "git_repo_templates", "dbt_data_model")
 PROVIDERS = ("github", "gitea", "gitlab", "bitbucket")
@@ -16,7 +16,7 @@ CI_FILES = {
 
 
 def _render(path: str, url_type: str) -> str:
-    env = Environment(loader=FileSystemLoader(os.path.dirname(path)), trim_blocks=True, lstrip_blocks=True)
+    env = Environment(autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False), loader=FileSystemLoader(os.path.dirname(path)), trim_blocks=True, lstrip_blocks=True)
     return env.get_template(os.path.basename(path)).render(
         customer="acme",
         argo_server_url_type=url_type,

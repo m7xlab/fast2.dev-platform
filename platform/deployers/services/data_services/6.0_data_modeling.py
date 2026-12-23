@@ -7,7 +7,7 @@ import logging
 import sys
 import argparse
 from pathlib import Path
-from jinja2 import Environment, FileSystemLoader, TemplateNotFound # type: ignore
+from jinja2 import Environment, FileSystemLoader, TemplateNotFound, select_autoescape # type: ignore
 from cli.state import vault_structure_path
 from utils.environment_profiles import ENVIRONMENTS, resolve_environment, service_size
 
@@ -482,7 +482,7 @@ class PlatformDataModeling:
         """Render a Jinja2 template to a file"""
         try:
             logger.debug(f"Rendering template {template_path} to {output_path}")
-            env = Environment(loader=FileSystemLoader(os.path.dirname(template_path)))
+            env = Environment(autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False), loader=FileSystemLoader(os.path.dirname(template_path)))
             template = env.get_template(os.path.basename(template_path))
             output = template.render({**context, 'size': self.size, 'platform_environment': self.platform_environment})
             with open(output_path, 'w') as f:

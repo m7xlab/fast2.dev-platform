@@ -19,7 +19,7 @@ class _Placeholder(jinja2.Undefined):
 
 
 def _render(path, **context):
-    return yaml.safe_load(jinja2.Environment(undefined=_Placeholder).from_string(path.read_text()).render(**context))
+    return yaml.safe_load(jinja2.Environment(autoescape=jinja2.select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False), undefined=_Placeholder).from_string(path.read_text()).render(**context))
 
 
 def _rules():

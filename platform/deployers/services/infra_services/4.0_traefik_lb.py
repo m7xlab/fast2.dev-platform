@@ -6,7 +6,7 @@ import sys
 import argparse
 import logging
 from pathlib import Path
-from jinja2 import Environment, FileSystemLoader, TemplateNotFound # type: ignore
+from jinja2 import Environment, FileSystemLoader, TemplateNotFound, select_autoescape # type: ignore
 from utils.helm_utils import add_or_keep_helm_repo
 from utils.readiness import loadbalancer_ip
 from utils.environment_profiles import ENVIRONMENTS, resolve_environment, service_size
@@ -351,7 +351,7 @@ class TraefikIngress:
             logger.debug(f"Rendering template {template_path} to {output_path}")
             source = Path(template_path).read_text()
             source = self._escape_helm_template_syntax(source)
-            env = Environment(loader=FileSystemLoader(os.path.dirname(template_path)))
+            env = Environment(autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False), loader=FileSystemLoader(os.path.dirname(template_path)))
             template = env.from_string(source)
             output = template.render({**context, 'size': self.size, 'platform_environment': self.platform_environment})
 

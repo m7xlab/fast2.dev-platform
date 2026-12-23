@@ -4,7 +4,7 @@ import os
 import base64
 from datetime import datetime
 import json
-from jinja2 import Environment, FileSystemLoader
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 import argparse
 import sys
 from cli.state import vault_structure_path
@@ -136,7 +136,7 @@ data:
             raise Exception(f"Execution failed for command {cmd_str}: {e.stderr}")
 
     def render_template(self, template_path, output_path, context):
-        env = Environment(loader=FileSystemLoader(os.path.dirname(template_path)))
+        env = Environment(autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False), loader=FileSystemLoader(os.path.dirname(template_path)))
         template = env.get_template(os.path.basename(template_path))
         output = template.render({**context, 'size': self.size, 'platform_environment': self.platform_environment})
         with open(output_path, 'w') as f:

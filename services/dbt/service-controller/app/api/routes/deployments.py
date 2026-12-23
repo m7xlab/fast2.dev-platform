@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 import yaml
 from pathlib import Path
-from jinja2 import Environment, FileSystemLoader
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 import os
 import requests
 import logging
@@ -105,7 +105,7 @@ def get_volume_name(prefix, k8s_name):
 def render_template(template_path, output_path, context):
     """Render a Jinja2 template to a file"""
     try:
-        env = Environment(loader=FileSystemLoader(os.path.dirname(template_path)))
+        env = Environment(autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False), loader=FileSystemLoader(os.path.dirname(template_path)))
         template = env.get_template(os.path.basename(template_path))
         output = template.render(context)
         

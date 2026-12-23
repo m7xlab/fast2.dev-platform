@@ -2,7 +2,7 @@
 from pathlib import Path
 
 import yaml
-from jinja2 import Environment, FileSystemLoader, meta
+from jinja2 import Environment, FileSystemLoader, meta, select_autoescape
 
 PLATFORM_DIR = Path(__file__).resolve().parents[1]
 CHARTS = PLATFORM_DIR / "charts" / "data_services_charts"
@@ -11,7 +11,7 @@ API_URL = "http://data-orchestration-api-server.data-orchestration.svc.cluster.l
 
 
 def _rendered_values() -> dict:
-    env = Environment(loader=FileSystemLoader(str(CHARTS)), keep_trailing_newline=True)
+    env = Environment(autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False), loader=FileSystemLoader(str(CHARTS)), keep_trailing_newline=True)
     name = "data_control_plane/template_values.yaml.j2"
     names = meta.find_undeclared_variables(env.parse(env.loader.get_source(env, name)[0]))
     context = {key: "" for key in names if key != "data_orchestrator_api_url"}

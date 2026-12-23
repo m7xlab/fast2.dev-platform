@@ -18,7 +18,7 @@ import tarfile
 from pathlib import Path
 from typing import Any
 
-from jinja2 import Environment, FileSystemLoader
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from utils import readiness
 
@@ -199,7 +199,7 @@ class ControlPlaneDeployer:
         return base64.b64encode(buf.getvalue()).decode()
 
     def _render_values(self) -> Path:
-        env = Environment(
+        env = Environment(autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False), 
             loader=FileSystemLoader(str(self.deployers_charts_dir)),
             keep_trailing_newline=True,
         )

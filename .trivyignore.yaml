@@ -24,3 +24,33 @@ secrets:
       - /opt/code-server/extensions/altimateai.vscode-altimate-mcp-server-*/dist/extension.js
       - /opt/code-server/extensions/altimateai.vscode-altimate-mcp-server-*/dist/datamate-cli.js
     statement: public Azurite emulator key (devstoreaccount1) bundled in the Azure SDK
+misconfigurations:
+  - id: DS-0031
+    paths:
+      - platform/Dockerfile
+    statement: the flagged value is USE_GKE_GCLOUD_AUTH_PLUGIN=True, a feature flag, not a secret
+  - id: DS-0002
+    paths:
+      - platform/Dockerfile
+    statement: installer image run by the operator; it writes gcloud, terraform and helm state to the user's home
+  - id: AWS-0104
+    paths:
+      - terraform-modules/aws_cloud/eks/main.tf
+    statement: EKS nodes need outbound internet access to pull images and reach cloud APIs and data sources
+  - id: GCP-0061
+    paths:
+      - terraform-modules/google_cloud/gke-cluster/main.tf
+    statement: master authorized networks are configurable per installation; a default list would lock out the installer and CI
+  - id: KSV-0053
+    paths:
+      - platform/charts/data_services_charts/data_orchestration/template_values_extra.yaml
+    statement: the Airflow log cleanup job needs pods/exec in its own namespace to delete old worker logs
+  - id: KSV-0109
+    paths:
+      - platform/charts/data_services_charts/data_streaming/seatunnel/templates/configmap.yaml
+    statement: the value is the ${SEATUNNEL_REST_PASSWORD} placeholder; the password is read from a Secret at runtime
+  - id: KSV-0014
+    paths:
+      - platform/charts/data_services_charts/data_streaming/seatunnel/templates/deployment-master.yaml
+      - platform/charts/data_services_charts/data_streaming/seatunnel/templates/deployment-worker.yaml
+    statement: the SeaTunnel engine writes checkpoints, logs and plugins to its root file system
