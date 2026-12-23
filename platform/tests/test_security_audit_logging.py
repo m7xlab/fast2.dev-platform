@@ -10,7 +10,7 @@ CHARTS = Path(__file__).resolve().parents[1] / "charts" / "infra_services_charts
 
 
 def _render(path, **ctx):
-    return jinja2.Environment(undefined=jinja2.ChainableUndefined).from_string(path.read_text()).render(**ctx)
+    return jinja2.Environment(undefined=jinja2.ChainableUndefined, autoescape=True).from_string(path.read_text()).render(**ctx)
 
 
 def test_every_profile_keeps_audit_logs_for_90_days():
