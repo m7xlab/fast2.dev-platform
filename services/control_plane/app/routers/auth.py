@@ -12,6 +12,7 @@ already works in production for the legacy User Console.
 """
 from __future__ import annotations
 
+import hmac
 import logging
 from urllib.parse import urlsplit
 from typing import Any
@@ -206,7 +207,7 @@ async def callback(
         raise HTTPException(status_code=400, detail="missing state")
 
     expected = request.cookies.get("f2d_oauth_state")
-    if expected and state != expected:
+    if not expected or not hmac.compare_digest(state, expected):
         raise HTTPException(status_code=400, detail="state mismatch")
 
     next_path = safe_next(request.cookies.get("f2d_next"))

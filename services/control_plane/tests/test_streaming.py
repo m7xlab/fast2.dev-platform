@@ -20,7 +20,10 @@ from app.services.streaming import vault as vault_store
 
 ADMIN = Principal(sub="admin-sub", username="administrator", realm_roles=["admin"])
 ENGINEER = Principal(
-    sub="user-sub", username="engineer", group_paths=["Data Platform Services/Data_Streaming"]
+    sub="user-sub", username="engineer", group_paths=["Data Platform Services/Data_Streaming"], realm_roles=["User"]
+)
+VIEWER = Principal(
+    sub="viewer-sub", username="viewer", group_paths=["Data Platform Services/Data_Streaming"], realm_roles=["Viewer"]
 )
 OUTSIDER = Principal(sub="other-sub", username="other", group_paths=["Data Platform Services/Data_Platform"])
 
@@ -614,3 +617,9 @@ def test_replica_identity_is_read_as_text():
 
     assert "c.relreplident::text AS replica_identity" in discovery._POSTGRES_TABLES
     assert "c.relreplident <> 'f'" in discovery._POSTGRES_NO_IDENTITY
+
+
+def test_viewer_cannot_change_pipelines(make_client):
+    c = make_client(VIEWER)
+    assert c.post("/api/streaming/test-connection", json={}).status_code == 403
+    assert c.delete("/api/streaming/pipelines/orders").status_code == 403

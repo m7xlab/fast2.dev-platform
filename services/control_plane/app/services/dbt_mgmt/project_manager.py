@@ -1037,6 +1037,8 @@ class ProjectManager:
 
         def _do() -> dict[str, Any]:
             base_branch = self._default_branch(repo)
+            if branch == base_branch:
+                raise DraftConflict("publishing to the default branch is not allowed; use a review branch")
             repo.git.checkout("-B", branch, f"origin/{base_branch}")
             conflicts = []
             for draft in staged:
@@ -1307,6 +1309,8 @@ class ProjectManager:
 
         def _do() -> dict[str, Any]:
             base_branch = self._default_branch(repo)
+            if branch == base_branch:
+                raise DraftConflict("publishing to the default branch is not allowed; use a review branch")
             repo.git.checkout("-B", branch, f"origin/{base_branch}")
             result = rename_project_tree(
                 workdir, project_name, new_name, keep_original=keep_original

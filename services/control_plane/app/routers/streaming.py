@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db import get_db
-from app.deps import Principal, require_group
+from app.deps import Principal, require_can_edit, require_group
 from app.models.streaming import StreamingPipeline
 from app.security.rbac_map import DATA_STREAMING_GROUP
 from app.services.streaming import connectors, discovery, seatunnel, streaming_available
@@ -33,6 +33,11 @@ router = APIRouter(prefix="/api/streaming", tags=["streaming"])
 
 _NAME = re.compile(r"^[a-z][a-z0-9_]{1,48}[a-z0-9]$")
 _member = require_group(DATA_STREAMING_GROUP)
+
+
+def _editor(principal: Principal = Depends(_member)) -> Principal:
+    return require_can_edit(principal)
+
 _ACTIVE_STATES = {"RUNNING", "PENDING", "SCHEDULED", "DOING_SAVEPOINT", "CANCELING", "FAILING"}
 _STOP_WAIT_ATTEMPTS = 10
 _STOP_WAIT_SECONDS = 2.0
@@ -184,7 +189,7 @@ async def get_pipeline(name: str, _: Principal = Depends(_member), db: AsyncSess
 
 @router.post("/pipelines", status_code=201, dependencies=[Depends(_require_available)])
 async def create_pipeline(
-    body: PipelineIn, principal: Principal = Depends(_member), db: AsyncSession = Depends(get_db)
+    body: PipelineIn, principal: Principal = Depends(_editor), db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
     if not _NAME.match(body.name):
         raise HTTPException(
@@ -236,7 +241,7 @@ async def create_pipeline(
 
 
 @router.post("/test-connection", dependencies=[Depends(_require_available)])
-async def test_connection(body: DiscoverIn, _: Principal = Depends(_member)) -> dict[str, Any]:
+async def test_connection(body: DiscoverIn, _: Principal = Depends(_editor)) -> dict[str, Any]:
     try:
         checks = await discovery.check_connection(
             body.source_type,
@@ -250,7 +255,7 @@ async def test_connection(body: DiscoverIn, _: Principal = Depends(_member)) -> 
 
 
 @router.post("/discover-tables", dependencies=[Depends(_require_available)])
-async def discover_tables(body: DiscoverIn, _: Principal = Depends(_member)) -> dict[str, Any]:
+async def discover_tables(body: DiscoverIn, _: Principal = Depends(_editor)) -> dict[str, Any]:
     try:
         tables = await discovery.list_tables(
             body.source_type,
@@ -267,7 +272,7 @@ async def discover_tables(body: DiscoverIn, _: Principal = Depends(_member)) -> 
 
 @router.post("/pipelines/{name}/start", dependencies=[Depends(_require_available)])
 async def start_pipeline(
-    name: str, principal: Principal = Depends(_member), db: AsyncSession = Depends(get_db)
+    name: str, principal: Principal = Depends(_editor), db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
     row = await _get(db, name)
     status = await _job_status(row)
@@ -292,7 +297,7 @@ async def start_pipeline(
 async def stop_pipeline(
     name: str,
     force: bool = False,
-    principal: Principal = Depends(_member),
+    principal: Principal = Depends(_editor),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     row = await _get(db, name)
@@ -317,7 +322,7 @@ async def stop_pipeline(
 
 @router.delete("/pipelines/{name}", dependencies=[Depends(_require_available)])
 async def delete_pipeline(
-    name: str, principal: Principal = Depends(_member), db: AsyncSession = Depends(get_db)
+    name: str, principal: Principal = Depends(_editor), db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
     row = await _get(db, name)
     status = await _job_status(row)

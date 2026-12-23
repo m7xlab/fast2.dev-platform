@@ -33,6 +33,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
+from app.services.shared.paths import safe_name
 from app.deps import Principal, require_can_edit, require_group
 from app.models.audit import AuditLog
 from app.routers.admin import normalize_operator_key, require_dbt_operator_enabled
@@ -430,7 +431,7 @@ async def project_changes(
     """Recent state-changing API calls touching this project (audit log)."""
     rows = await db.execute(
         select(AuditLog)
-        .where(AuditLog.path.like(f"%/projects/{name}%"))
+        .where(AuditLog.path.like(f"%/projects/{safe_name(name)}%"))
         .order_by(AuditLog.at.desc())
         .limit(limit)
     )

@@ -682,7 +682,7 @@ def create_app() -> FastAPI:
         logger.exception("unhandled error: %s", exc)
         return JSONResponse(
             status_code=500,
-            content={"error": "internal_error", "detail": str(exc)},
+            content={"error": "internal_error", "detail": "internal error; see the control plane logs"},
         )
 
     return app
