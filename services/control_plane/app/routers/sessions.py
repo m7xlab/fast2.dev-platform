@@ -5,6 +5,8 @@ SPA (or curl) can verify that session state survives pod restarts.
 """
 from __future__ import annotations
 
+import logging
+
 from typing import Any, Dict
 
 from fastapi import APIRouter, Depends
@@ -14,6 +16,7 @@ from app.deps import Principal
 from app.security.keycloak import get_current_principal
 from app.services.session_store import get_session_store
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/session", tags=["session"])
 
 
@@ -61,12 +64,9 @@ async def session_health() -> Dict[str, Any]:
         if client is not None:
             try:
                 pong = await client.ping()
-                return {
-                    "backend": "redis",
-                    "host": store.redis_host,
-                    "ping": bool(pong),
-                }
+                return {"backend": "redis", "ping": bool(pong)}
             except Exception as exc:  # noqa: BLE001
-                return {"backend": "in-process", "redis_error": str(exc)}
+                logger.warning("session health: redis ping failed: %s", exc)
+                return {"backend": "in-process", "reason": "redis_error"}
         return {"backend": "in-process", "reason": "redis_unreachable"}
     return {"backend": "in-process", "reason": "no_redis_host_configured"}

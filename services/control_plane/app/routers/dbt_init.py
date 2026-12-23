@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db import get_db
-from app.deps import Principal, require_group
+from app.deps import Principal, require_can_edit, require_group
 from app.routers.admin import _get_snap, require_dbt_operator_enabled
 from app.schemas.dbt_init import (
     ApiOperatorInput,
@@ -49,6 +49,7 @@ def _default_sa_email() -> str | None:
 @router.get("/platform-defaults", response_model=PlatformDefaults)
 async def platform_defaults(
     _principal: Principal = Depends(require_group(DATA_PROJECT_INIT_GROUP)),
+    _editor: Principal = Depends(require_can_edit),
     db: AsyncSession = Depends(get_db),
 ) -> PlatformDefaults:
     """Platform-first defaults for the /dbt/new wizard."""
@@ -146,6 +147,7 @@ async def _create_project(
 async def init_k8s(
     payload: K8sOperatorInput,
     _principal: Principal = Depends(require_group(DATA_PROJECT_INIT_GROUP)),
+    _editor: Principal = Depends(require_can_edit),
     db: AsyncSession = Depends(get_db),
 ) -> InitOutput:
     return await _create_project(payload, db)
@@ -155,6 +157,7 @@ async def init_k8s(
 async def init_gke(
     payload: GkeOperatorInput,
     _principal: Principal = Depends(require_group(DATA_PROJECT_INIT_GROUP)),
+    _editor: Principal = Depends(require_can_edit),
     db: AsyncSession = Depends(get_db),
 ) -> InitOutput:
     return await _create_project(payload, db)
@@ -164,6 +167,7 @@ async def init_gke(
 async def init_api(
     payload: ApiOperatorInput,
     _principal: Principal = Depends(require_group(DATA_PROJECT_INIT_GROUP)),
+    _editor: Principal = Depends(require_can_edit),
     db: AsyncSession = Depends(get_db),
 ) -> InitOutput:
     return await _create_project(payload, db)
@@ -173,6 +177,7 @@ async def init_api(
 async def init_bash(
     payload: BashOperatorInput,
     _principal: Principal = Depends(require_group(DATA_PROJECT_INIT_GROUP)),
+    _editor: Principal = Depends(require_can_edit),
     db: AsyncSession = Depends(get_db),
 ) -> InitOutput:
     return await _create_project(payload, db)

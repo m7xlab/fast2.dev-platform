@@ -579,7 +579,7 @@ async def regenerate(
             "status": "error",
             "started_at": None,
             "finished_at": finished_at.isoformat(),
-            "error": f"regenerate crashed: {exc!r}",
+            "error": "regenerate failed; see the control plane logs",
             "run_id": None,
             "engine": "fast2dev_f2dq",
             "cache_invalidated": True,
@@ -681,7 +681,7 @@ async def generate_in_process(
         logger.exception("f2dq engine.generate failed for %s", name)
         raise HTTPException(
             status_code=500,
-            detail=f"f2dq engine.generate crashed: {exc!r}",
+            detail="f2dq generate failed; see the control plane logs",
         ) from exc
 
     if not result.ok:
@@ -1105,7 +1105,7 @@ async def legacy_run(
             "state": "error",
             "started_at": None,
             "finished_at": finished_at.isoformat(),
-            "error": f"legacy_run crashed: {exc!r}",
+            "error": "run failed; see the control plane logs",
             "run_id": None,
             "engine": "fast2dev_f2dq",
             "cache_invalidated": True,

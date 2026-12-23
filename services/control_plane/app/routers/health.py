@@ -4,12 +4,15 @@ Originally modelled on the removed legacy User Console /health probe.
 """
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import text
 
 from app.config import settings
 from app.db import SessionLocal
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["health"])
 
 
@@ -33,7 +36,8 @@ async def ready(request: Request, response: Response) -> dict:
             await s.execute(text("SELECT 1"))
         checks["postgres"] = "ok"
     except Exception as exc:  # noqa: BLE001
-        checks["postgres"] = f"error: {exc}"
+        logger.warning("ready: postgres check failed: %s", exc)
+        checks["postgres"] = "error"
 
     # Keycloak JWKS
     from app.security.keycloak import _load_jwks  # noqa: PLC0415
@@ -42,7 +46,8 @@ async def ready(request: Request, response: Response) -> dict:
         await _load_jwks()
         checks["keycloak"] = "ok"
     except Exception as exc:  # noqa: BLE001
-        checks["keycloak"] = f"error: {exc}"
+        logger.warning("ready: keycloak check failed: %s", exc)
+        checks["keycloak"] = "error"
 
     # Surface every subsystem that ``lifespan()`` recorded.
     # ``app.state.ready`` is the single source of truth: it's True only

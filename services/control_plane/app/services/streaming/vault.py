@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 
 from app.config import settings
+from app.services.shared.paths import safe_name
 
 _TOKEN_FILE = Path("/var/run/secrets/kubernetes.io/serviceaccount/token")
 _TIMEOUT = httpx.Timeout(10.0, connect=5.0)
@@ -27,7 +28,7 @@ def _base() -> str:
 
 
 def _path(kind: str, name: str) -> str:
-    return f"/v1/{settings.streaming_vault_mount}/{kind}/{settings.streaming_vault_prefix}/{name}"
+    return f"/v1/{settings.streaming_vault_mount}/{kind}/{settings.streaming_vault_prefix}/{safe_name(name)}"
 
 
 async def _login(client: httpx.AsyncClient) -> str:

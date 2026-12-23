@@ -33,6 +33,7 @@ from app.security.rbac_map import DATA_PROJECT_MGMT_GROUP
 from app.services.catalog.registry import (
     get_registry as get_catalog_registry,
     manifest_path,
+    request_manifest_path,
 )
 from app.services.quality.registry import (
     get_registry as get_quality_registry,
@@ -81,7 +82,7 @@ async def project_console(
         project_path = catalog.get("path", "")
         catalog_status = catalog.get("last_status", "never")
         quality_status = (quality or {}).get("last_status", "never") if isinstance(quality, dict) else getattr(quality, "last_status", "never")
-        manifest = _safe_read_json(manifest_path(name))
+        manifest = _safe_read_json(request_manifest_path(name))
     else:
         project_path = (quality or {}).get("path", "") if isinstance(quality, dict) else ""
         catalog_status = "never"

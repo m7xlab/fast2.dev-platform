@@ -52,6 +52,7 @@ from app.security.rbac_map import DATA_PROJECT_MGMT_GROUP
 from app.services.catalog.registry import (
     get_registry as get_catalog_registry,
     manifest_path,
+    request_manifest_path,
 )
 from app.services.quality.registry import (
     get_registry as get_quality_registry,
@@ -197,5 +198,5 @@ async def project_summary(
             "f2dc_files": f"/api/f2dc/projects/{name}/files/index.html",
             "f2dq_view": f"/api/f2dq/projects/{name}/view",
         },
-        "manifest_loaded": _safe_read_json(manifest_path(name)) is not None,
+        "manifest_loaded": _safe_read_json(request_manifest_path(name)) is not None,
     }

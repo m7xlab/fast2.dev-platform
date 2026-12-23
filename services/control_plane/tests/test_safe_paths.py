@@ -55,3 +55,40 @@ def test_project_console_escapes_html():
         kwargs["theme"] = "light"
     page = _render_dbt_project_console(**kwargs)
     assert "<script>alert(1)" not in page and "&lt;script&gt;" in page and "<b>" not in page
+
+
+def test_request_manifest_path_rejects_parent_directory():
+    from app.services.catalog.registry import request_manifest_path
+
+    assert request_manifest_path("sales").parts[-3:] == ("sales", "target", "manifest.json")
+    with pytest.raises(UnsafePathError):
+        request_manifest_path("..")
+
+
+def test_airflow_and_vault_paths_reject_traversal():
+    from app.services.streaming import vault
+
+    assert vault._path("data", "orders").endswith("/orders")
+    for bad in ("../x", "a/b", ".."):
+        with pytest.raises(UnsafePathError):
+            vault._path("data", bad)
+
+
+def test_dag_trigger_rejects_crafted_dag_id(monkeypatch):
+    import asyncio
+
+    from app.services import airflow_api
+    from app.services.dbt_init import airflow_client
+
+    calls = []
+
+    async def fake(method, path, **kw):
+        calls.append(path)
+        return {}
+
+    monkeypatch.setattr(airflow_api, "request", fake)
+    with pytest.raises(UnsafePathError):
+        asyncio.run(airflow_client.trigger_dag_run("x/../../variables"))
+    assert calls == []
+    asyncio.run(airflow_client.get_dag_run("k8s_operator_sales", "manual__2026/12"))
+    assert calls == ["/dags/k8s_operator_sales/dagRuns/manual__2026%2F12"]

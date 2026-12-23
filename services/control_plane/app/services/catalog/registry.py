@@ -159,6 +159,10 @@ def manifest_path(project: str) -> Path:
     return PROJECTS_ROOT / project / "target" / "manifest.json"
 
 
+def request_manifest_path(project: str) -> Path:
+    return safe_join(PROJECTS_ROOT, safe_name(project), "target", "manifest.json")
+
+
 def catalog_path(project: str) -> Path:
     return PROJECTS_ROOT / project / "target" / "catalog.json"
 
