@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/m7xlab/fast2.dev-platform/compare/modeling-code-server-v1.2.1...modeling-code-server-v1.3.0) (2026-12-23)
+
+
+### Features
+
+* **modeling-code-server:** add gh, glab, tea and gitea-mcp to the IDE ([#81](https://github.com/m7xlab/fast2.dev-platform/issues/81)) ([36378ea](https://github.com/m7xlab/fast2.dev-platform/commit/36378eab64aff1e0820344a72ce143ebe70b813c))
+
 ## [1.2.1](https://github.com/m7xlab/fast2.dev-platform/compare/modeling-code-server-v1.2.0...modeling-code-server-v1.2.1) (2026-12-21)
 
 
