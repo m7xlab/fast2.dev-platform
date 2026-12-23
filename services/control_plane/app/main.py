@@ -642,11 +642,9 @@ def create_app() -> FastAPI:
             # If the file actually exists on disk, serve it directly so we
             # don't get the HTML for things like /robots.txt or /manifest.json
             # that may live in the static dir.
-            candidate = (static_dir / full_path).resolve()
-            try:
-                candidate.relative_to(static_dir.resolve())  # prevent path traversal
-            except ValueError:
-                candidate = None  # noqa: PLW2901
+            from app.services.shared.paths import safe_join_or_none  # noqa: PLC0415
+
+            candidate = safe_join_or_none(static_dir, full_path)
             if candidate is not None and candidate.is_file():
                 return FileResponse(
                     str(candidate), headers=_spa_cache_headers(full_path)
@@ -672,6 +670,12 @@ def create_app() -> FastAPI:
                 "docs": "/docs",
             }
         )
+
+    from app.services.shared.paths import UnsafePathError  # noqa: PLC0415
+
+    @app.exception_handler(UnsafePathError)
+    async def unsafe_path(request, exc):  # noqa: ANN001
+        return JSONResponse(status_code=400, content={"detail": "invalid name or path"})
 
     @app.exception_handler(Exception)
     async def unhandled(request, exc):  # noqa: ANN001

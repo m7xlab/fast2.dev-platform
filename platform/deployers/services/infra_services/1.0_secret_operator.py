@@ -1,6 +1,7 @@
 import logging
 import subprocess
 import os
+import tempfile
 import base64
 from datetime import datetime
 import json
@@ -95,20 +96,7 @@ type: Opaque
 data:
   vault-secrets.json: {self._get_base64_encoded_file_content(secret_value_path)}
 """
-        # Write the manifest to a temporary file
-        temp_manifest_path = f"/tmp/vault-secrets-{namespace}.yaml"
-        with open(temp_manifest_path, 'w') as f:
-            f.write(secret_manifest)
-        
-        # Apply the secret manifest
-        kubectl_apply_command = [
-            "kubectl", "apply", "-f", temp_manifest_path, "--kubeconfig", self.kube_config
-        ]
-        self.execute_command(kubectl_apply_command)
-        
-        # Clean up the temporary file
-        if os.path.exists(temp_manifest_path):
-            os.remove(temp_manifest_path)
+        self._apply_secret_manifest(secret_manifest)
     
     def _get_base64_encoded_file_content(self, file_path):
         """Get base64 encoded content of a file"""
@@ -192,14 +180,16 @@ stringData:
   group-vault: "/Data Platform Services/Vault"
   group-admins: "/Access Management/Administrators"
 """
-        temp_path = f"/tmp/vault-oidc-config-{self.namespace}.yaml"
-        with open(temp_path, "w") as f:
-            f.write(secret_manifest)
-        self.execute_command([
-            "kubectl", "apply", "-f", temp_path, "--kubeconfig", self.kube_config
-        ])
-        if os.path.exists(temp_path):
-            os.remove(temp_path)
+        self._apply_secret_manifest(secret_manifest)
+
+    def _apply_secret_manifest(self, manifest: str) -> None:
+        fd, path = tempfile.mkstemp(prefix="f2d-secret-", suffix=".yaml")
+        try:
+            with os.fdopen(fd, "w") as f:
+                f.write(manifest)
+            self.execute_command(["kubectl", "apply", "-f", path, "--kubeconfig", self.kube_config])
+        finally:
+            os.remove(path)
 
     def _refresh_secret_file_from_vault(self):
         """Take current values from a running Vault before the populator writes the file back.

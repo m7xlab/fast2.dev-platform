@@ -37,6 +37,7 @@ from typing import Any, Optional
 
 from sqlalchemy import select
 
+from app.services.shared.paths import safe_join, safe_name
 from app.db import SessionLocal
 from app.f2dc_engine.artifacts import is_project_node, project_name_of
 from app.models.catalog import CatalogProject
@@ -138,7 +139,7 @@ def report_site_dir(project: str) -> Path:
     artefacts (shared PVC with f2dq; no new volumes). ``target/site/`` is kept
     as a legacy fallback for operators with pre-fork builds.
     """
-    return REPORTS_ROOT / project / "f2dc"
+    return safe_join(REPORTS_ROOT, safe_name(project), "f2dc")
 
 
 def site_dirs(project: str) -> list[Path]:
@@ -634,7 +635,10 @@ class CatalogRegistry:
         """Best-effort delete of ``REPORTS_ROOT/<name>/f2dc/``. Never touches
         the dbt project tree (mirrors the f2dq registry's ``_cleanup_reports``;
         scoped to the ``f2dc/`` subfolder so f2dq artefacts survive)."""
-        target = report_site_dir(name)
+        try:
+            target = report_site_dir(name)
+        except ValueError:
+            return False
         if not target.exists():
             return False
         try:

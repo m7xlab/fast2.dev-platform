@@ -8,7 +8,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 
 logger = logging.getLogger("control_plane.dbt_init.renderer")
 
@@ -22,11 +22,19 @@ AIRFLOW_VARIABLES_TEMPLATE = {
 _TEMPLATES_DIR = Path(__file__).parent / "templates"
 
 
+def yaml_scalar(value: Any) -> Any:
+    if isinstance(value, str):
+        return " ".join(value.splitlines()).replace("'", "''")
+    return value
+
+
 def _env() -> Environment:
     return Environment(
         loader=FileSystemLoader(str(_TEMPLATES_DIR)),
         undefined=StrictUndefined,
         keep_trailing_newline=True,
+        autoescape=select_autoescape(enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False),
+        finalize=yaml_scalar,
     )
 
 

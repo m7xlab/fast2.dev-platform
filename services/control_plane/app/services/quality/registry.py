@@ -37,6 +37,7 @@ from typing import Any, Iterable, Optional
 
 from sqlalchemy import select
 
+from app.services.shared.paths import safe_join, safe_name
 from app.db import SessionLocal
 from app.models.quality import QualityProject
 from app.services.quality.eligibility import is_data_quality_enrolled
@@ -645,7 +646,10 @@ class ProjectRegistry:
 
     def _cleanup_reports(self, name: str) -> bool:
         """Best-effort delete of ``REPORTS_ROOT/<name>``. Never touches projects."""
-        target = self.reports_root / name
+        try:
+            target = safe_join(self.reports_root, safe_name(name))
+        except ValueError:
+            return False
         if not target.exists():
             return False
         try:

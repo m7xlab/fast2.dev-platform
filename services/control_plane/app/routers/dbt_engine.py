@@ -35,6 +35,7 @@ from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from app.services.shared.paths import safe_join, safe_name
 from app.deps import Principal, require_admin, require_group
 from app.security.rbac_map import DATA_PROJECT_MGMT_GROUP
 from app.services.catalog.registry import (
@@ -382,4 +383,4 @@ def _projects_root() -> Path:
 
 
 def _project_root(name: str) -> Path:
-    return _projects_root() / name
+    return safe_join(_projects_root(), safe_name(name))

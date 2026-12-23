@@ -197,3 +197,17 @@ def test_init_options_follow_warehouse_and_cloud(monkeypatch):
     assert route._uses_gcp_project() and route._default_sa_email() is None
     monkeypatch.setattr(settings, "platform_dwh", "bigquery")
     assert route._default_sa_email() == "dbt-sa@acme-gcp.iam.gserviceaccount.com"
+
+
+def test_form_values_cannot_add_yaml_keys():
+    import yaml
+
+    for op in ("bash", "k8s", "api", "gke"):
+        text = renderer.render_templates(op, {
+            "dbt_project_name": "p", "data_warehouse_platform": "bigquery", "project_level": "DEV",
+            "data_model_repository_url": "https://github.com/acme/models.git",
+            "dbt_dag_tag": "x'\n  OPERATOR: 'evil",
+        })["dbt_airflow_variables.yml"]
+        variables = next(iter(yaml.safe_load(text).values()))
+        assert variables.get("OPERATOR") != "evil"
+        assert "evil" in str(variables.get("DAG_TAG"))

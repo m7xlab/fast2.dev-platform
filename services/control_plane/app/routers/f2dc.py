@@ -49,6 +49,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from sqlalchemy import select
 
+from app.services.shared.paths import safe_join_or_none
 from app.db import SessionLocal
 from app.deps import Principal, require_admin, require_can_run, require_group
 from app.models.catalog import CatalogBuild, CatalogProject
@@ -103,12 +104,7 @@ def _safe_join(root: Path, *parts: str) -> Path | None:
     Returns ``None`` if the resolved path escapes ``root`` — callers
     translate that to a 404 (never a 403; we don't reveal existence).
     """
-    try:
-        candidate = (root.joinpath(*parts)).resolve()
-        candidate.relative_to(root.resolve())  # raises ValueError if outside
-        return candidate
-    except (ValueError, OSError):
-        return None
+    return safe_join_or_none(root, *parts)
 
 
 # ---------------------------------------------------------------------------
