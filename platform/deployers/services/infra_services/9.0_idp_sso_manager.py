@@ -427,8 +427,7 @@ class IdpSsoManager:
                 namespace=self.namespace,
                 values_path=self.values_path
             )
-            if self.upgrade:
-                self.reconcile_realm(root_username, root_password)
+            self.reconcile_realm(root_username, root_password)
 
             # Metadata Collection
             app_version = self.get_deployed_app_version(self.deployment_name, self.namespace)

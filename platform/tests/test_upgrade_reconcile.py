@@ -98,6 +98,16 @@ class FakeKeycloak:
         self._n += 1
         return f"new-{self._n}"
 
+    realm = "data"
+
+    def realm_settings(self, name):
+        from utils.keycloak_realm_reconcile import SECURITY_SETTINGS
+
+        return {**SECURITY_SETTINGS, "failureFactor": 10}
+
+    def update_realm_settings(self, name, body):
+        self.calls.append(("realm", name, body))
+
     def clients(self):
         return [dict(c) for c in self._clients]
 
