@@ -168,6 +168,24 @@ alloy:
             values = { level = "unknown" }
           }
         }
+        stage.match {
+          selector = `{namespace="sso-keycloak", container="keycloak"} |= "org.keycloak.events"`
+          stage.static_labels {
+            values = { audit = "auth" }
+          }
+        }
+        stage.match {
+          selector = `{namespace="traefik-ingress", container="traefik-ingress"}`
+          stage.static_labels {
+            values = { audit = "access" }
+          }
+        }
+        stage.match {
+          selector = `{container="oauth2-proxy"}`
+          stage.static_labels {
+            values = { audit = "access" }
+          }
+        }
         stage.label_drop {
           values = ["level_raw", "http_class"]
         }
