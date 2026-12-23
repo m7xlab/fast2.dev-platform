@@ -484,3 +484,13 @@ async def keycloak_groups(
 
     paths, source = await list_realm_group_paths()
     return {"items": paths, "source": source}
+
+
+@router.get("/platform-version")
+async def get_platform_version(
+    principal: Principal = Depends(get_current_principal),
+) -> dict[str, Any]:
+    _require_admin(principal)
+    from app.services.platform_version import platform_version_status  # noqa: PLC0415
+
+    return await platform_version_status()

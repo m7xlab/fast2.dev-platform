@@ -178,6 +178,8 @@ app:
   publicBaseUrl: ""
   staticRoot: ""
   runMigrationsOnStartup: "true"
+  platformVersion: ""
+  versionCheckEnabled: "true"
   # Set to true ONLY in non-production environments to bypass Keycloak.
   # Refused automatically when app.env == "production". Defaults to
   # ``false`` so a fresh ``helm install`` does not ship with the

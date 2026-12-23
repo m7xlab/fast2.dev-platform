@@ -108,3 +108,20 @@ def test_explicit_session_secret_wins(module, monkeypatch):
     deployer = _bare(module)
     deployer.session_secret = "given"
     assert deployer._session_secret() == "given" and not calls
+
+
+def test_platform_version_comes_from_the_release_pyproject(module, monkeypatch, tmp_path):
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "fast2dev"\nversion = "9.8.7"\n')
+    monkeypatch.setenv("FAST2DEV_REPO_ROOT", str(tmp_path))
+    assert _bare(module)._platform_version() == "9.8.7"
+
+
+def test_platform_version_reaches_the_console_config():
+    import re
+
+    root = PLATFORM_DIR.parent
+    expected = re.search(r'^version = "([^"]+)"', (root / "pyproject.toml").read_text(), re.MULTILINE).group(1)
+    chart = PLATFORM_DIR / "charts/data_services_charts/data_control_plane"
+    assert 'platformVersion: "{{ platform_version }}"' in (chart / "template_values.yaml.j2").read_text()
+    assert "PLATFORM_VERSION: {{ .Values.app.platformVersion" in (chart / "templates/configmap.yaml").read_text()
+    assert expected

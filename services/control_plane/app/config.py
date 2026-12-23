@@ -27,6 +27,13 @@ class Settings(BaseSettings):
     public_base_url: str = "https://console.data.fast2.dev"
     customer: str
 
+    # --- Platform version check ---
+    platform_version: str = ""
+    version_check_enabled: bool = True
+    version_check_repo: str = "m7xlab/fast2.dev-platform"
+    version_check_api_url: str = "https://api.github.com"
+    version_check_ttl_seconds: int = 21600
+
     # --- Database ---
     db_host: str
     db_port: int = 5432

@@ -17,6 +17,8 @@ data:
   PUBLIC_BASE_URL: {{ .Values.app.publicBaseUrl | quote }}
   STATIC_ROOT: {{ .Values.app.staticRoot | quote }}
   RUN_MIGRATIONS_ON_STARTUP: {{ .Values.app.runMigrationsOnStartup | quote }}
+  PLATFORM_VERSION: {{ .Values.app.platformVersion | default "" | quote }}
+  VERSION_CHECK_ENABLED: {{ .Values.app.versionCheckEnabled | quote }}
   # When true AND APP_ENV != production, get_current_principal
   # returns a synthetic admin without checking Keycloak. NEVER set this
   # in production. The chart defaults it to "false" so a fresh install

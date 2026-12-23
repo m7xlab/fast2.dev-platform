@@ -31,6 +31,7 @@ import {
   Plus,
   RotateCcw,
   ShieldCheck,
+  Tag,
   Trash2,
   Wrench,
   ExternalLink,
@@ -49,6 +50,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "@/components/Toast";
 import { AdminAppearance } from "@/routes/admin/Appearance";
 import { AdminPrDescriptions } from "@/routes/admin/PrDescriptions";
+import { AdminPlatformVersion } from "@/routes/admin/PlatformVersion";
 import { LoadingFrame } from "@/components/LoadingFrame";
 import { ThemeBridgeFrame, useThemeBridge } from "@/routes/IframePage";
 
@@ -147,6 +149,7 @@ interface AdminTab {
 
 const ADMIN_TABS: AdminTab[] = [
   { to: "/admin", label: "Overview", icon: ShieldCheck, end: true },
+  { to: "/admin/platform-version", label: "Platform version", icon: Tag },
   { to: "/admin/modules", label: "Modules", icon: Boxes },
   { to: "/admin/iframe-sites", label: "Iframe & External Sites", icon: LineChart },
   { to: "/admin/appearance", label: "Appearance", icon: Palette },
@@ -386,6 +389,7 @@ export function Admin() {
       <div className={cn(isEmbed && "flex min-h-0 flex-1 flex-col")}>
         <Routes location={location}>
           <Route index element={<AdminOverview />} />
+          <Route path="platform-version" element={<AdminPlatformVersion />} />
           <Route path="modules" element={<AdminModules />} />
           <Route path="iframe-sites" element={<AdminIframeSites />} />
           <Route path="appearance" element={<AdminAppearance />} />
@@ -405,6 +409,7 @@ export function Admin() {
 /* ------------------------------------------------------------------ */
 
 const ADMIN_TOOLS: { title: string; desc: string; to: string; icon: LucideIcon }[] = [
+  { title: "Platform version", desc: "Installed release and available upgrades.", to: "/admin/platform-version", icon: Tag },
   { title: "Keycloak", desc: "Identity and realm administration.", to: "/admin/keycloak", icon: KeyRound },
   { title: "Vault", desc: "Secrets and credentials.", to: "/admin/vault", icon: Wrench },
   { title: "StackGres", desc: "PostgreSQL clusters and operations.", to: "/admin/stackgres", icon: Database },
