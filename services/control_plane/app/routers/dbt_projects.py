@@ -20,6 +20,7 @@ The page also exposes a "Run compile now" action button that POSTs to
 from __future__ import annotations
 
 import json
+from html import escape
 import logging
 from pathlib import Path
 from typing import Any, Optional
@@ -139,11 +140,13 @@ def _render_dbt_project_console(
     last_compile_at = compile_counter.get("last_compile_at")
     compile_ok = compile_counter.get("last_ok")
 
+    name_html = escape(name)
+    path_html = escape(str(project_path))
     body = (
         '<section class="f2-card">'
         '<div class="f2-row">'
-        f'<div><h2>{name}</h2>'
-        f'<p class="f2-sub"><span class="f2-mono">{project_path}</span></p></div>'
+        f'<div><h2>{name_html}</h2>'
+        f'<p class="f2-sub"><span class="f2-mono">{path_html}</span></p></div>'
         '<div class="f2-spacer"></div>'
         '</div>'
         '<div class="f2-grid" style="margin-top:14px">'
@@ -179,7 +182,7 @@ def _render_dbt_project_console(
         f'{stat("last compile status", "ok" if compile_ok is True else ("error" if compile_ok is False else "never"))}'
         '</div>'
         '<form method="post" action="/api/dbt/projects/'
-        f'{name}/compile" style="margin-top:14px" data-f2-compile-form>'
+        f'{name_html}/compile" style="margin-top:14px" data-f2-compile-form>'
         '<button type="submit" class="f2-btn f2-btn-primary">'
         'Run compile now'
         '</button>'
@@ -188,10 +191,10 @@ def _render_dbt_project_console(
         '<section class="f2-card">'
         '<h2>Quick links</h2>'
         '<ul>'
-        f'<li>SPA project page: <a href="/dbt/manage/projects/{name}">/dbt/manage/projects/{name}</a></li>'
-        f'<li>Catalog iframe (themed): <a href="/api/f2dc/projects/{name}/files/index.html">/api/f2dc/projects/{name}/files/index.html</a></li>'
-        f'<li>Quality overview (themed): <a href="/api/f2dq/projects/{name}/view">/api/f2dq/projects/{name}/view</a></li>'
-        f'<li>Compile endpoint: <code>POST /api/dbt/projects/{name}/compile</code></li>'
+        f'<li>SPA project page: <a href="/dbt/manage/projects/{name_html}">/dbt/manage/projects/{name_html}</a></li>'
+        f'<li>Catalog iframe (themed): <a href="/api/f2dc/projects/{name_html}/files/index.html">/api/f2dc/projects/{name_html}/files/index.html</a></li>'
+        f'<li>Quality overview (themed): <a href="/api/f2dq/projects/{name_html}/view">/api/f2dq/projects/{name_html}/view</a></li>'
+        f'<li>Compile endpoint: <code>POST /api/dbt/projects/{name_html}/compile</code></li>'
         '</ul>'
         '</section>'
         '<section class="f2-card">'

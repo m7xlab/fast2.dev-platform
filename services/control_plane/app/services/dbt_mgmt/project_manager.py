@@ -38,6 +38,7 @@ from typing import Any
 from git import Repo
 from minio import Minio
 
+from app.services.shared.paths import safe_join, safe_name
 from app.config import settings
 from app.services.dbt_init.git import (
     branch_url,
@@ -129,7 +130,7 @@ class ProjectManager:
         return await asyncio.to_thread(fn, *args, **kwargs)
 
     def _project_dir(self, project_name: str) -> Path:
-        return self.base_path / "dbt_projects" / project_name
+        return safe_join(self.base_path / "dbt_projects", safe_name(project_name))
 
     @staticmethod
     def _assert_safe_name(name: str) -> str:

@@ -30,6 +30,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from app.services.shared.paths import safe_join, safe_name
 from app.config import settings
 from app.deps import Principal, require_admin, require_group
 from app.security.rbac_map import DATA_QUALITY_GROUP
@@ -127,7 +128,10 @@ async def generate_endpoint(
     trigger generation; they only fill the cache when a manual regen
     produced it (or via the optional ``warmup=1`` flag).
     """
-    project_root = Path(PROJECTS_ROOT) / name
+    try:
+        project_root = safe_join(PROJECTS_ROOT, safe_name(name))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="invalid project name")
     if not (project_root / "dbt_project.yml").is_file():
         raise HTTPException(
             status_code=404,

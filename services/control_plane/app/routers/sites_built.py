@@ -39,6 +39,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 
+from app.services.shared.paths import safe_join_or_none
 from app.deps import Principal, require_group
 from app.security.rbac_map import DATA_CATALOG_GROUP, DATA_QUALITY_GROUP
 
@@ -63,12 +64,7 @@ BUILT_SITES_ROOT: Path = Path(
 
 def _safe_join(root: Path, *parts: str) -> Optional[Path]:
     """Reject path-traversal escapes. Returns ``None`` on escape."""
-    try:
-        candidate = (root.joinpath(*parts)).resolve()
-        candidate.relative_to(root.resolve())
-        return candidate
-    except (ValueError, OSError):
-        return None
+    return safe_join_or_none(root, *parts)
 
 
 def _content_type_for(filename: str) -> str:

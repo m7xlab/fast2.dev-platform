@@ -270,8 +270,11 @@ def _wire_gcp_sa(env: dict[str, str], home: Path, project_name: str) -> None:
 
         sa_json = _b64.b64decode(env["GCP_SA_SECRET"]).decode("utf-8")
         sa_path = home / "gcp_sa.json"
-        sa_path.parent.mkdir(parents=True, exist_ok=True)
-        sa_path.write_text(sa_json)
+        sa_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        fd = os.open(sa_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as fh:
+            fh.write(sa_json)
+        sa_path.chmod(0o600)
         env["GOOGLE_APPLICATION_CREDENTIALS"] = str(sa_path)
         os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = str(sa_path)
         _log.info("[%s] wired GCP_SA_SECRET -> %s", project_name, sa_path)

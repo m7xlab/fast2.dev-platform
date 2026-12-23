@@ -401,23 +401,29 @@ class _AvatarUrlPayload(BaseModel):
 
 
 def _is_safe_public_url(raw: str) -> tuple[bool, str]:
-    """Return (ok, reason). Rejects loopback / private / link-local IPs."""
+    ip, reason = _resolve_public_ip(raw)
+    return ip is not None, reason
+
+
+def _resolve_public_ip(raw: str) -> tuple[str | None, str]:
+    """Return (ip, reason): the checked public address to connect to, or None and why."""
     try:
         u = urlparse(raw)
     except ValueError:
-        return False, "invalid url"
+        return None, "invalid url"
     if u.scheme not in ("https",):
-        return False, "url must use https"
+        return None, "url must use https"
     host = (u.hostname or "").lower()
     if not host:
-        return False, "url has no host"
+        return None, "url has no host"
     if host in {"localhost", "127.0.0.1", "::1", "0.0.0.0"}:
-        return False, "url points at loopback"
+        return None, "url points at loopback"
     # Resolve and ensure the IP is public.
     try:
         infos = socket.getaddrinfo(host, None)
     except socket.gaierror:
-        return False, "host did not resolve"
+        return None, "host did not resolve"
+    first: str | None = None
     for family, _, _, _, sockaddr in infos:
         ip_str = sockaddr[0]
         try:
@@ -432,8 +438,11 @@ def _is_safe_public_url(raw: str) -> tuple[bool, str]:
             or ip.is_reserved
             or ip.is_unspecified
         ):
-            return False, f"url resolves to non-public address {ip}"
-    return True, ""
+            return None, f"url resolves to non-public address {ip}"
+        first = first or ip_str
+    if first is None:
+        return None, "host did not resolve"
+    return first, ""
 
 
 @router.post("/url", status_code=200)
@@ -449,16 +458,24 @@ async def upload_avatar_from_url(
     guard above rejects loopback / private IPs even when the hostname
     itself looks public.
     """
-    ok, reason = _is_safe_public_url(payload.url)
-    if not ok:
+    ip, reason = _resolve_public_ip(payload.url)
+    if ip is None:
         raise HTTPException(status_code=400, detail=f"refused: {reason}")
 
+    target = urlparse(payload.url)
+    host = target.hostname or ""
+    ip_host = f"[{ip}]" if ":" in ip else ip
+    pinned = target._replace(netloc=f"{ip_host}:{target.port}" if target.port else ip_host).geturl()
     timeout = httpx.Timeout(10.0, connect=5.0)
     try:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
-            r = await client.get(payload.url, headers={"User-Agent": "fast2dev-control-plane/1"})
+            r = await client.get(
+                pinned,
+                headers={"User-Agent": "fast2dev-control-plane/1", "Host": target.netloc.rsplit("@", 1)[-1]},
+                extensions={"sni_hostname": host},
+            )
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail=f"fetch failed: {exc}") from exc
+        raise HTTPException(status_code=502, detail="could not fetch the image") from exc
     if r.status_code >= 400:
         raise HTTPException(
             status_code=502,
@@ -475,7 +492,7 @@ async def upload_avatar_from_url(
     except HTTPException:
         raise
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status_code=400, detail=f"could not decode image: {exc}") from exc
+        raise HTTPException(status_code=400, detail="could not decode the image") from exc
 
     target = await _resolve_user(user, principal, db)
     if target is None:

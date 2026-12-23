@@ -540,7 +540,7 @@ class CustomerSecretManager(SingletonBase):
                 all_created_secrets.extend(subdirectory_secrets)
         return all_created_secrets
 
-    def execute_command(self, command):
+    def execute_command(self, command, env=None):
         """
         Executes a given command through the shell, printing the output or errors directly.
         
@@ -555,7 +555,7 @@ class CustomerSecretManager(SingletonBase):
         
         try:
             # Execute the command, capture output, and check for errors automatically
-            result = subprocess.run(command, shell=True, capture_output=True, text=True, check=True)
+            result = subprocess.run(command, shell=True, capture_output=True, text=True, check=True, env=env)
             
             # If the command was successful, print the output
             print("Command executed successfully.")
@@ -642,14 +642,15 @@ class CustomerSecretManager(SingletonBase):
             private_key_cmd = (
                 f"openssl genrsa 2048 | "
                 f"openssl pkcs8 -topk8 -v2 des3 -inform PEM "
-                f"-out {private_key_path} -passout pass:{passphrase}"
+                f"-out {private_key_path} -passout env:F2D_SNOWFLAKE_KEY_PASS"
             )
-            self.execute_command(private_key_cmd)
+            key_env = {**os.environ, "F2D_SNOWFLAKE_KEY_PASS": passphrase}
+            self.execute_command(private_key_cmd, env=key_env)
             public_key_cmd = (
                 f"openssl rsa -in {private_key_path} -pubout "
-                f"-out {public_key_path} -passin pass:{passphrase}"
+                f"-out {public_key_path} -passin env:F2D_SNOWFLAKE_KEY_PASS"
             )
-            self.execute_command(public_key_cmd)
+            self.execute_command(public_key_cmd, env=key_env)
             with open(private_key_path, "r") as f:
                 private_key = f.read().strip()
             with open(public_key_path, "r") as f:
