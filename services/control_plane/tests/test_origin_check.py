@@ -46,3 +46,22 @@ def test_bearer_token_and_reads_are_not_checked(client):
 def test_forwarded_host_is_the_console_host(client):
     headers = {**COOKIE, "Origin": "https://data.example.com", "X-Forwarded-Host": "data.example.com"}
     assert client.post("/w", headers=headers).status_code == 200
+
+
+def test_session_cookie_in_a_second_cookie_header_is_seen(client):
+    headers = [("cookie", "theme=dark"), ("cookie", "f2d_access_token=t"), ("origin", "https://evil.example")]
+    assert client.post("/w", headers=headers).status_code == 403
+
+
+def test_plain_http_origin_is_refused(client):
+    assert client.post("/w", headers={**COOKIE, "Origin": "http://console.example.com"}).status_code == 403
+
+
+def test_empty_host_is_refused(client):
+    headers = {**COOKIE, "Origin": "null", "X-Forwarded-Host": ",console.example.com"}
+    assert client.post("/w", headers=headers).status_code == 403
+
+
+def test_empty_forwarded_proto_is_refused(client):
+    headers = {**COOKIE, "Origin": "https://console.example.com", "X-Forwarded-Proto": ",https"}
+    assert client.post("/w", headers=headers).status_code == 403
