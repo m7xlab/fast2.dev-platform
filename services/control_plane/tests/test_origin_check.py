@@ -60,3 +60,8 @@ def test_plain_http_origin_is_refused(client):
 def test_empty_host_is_refused(client):
     headers = {**COOKIE, "Origin": "null", "X-Forwarded-Host": ",console.example.com"}
     assert client.post("/w", headers=headers).status_code == 403
+
+
+def test_empty_forwarded_proto_is_refused(client):
+    headers = {**COOKIE, "Origin": "https://console.example.com", "X-Forwarded-Proto": ",https"}
+    assert client.post("/w", headers=headers).status_code == 403

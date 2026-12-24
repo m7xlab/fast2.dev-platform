@@ -59,7 +59,7 @@ class OriginCheckMiddleware:
         own = (_header(scope, b"x-forwarded-host") or _header(scope, b"host")).split(",")[0].strip().lower()
         own_scheme = (_header(scope, b"x-forwarded-proto") or scope.get("scheme") or "").split(",")[0].strip().lower()
         scheme, host = _origin(source)
-        if not own or not host or host != own or (own_scheme and scheme != own_scheme):
+        if not own or not host or not own_scheme or host != own or scheme != own_scheme:
             logger.warning("origin check: refused %s %s from %s://%s", scope["method"], scope.get("path"), scheme, host)
             await JSONResponse({"detail": "cross-site request refused"}, status_code=403)(scope, receive, send)
             return
