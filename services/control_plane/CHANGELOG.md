@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.5](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.6.4...control-plane-v1.6.5) (2026-12-24)
+
+
+### Bug Fixes
+
+* **control-plane:** read every cookie header and check scheme and empty host in the origin check ([#97](https://github.com/m7xlab/fast2.dev-platform/issues/97)) ([9d016ad](https://github.com/m7xlab/fast2.dev-platform/commit/9d016ade9e83c10dcf28b04c3e4a518bc33cfcf5))
+
 ## [1.6.4](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.6.3...control-plane-v1.6.4) (2026-12-23)
 
 
