@@ -192,9 +192,13 @@ def safe_select(prompt: str, choices: list, default: str | None = None) -> str:
         return _auto(prompt, default if default is not None else choices[0])
     questionary = _get_questionary()
     if questionary is not None:
-        result = questionary.select(prompt, choices=choices).ask()
+        result = questionary.select(
+            prompt, choices=choices,
+            default=default if default in choices else None,
+        ).ask()
         return str(result) if result is not None else ""
-    return click.prompt(prompt, type=click.Choice(choices), show_choices=False)
+    return click.prompt(prompt, type=click.Choice(choices), show_choices=False,
+                        default=default if default in choices else None)
 
 
 def safe_input_long_credential(prompt: str, default: str = "") -> str:
