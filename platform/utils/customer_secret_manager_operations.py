@@ -900,20 +900,31 @@ class CustomerSecretManager(SingletonBase):
             token_b64 = token_proc.stdout.strip()
             root_token = base64.b64decode(token_b64).decode("utf-8").strip()
 
-            # 2b. Build `vault kv put secret/data-infrastructure-service/<svc> k=v ...`
-            # Hardcoded path — independent of customer name. Keeps the
-            # template ExternalSecret references stable across clusters.
+            # 2b. Merge into secret/data-infrastructure-service/<svc>.
+            # ``kv patch`` keeps keys that this run does not carry (an
+            # upgrade has no api_token in state); ``kv put`` only creates
+            # the secret the first time. Token and values go over stdin
+            # so they never appear on a command line.
             vault_path = f"secret/data-infrastructure-service/{service_name}"
-            kv_args = [f"{k}={v}" for k, v in secrets.items()]
+            payload = root_token + "\n" + json.dumps(
+                {k: str(v) for k, v in secrets.items()}
+            )
+            script = (
+                'IFS= read -r VAULT_TOKEN; export VAULT_TOKEN; '
+                'export VAULT_ADDR=http://127.0.0.1:8200; '
+                'data=$(cat); '
+                'if vault kv get "$1" >/dev/null 2>&1; then '
+                'printf %s "$data" | vault kv patch "$1" -; '
+                'else printf %s "$data" | vault kv put "$1" -; fi'
+            )
             exec_cmd = [
-                "kubectl", "exec", "vault-0", "-n", namespace,
+                "kubectl", "exec", "-i", "vault-0", "-n", namespace,
                 "--kubeconfig", kube_config_path,
-                "--", "env", f"VAULT_ADDR=http://127.0.0.1:8200",
-                f"VAULT_TOKEN={root_token}",
-                "vault", "kv", "put", vault_path, *kv_args,
+                "--", "sh", "-c", script, "sh", vault_path,
             ]
             put_proc = subprocess.run(
-                exec_cmd, capture_output=True, text=True, check=True
+                exec_cmd, input=payload, capture_output=True, text=True,
+                check=True,
             )
             logger.info(
                 f"publish_extra_secrets: wrote {len(secrets)} keys into "
