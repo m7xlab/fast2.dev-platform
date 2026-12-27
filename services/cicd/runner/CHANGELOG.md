@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/m7xlab/fast2.dev-platform/compare/cicd-runner-v1.1.0...cicd-runner-v1.1.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **cicd-runner:** build on dbt-workflow-core v1.1.0 so dbt-duckdb is installed ([#99](https://github.com/m7xlab/fast2.dev-platform/issues/99)) ([c73fb15](https://github.com/m7xlab/fast2.dev-platform/commit/c73fb152773971f4297302d4081e98fce511f001))
+
 ## [1.1.0](https://github.com/m7xlab/fast2.dev-platform/compare/cicd-runner-v1.0.1...cicd-runner-v1.1.0) (2026-12-14)
 
 
