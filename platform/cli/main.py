@@ -2645,7 +2645,7 @@ class DeploymentManager:
                 click.echo("📋  Service-level phased control")
                 click.echo(f"    {len(pending_services)} pending infrastructure services.")
                 click.echo("    For each: pick Yes to deploy, Skip, or Abort.")
-                click.echo("    Default answer: Skip — opt in per-service.")
+                click.echo("    Default answer: Yes — choose Skip to leave a service out.")
 
             deployed_count = 0
             failed_count = 0
@@ -2676,7 +2676,7 @@ class DeploymentManager:
                 # Service-level phased gate. In non-phased mode
                 # deploy every service automatically. In phased mode
                 # ask the user per-service (one by one) whether to
-                # deploy. Default: Skip.
+                # deploy. Default: Yes.
                 if is_phased:
                     click.echo(f"\n   🔧 {service_name} (awaiting your decision)")
                     ans = safe_select(
@@ -3186,7 +3186,7 @@ class DeploymentManager:
             click.echo("")
 
             # Service-level phased control (matches infra services).
-            # Phased mode = prompt per-service; default Skip.
+            # Phased mode = prompt per-service; default Yes.
             is_phased = (
                 self.state.config.get("deployment_mode") == "phased"
                 and bool(pending_services)
@@ -3195,7 +3195,7 @@ class DeploymentManager:
                 click.echo("📋  Service-level phased control")
                 click.echo(f"    {len(pending_services)} pending data services.")
                 click.echo("    For each: pick Yes to deploy, Skip, or Abort.")
-                click.echo("    Default answer: Skip — opt in per-service.")
+                click.echo("    Default answer: Yes — choose Skip to leave a service out.")
                 click.echo("")
 
             deployed_count = 0
