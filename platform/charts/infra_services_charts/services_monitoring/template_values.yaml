@@ -588,6 +588,7 @@ datasources:
         access: proxy
         jsonData:
           maxLines: 5000
+          timeout: 300
 {%- if cloud_provider == "gcp" %}
       - name: Google Cloud monitoring
         uid: gcp-monitoring

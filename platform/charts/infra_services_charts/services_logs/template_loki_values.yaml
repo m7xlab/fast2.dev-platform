@@ -13,6 +13,8 @@ loki:
   server:
     grpc_server_max_recv_msg_size: 67108864
     grpc_server_max_send_msg_size: 67108864
+    http_server_read_timeout: 5m
+    http_server_write_timeout: 5m
   commonConfig:
     replication_factor: 1
   schemaConfig:
@@ -47,6 +49,18 @@ loki:
     ingestion_burst_size_mb: {{ size.ingestion_burst_mb }}
     max_query_lookback: {{ size.audit_retention }}
     volume_enabled: true
+    query_timeout: 5m
+    split_queries_by_interval: 6h
+  querier:
+    max_concurrent: 8
+  structuredConfig:
+    query_range:
+      cache_results: true
+      results_cache:
+        cache:
+          embedded_cache:
+            enabled: true
+            max_size_mb: 100
   compactor:
     retention_enabled: true
     delete_request_store: s3

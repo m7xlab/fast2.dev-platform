@@ -147,7 +147,7 @@ services_logs:
     storage: 20Gi
     ingestion_rate_mb: 16
     ingestion_burst_mb: 32
-    cpu_request: 500m
+    cpu_request: "1"
     memory_request: 1Gi
     memory_limit: 4Gi
     alloy_cpu_request: 50m
@@ -159,9 +159,9 @@ services_logs:
     storage: 10Gi
     ingestion_rate_mb: 8
     ingestion_burst_mb: 16
-    cpu_request: 100m
-    memory_request: 256Mi
-    memory_limit: 1Gi
+    cpu_request: 500m
+    memory_request: 512Mi
+    memory_limit: 2Gi
     alloy_cpu_request: 20m
     alloy_memory_request: 64Mi
     alloy_memory_limit: 256Mi
