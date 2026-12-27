@@ -4,6 +4,16 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.7.3](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.2...v1.7.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* **installer:** merge extra secrets into Vault instead of replacing them ([#102](https://github.com/m7xlab/fast2.dev-platform/issues/102)) ([98325d2](https://github.com/m7xlab/fast2.dev-platform/commit/98325d2d2695730a07d3cbb82a2d77a8a72788e1))
+* **installer:** phased service prompt defaults to Yes as intended ([#106](https://github.com/m7xlab/fast2.dev-platform/issues/106)) ([7c7de09](https://github.com/m7xlab/fast2.dev-platform/commit/7c7de09ae6459749a89cbbbc57f3a433218246ec))
+* **monitoring:** let Loki answer multi-day log queries ([#103](https://github.com/m7xlab/fast2.dev-platform/issues/103)) ([61eee52](https://github.com/m7xlab/fast2.dev-platform/commit/61eee52baac0b6ffd2dbed0899a8f318e6b79d87))
+* **object-storage:** give RustFS a writable /tmp so the scanner can save usage data ([#104](https://github.com/m7xlab/fast2.dev-platform/issues/104)) ([faac6d8](https://github.com/m7xlab/fast2.dev-platform/commit/faac6d83f907d0de0af28046dd4bc4b737c267c2))
+
 ## [1.7.2](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.1...v1.7.2) (2026-12-23)
 
 
