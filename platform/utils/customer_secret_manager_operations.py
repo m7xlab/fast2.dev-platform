@@ -913,7 +913,7 @@ class CustomerSecretManager(SingletonBase):
                 'IFS= read -r VAULT_TOKEN; export VAULT_TOKEN; '
                 'export VAULT_ADDR=http://127.0.0.1:8200; '
                 'data=$(cat); '
-                'if vault kv metadata get "$1" >/dev/null 2>&1; then '
+                'if vault kv get "$1" >/dev/null 2>&1; then '
                 'printf %s "$data" | vault kv patch "$1" -; '
                 'else printf %s "$data" | vault kv put "$1" -; fi'
             )
