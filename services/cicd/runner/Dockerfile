@@ -2,7 +2,9 @@
 #  fast2dev-cicd-runner: the single image behind every dbt CI/CD WorkflowTemplate step.
 #  dbt, warehouse adapters, dbt-bouncer, DataHub and gcloud come from dbt-workflow-core.
 ##
-ARG BASE_IMAGE=docker.io/m7xlab/fast2dev-dbt-workflow-core:v1.0.0
+# Keep in step with the dbt-workflow-core version in services.yaml: the adapters
+# (MotherDuck/DuckDB since v1.1.0) come from this base image.
+ARG BASE_IMAGE=docker.io/m7xlab/fast2dev-dbt-workflow-core:v1.1.0
 FROM ${BASE_IMAGE}
 LABEL maintainer=support@fast2.dev
 
@@ -18,7 +20,8 @@ RUN curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/${KUBECTL_VE
 COPY pyproject.toml README.md /opt/fast2dev-ci/
 COPY src /opt/fast2dev-ci/src
 RUN python -m pip install --no-cache-dir /opt/fast2dev-ci \
-  && fast2dev-ci --version
+  && fast2dev-ci --version \
+  && python -c "import dbt.adapters.bigquery, dbt.adapters.snowflake, dbt.adapters.redshift, dbt.adapters.fabric, dbt.adapters.duckdb"
 
 RUN useradd --uid 1000 --create-home --shell /bin/bash ci \
   && mkdir -p /work /tmp/outputs /snowsql/secrets \

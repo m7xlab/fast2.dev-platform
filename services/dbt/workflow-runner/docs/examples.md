@@ -244,7 +244,7 @@ K8S_SECRETS_DBT_PRJ_COMPREHENSIVE:
   POD_NAME: 'dbt-k8s-pod'
   PROJECT_ID: 'my-gcp-project'
   PROJECT_LEVEL: 'production'
-  IMAGE: 'docker.io/m7xlab/fast2dev-dbt-workflow-core:v1.0.0'
+  IMAGE: 'docker.io/m7xlab/fast2dev-dbt-workflow-core:v1.1.0'
   DBT_PROJECT_NAME: 'comprehensive_analytics'
   DBT_PROJECT_DIRECTORY: 'analytics'
   MANIFEST_NAME: 'comprehensive_analytics_manifest'
