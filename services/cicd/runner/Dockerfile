@@ -2,7 +2,7 @@
 #  fast2dev-cicd-runner: the single image behind every dbt CI/CD WorkflowTemplate step.
 #  dbt, warehouse adapters, dbt-bouncer, DataHub and gcloud come from dbt-workflow-core.
 ##
-ARG BASE_IMAGE=docker.io/m7xlab/fast2dev-dbt-workflow-core:v1.0.0
+ARG BASE_IMAGE=docker.io/m7xlab/fast2dev-dbt-workflow-core:v1.1.0
 FROM ${BASE_IMAGE}
 LABEL maintainer=support@fast2.dev
 
