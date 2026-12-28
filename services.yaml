@@ -23,7 +23,7 @@ services:
     description: "fast2.dev installer: deploys the whole data platform to Kubernetes in one run."
     area: installer
     context: .
-    version: v1.7.3
+    version: v1.7.4
     chart: null
     domain: installer
     deps: []
@@ -34,7 +34,7 @@ services:
     image: docker.io/m7xlab/fast2dev-control-plane
     description: "fast2.dev console: one web app for the catalog, data quality, lineage, stats and access."
     area: console
-    version: v1.6.5
+    version: v1.6.6
     chart: platform/charts/data_services_charts/data_control_plane
     domain: console
     deps: []
@@ -107,7 +107,7 @@ services:
     image: docker.io/m7xlab/fast2dev-cicd-runner
     description: "One image for every step of the fast2.dev dbt CI/CD pipelines (branch, pull request, main)."
     area: ci/cd
-    version: v1.1.1
+    version: v1.1.2
     chart: platform/charts/data_services_charts/argo_workflows/workflow_templates
     domain: cicd
     deps: []
@@ -265,7 +265,7 @@ services:
     image: docker.io/m7xlab/fast2dev-analysis-superset
     description: "Apache Superset with database drivers and fast2.dev extras preinstalled for fast startup."
     area: analysis
-    version: v6.1.0-1.1.0
+    version: v6.1.0-1.2.0
     upstream: "6.1.0"
     chart: platform/charts/data_services_charts/data_analysis
     domain: analysis

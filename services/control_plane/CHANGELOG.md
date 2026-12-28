@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.6](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.6.5...control-plane-v1.6.6) (2026-12-28)
+
+
+### Bug Fixes
+
+* **control-plane:** default MotherDuck production schema to the project name ([#108](https://github.com/m7xlab/fast2.dev-platform/issues/108)) ([7747dc6](https://github.com/m7xlab/fast2.dev-platform/commit/7747dc618678b488a1c09780b0a68eae4a4ec6d8))
+* **control-plane:** run in-process dbt step batches one at a time ([#110](https://github.com/m7xlab/fast2.dev-platform/issues/110)) ([371c8eb](https://github.com/m7xlab/fast2.dev-platform/commit/371c8eb1e4dee64df4912dea4f0116a6601da80f))
+
 ## [1.6.5](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.6.4...control-plane-v1.6.5) (2026-12-24)
 
 

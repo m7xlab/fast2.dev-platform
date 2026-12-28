@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.7.4](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.3...v1.7.4) (2026-12-28)
+
+
+### Bug Fixes
+
+* **datahub:** create domains from dbt meta and add create tools to the DataHub MCP ([#107](https://github.com/m7xlab/fast2.dev-platform/issues/107)) ([d280d0f](https://github.com/m7xlab/fast2.dev-platform/commit/d280d0f49b230437ac5ae47d073aafee99e2b450))
+
 ## [1.7.3](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.2...v1.7.3) (2026-12-27)
 
 

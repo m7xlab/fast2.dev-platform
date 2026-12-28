@@ -7,12 +7,12 @@
   "images": {
     "platform": {
       "repository": "docker.io/m7xlab/fast2dev-platform",
-      "tag": "v1.7.3",
+      "tag": "v1.7.4",
       "path": "platform"
     },
     "control-plane": {
       "repository": "docker.io/m7xlab/fast2dev-control-plane",
-      "tag": "v1.6.5",
+      "tag": "v1.6.6",
       "path": "services/control_plane"
     },
     "console-idp": {
@@ -42,7 +42,7 @@
     },
     "cicd-runner": {
       "repository": "docker.io/m7xlab/fast2dev-cicd-runner",
-      "tag": "v1.1.1",
+      "tag": "v1.1.2",
       "path": "services/cicd/runner"
     },
     "replication-monitoring": {
@@ -112,7 +112,7 @@
     },
     "analysis-superset": {
       "repository": "docker.io/m7xlab/fast2dev-analysis-superset",
-      "tag": "v6.1.0-1.1.0",
+      "tag": "v6.1.0-1.2.0",
       "path": "services/analysis/superset"
     },
     "analysis-metabase": {
