@@ -1,5 +1,5 @@
 {
-  ".": "1.7.8",
+  ".": "1.7.9",
   "platform/charts/data_services_charts/data_orchestration/airflow-cleanup": "1.0.0",
   "platform/charts/data_services_charts/data_replication/airbyte-cleanup": "1.0.0",
   "services/analysis/import": "1.1.1",
@@ -8,7 +8,7 @@
   "services/analysis/metabase": "1.1.1",
   "services/cicd/runner": "1.1.4",
   "services/console/idp": "1.0.2",
-  "services/control_plane": "1.6.7",
+  "services/control_plane": "1.6.8",
   "services/dbt/api-server": "1.1.1",
   "services/dbt/service-controller": "1.1.1",
   "services/dbt/workflow-core": "1.1.1",

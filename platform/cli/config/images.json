@@ -7,12 +7,12 @@
   "images": {
     "platform": {
       "repository": "docker.io/m7xlab/fast2dev-platform",
-      "tag": "v1.7.8",
+      "tag": "v1.7.9",
       "path": "platform"
     },
     "control-plane": {
       "repository": "docker.io/m7xlab/fast2dev-control-plane",
-      "tag": "v1.6.7",
+      "tag": "v1.6.8",
       "path": "services/control_plane"
     },
     "console-idp": {
