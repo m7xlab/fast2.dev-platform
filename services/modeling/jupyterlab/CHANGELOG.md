@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2](https://github.com/m7xlab/fast2.dev-platform/compare/modeling-jupyterlab-v1.1.1...modeling-jupyterlab-v1.1.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **cicd-runner:** build on dbt-workflow-core v1.1.1 ([#116](https://github.com/m7xlab/fast2.dev-platform/issues/116)) ([c4ceeec](https://github.com/m7xlab/fast2.dev-platform/commit/c4ceeec33d2785addd7388e177593245887f307b))
+
 ## [1.1.1](https://github.com/m7xlab/fast2.dev-platform/compare/modeling-jupyterlab-v1.1.0...modeling-jupyterlab-v1.1.1) (2026-12-28)
 
 
