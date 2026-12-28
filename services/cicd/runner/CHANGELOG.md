@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2](https://github.com/m7xlab/fast2.dev-platform/compare/cicd-runner-v1.1.1...cicd-runner-v1.1.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **datahub:** create domains from dbt meta and add create tools to the DataHub MCP ([#107](https://github.com/m7xlab/fast2.dev-platform/issues/107)) ([d280d0f](https://github.com/m7xlab/fast2.dev-platform/commit/d280d0f49b230437ac5ae47d073aafee99e2b450))
+
 ## [1.1.1](https://github.com/m7xlab/fast2.dev-platform/compare/cicd-runner-v1.1.0...cicd-runner-v1.1.1) (2026-12-27)
 
 
