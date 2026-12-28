@@ -42,15 +42,15 @@ snowflake = ["dbt-snowflake==1.12.5"]
 redshift = ["dbt-redshift==1.11.1"]
 fabric = ["dbt-fabric==1.11.1"]
 postgres = ["dbt-postgres==1.11.0"]
-motherduck = ["dbt-duckdb==1.11.1", "duckdb==1.5.5"]
+motherduck = ["dbt-duckdb==1.12.0", "duckdb==2.0.1"]
 all = [
     "dbt-bigquery==1.12.0",
     "dbt-snowflake==1.12.5",
     "dbt-redshift==1.11.1",
     "dbt-fabric==1.11.1",
     "dbt-postgres==1.11.0",
-    "dbt-duckdb==1.11.1",
-    "duckdb==1.5.5",
+    "dbt-duckdb==1.12.0",
+    "duckdb==2.0.1",
 ]
 dev = [
     "pytest>=8.3",

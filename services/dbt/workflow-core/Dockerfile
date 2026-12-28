@@ -42,7 +42,7 @@ RUN python -m pip install --upgrade pip setuptools wheel \
   && yamllint --version \
   && datahub version
 
-ARG DBT_V2_VERSION=2.0.12
+ARG DBT_V2_VERSION=2.0.15
 RUN curl -fsSL https://public.cdn.getdbt.com/fs/install/install.sh \
     | sh -s -- --version "${DBT_V2_VERSION}" --prefix /opt/dbt-v2 \
   && ln -s /opt/dbt-v2/bin/dbt /usr/local/bin/dbtf \

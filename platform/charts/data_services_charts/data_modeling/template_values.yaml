@@ -190,7 +190,7 @@ hub:
 {%- raw %}
   image:
     name: quay.io/jupyterhub/k8s-hub
-    tag: "4.4.5"
+    tag: "4.5.0"
     pullPolicy:
     pullSecrets: []
   resources:
@@ -449,7 +449,7 @@ proxy:
         type: "RuntimeDefault"
     image:
       name: quay.io/jupyterhub/k8s-secret-sync
-      tag: "4.4.5"
+      tag: "4.5.0"
       pullPolicy:
       pullSecrets: []
     resources: {}
@@ -489,7 +489,7 @@ singleuser:
   networkTools:
     image:
       name: quay.io/jupyterhub/k8s-network-tools
-      tag: "4.4.5"
+      tag: "4.5.0"
       pullPolicy:
       pullSecrets: []
     resources: {}
@@ -1080,7 +1080,7 @@ prePuller:
     # image and the configuration below relates to the hook-image-awaiter Job
     image:
       name: quay.io/jupyterhub/k8s-image-awaiter
-      tag: "4.4.5"
+      tag: "4.5.0"
       pullPolicy:
       pullSecrets: []
     containerSecurityContext:

@@ -134,8 +134,8 @@ class DataGovernanceDeployer:
         self.dns_provider = dns_provider
 
         # OpenSearch
-        self.data_governance_opensearch_chart_version = opensearch_chart_version if opensearch_chart_version else "3.10.0"
-        self.data_governance_opensearch_app_version = opensearch_app_version if opensearch_app_version else "3.10.0"
+        self.data_governance_opensearch_chart_version = opensearch_chart_version if opensearch_chart_version else "3.11.0"
+        self.data_governance_opensearch_app_version = opensearch_app_version if opensearch_app_version else "3.10.1"
         self.data_governance_opensearch_deployment_name = "data-governance-opensearch"
         self.data_governance_opensearch_chart_repo_name = "opensearch"
         self.data_governance_opensearch_chart_name = "opensearch/opensearch"

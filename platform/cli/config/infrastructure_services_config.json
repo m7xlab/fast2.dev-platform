@@ -2,8 +2,8 @@
   "infrastructure_services": {
     "1.0_secret_operator": {
       "name": "Secret Operator",
-      "chart_version": "2.15.0",
-      "hc_vault_chart_version": "0.34.1",
+      "chart_version": "3.0.0",
+      "hc_vault_chart_version": "0.35.0",
       "namespace": "vault",
       "required_params": [
         "customer",
@@ -13,7 +13,7 @@
     },
     "2.0_cert_manager": {
       "name": "Cert Manager",
-      "chart_version": "v1.21.3",
+      "chart_version": "v1.22.0",
       "pdns_webhook_chart_version": "3.2.6",
       "namespace": "cert-manager",
       "required_params": [
@@ -42,7 +42,7 @@
     },
     "4.0_traefik_lb": {
       "name": "Traefik Load Balancer",
-      "chart_version": "43.0.0",
+      "chart_version": "43.4.0",
       "namespace": "traefik-ingress",
       "required_params": [
         "customer",
@@ -70,7 +70,7 @@
     },
     "6.0_services_metrics": {
       "name": "Services Metrics",
-      "chart_version": "31.0.0",
+      "chart_version": "31.3.3",
       "namespace": "monitoring",
       "required_params": [
         "customer",
@@ -84,7 +84,7 @@
     },
     "7.0_services_monitoring": {
       "name": "Services Monitoring",
-      "chart_version": "14.6.1",
+      "chart_version": "15.7.0",
       "namespace": "monitoring",
       "required_params": [
         "user_email",
@@ -112,7 +112,7 @@
     },
     "9.0_idp_sso_manager": {
       "name": "IDP SSO Manager",
-      "chart_version": "0.22.4",
+      "chart_version": "0.24.4",
       "image_tag": "v26.8.4-1.0.2",
       "namespace": "sso-keycloak",
       "required_params": [
@@ -126,7 +126,7 @@
     },
     "10.0_cluster_pvc_autoscaller": {
       "name": "Cluster PVC Autoscaler",
-      "chart_version": "0.21.0",
+      "chart_version": "0.22.0",
       "namespace": "pvc-autoscaler",
       "required_params": [
         "customer",

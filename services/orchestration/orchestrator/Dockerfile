@@ -6,7 +6,7 @@
 # Top level build args
 ARG build_for=linux/amd64
 # v1.35.3 uses Go 1.25.7 which contains the fix for CVE-2025-68121 (stdlib crypto/tls)
-ARG KUBECTL_VERSION=v1.35.3
+ARG KUBECTL_VERSION=v1.38.0
 
 ##
 # Pull Google Cloud SDK from the official image.

@@ -8,7 +8,7 @@ ARG BASE_IMAGE=docker.io/m7xlab/fast2dev-dbt-workflow-core:v1.1.0
 FROM ${BASE_IMAGE}
 LABEL maintainer=support@fast2.dev
 
-ARG KUBECTL_VERSION=v1.33.13
+ARG KUBECTL_VERSION=v1.38.0
 ARG YQ_VERSION=v4.54.3
 ARG TARGETARCH=amd64
 

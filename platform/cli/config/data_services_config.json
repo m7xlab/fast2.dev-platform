@@ -2,7 +2,7 @@
   "data_services": {
     "1.0_cicd_workload_runner": {
       "name": "CICD Workload Runner",
-      "chart_version": "0.95.0",
+      "chart_version": "0.96.0",
       "namespace": "data-cicd-runners",
       "required_params": [
         "customer",
@@ -19,13 +19,13 @@
           "chart_version": "0.23.7"
         },
         "gitlab": {
-          "chart_version": "0.95.0"
+          "chart_version": "0.96.0"
         }
       }
     },
     "2.0_object_storage_operator": {
       "name": "Object Storage",
-      "chart_version": "1.0.7",
+      "chart_version": "1.1.0",
       "namespace": "global-object-storage",
       "required_params": [
         "customer",
@@ -39,8 +39,8 @@
     },
     "2.5_services_logs": {
       "name": "Services Logs",
-      "chart_version": "21.6.4",
-      "alloy_chart_version": "1.16.0",
+      "chart_version": "22.8.0",
+      "alloy_chart_version": "1.17.0",
       "namespace": "monitoring",
       "required_params": [
         "customer",
@@ -53,7 +53,7 @@
     },
     "3.0_data_cicd_workflows": {
       "name": "Argo Workflows",
-      "chart_version": "2.0.19",
+      "chart_version": "2.0.23",
       "app_version": "v4.1.8",
       "namespace": "data-cicd-workflows",
       "templates_chart": "charts/data_services_charts/argo_workflows/workflow_templates",
@@ -69,8 +69,8 @@
     },
     "4.0_data_replication": {
       "name": "Data Replication",
-      "chart_version": "2.6.0",
-      "app_version": "2.6.0",
+      "chart_version": "2.6.1",
+      "app_version": "2.6.1",
       "namespace": "data-replication",
       "required_params": [
         "customer",
@@ -105,7 +105,7 @@
       "name": "Data Orchestration",
       "chart_version": "1.22.0",
       "app_version": "v3.4.0",
-      "image_tag": "v3.4.0-1.1.0",
+      "image_tag": "v3.4.1-1.1.0",
       "namespace": "data-orchestration",
       "required_params": [
         "customer",
@@ -119,7 +119,7 @@
     },
     "6.0_data_modeling": {
       "name": "Data Modeling",
-      "chart_version": "4.4.5",
+      "chart_version": "4.5.0",
       "namespace": "data-modeling",
       "required_params": [
         "customer",
@@ -131,15 +131,15 @@
       ],
       "image_versions": {
         "code_server_image": "docker.io/m7xlab/fast2dev-modeling-code-server:v4.151.0-1.3.0",
-        "jupyterlab_image": "docker.io/m7xlab/fast2dev-modeling-jupyterlab:v2026-11-16-1.1.0"
+        "jupyterlab_image": "docker.io/m7xlab/fast2dev-modeling-jupyterlab:v2026-11-30-1.1.0"
       }
     },
     "7.0_data_governance": {
       "name": "Data Governance",
-      "opensearch_chart_version": "3.10.0",
+      "opensearch_chart_version": "3.11.0",
       "prerequest_chart_version": "0.3.1",
-      "chart_version": "1.1.12",
-      "app_version": "v1.9.1",
+      "chart_version": "1.1.16",
+      "app_version": "v1.10.0",
       "namespace": "data-governance",
       "required_params": [
         "customer",
@@ -150,7 +150,7 @@
         "vault_secrets",
         "project_id"
       ],
-      "opensearch_app_version": "3.10.0"
+      "opensearch_app_version": "3.10.1"
     },
     "8.0_data_analysis": {
       "name": "Data Analysis",
@@ -169,16 +169,16 @@
       ],
       "bi_systems": {
         "superset": {
-          "chart_version": "0.22.8",
+          "chart_version": "0.23.1",
           "app_version": "6.1.0"
         },
         "lightdash": {
-          "chart_version": "2.16.2060",
-          "app_version": "3.438.0"
+          "chart_version": "2.16.2289",
+          "app_version": "3.556.1"
         },
         "metabase": {
           "chart_version": "2.27.8",
-          "app_version": "v0.65.6"
+          "app_version": "v0.66.3"
         }
       }
     },
@@ -200,9 +200,9 @@
     "13.0_data_mcp_hub": {
       "name": "MCP Hub",
       "chart_version": "1.0.0",
-      "app_version": "1.7.0",
-      "grafana_mcp_version": "2.4.0",
-      "kubernetes_mcp_version": "v0.1.3",
+      "app_version": "1.8.1",
+      "grafana_mcp_version": "2.10.0",
+      "kubernetes_mcp_version": "v0.2.0",
       "airbyte_mcp_version": "v1.0.1",
       "namespace": "data-mcp-hub",
       "required_params": [

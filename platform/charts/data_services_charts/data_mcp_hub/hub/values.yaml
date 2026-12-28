@@ -4,7 +4,7 @@ fullnameOverride: ""
 gateway:
   image:
     repository: ghcr.io/agentgateway/agentgateway
-    tag: v1.7.0
+    tag: v1.8.1
     pullPolicy: IfNotPresent
   replicas: 1
   port: 3000
@@ -30,7 +30,7 @@ grafana:
   enabled: false
   image:
     repository: docker.io/grafana/mcp-grafana
-    tag: 2.4.0
+    tag: 2.10.0
     pullPolicy: IfNotPresent
   url: ""
   port: 8000
@@ -54,7 +54,7 @@ kubernetes:
   enabled: false
   image:
     repository: quay.io/containers/kubernetes_mcp_server
-    tag: v0.1.3
+    tag: v0.2.0
     pullPolicy: IfNotPresent
   port: 8080
   clusterRole: view

@@ -131,16 +131,16 @@ RUN curl -fsSLO https://sfc-repo.snowflakecomputing.com/snowsql/bootstrap/1.5/li
      bash snowsql-${SNOWSQL_VERSION}-linux_x86_64.bash \
   && rm snowsql-${SNOWSQL_VERSION}-linux_x86_64.bash
 
-ARG DUCKDB_VERSION=1.5.5
-ARG DUCKDB_CLI_SHA256_AMD64=08c0ca117111fcede14239d0093792352befdc174218c344d232c13279643d05
-ARG DUCKDB_CLI_SHA256_ARM64=02163197027a42149147364d31fa67cac82108517a4be43304a1cc226eaef07a
+ARG DUCKDB_VERSION=2.0.1
+ARG DUCKDB_CLI_SHA256_AMD64=b676268be4d39e4e41a904442c9796c9914e645cc085c7505f048f2c992b5eca
+ARG DUCKDB_CLI_SHA256_ARM64=84e37891fcc45c887e30220f51a4914995cd8174139e87f8efd311ac83c956a7
 ARG TARGETARCH=amd64
-RUN curl -fsSL -o /tmp/duckdb_cli.zip https://github.com/duckdb/duckdb/releases/download/v${DUCKDB_VERSION}/duckdb_cli-linux-${TARGETARCH}.zip \
+RUN curl -fsSL -o /tmp/duckdb_cli.tar.gz https://github.com/duckdb/duckdb/releases/download/v${DUCKDB_VERSION}/duckdb-cli-linux-${TARGETARCH}.tar.gz \
   && if [ "${TARGETARCH}" = "arm64" ]; then sum="${DUCKDB_CLI_SHA256_ARM64}"; else sum="${DUCKDB_CLI_SHA256_AMD64}"; fi \
-  && echo "${sum}  /tmp/duckdb_cli.zip" | sha256sum -c - \
-  && unzip -o /tmp/duckdb_cli.zip -d /usr/local/bin \
+  && echo "${sum}  /tmp/duckdb_cli.tar.gz" | sha256sum -c - \
+  && tar -xzf /tmp/duckdb_cli.tar.gz -C /usr/local/bin duckdb \
   && chmod 755 /usr/local/bin/duckdb \
-  && rm /tmp/duckdb_cli.zip \
+  && rm /tmp/duckdb_cli.tar.gz \
   && duckdb --version | grep -q "v${DUCKDB_VERSION}" \
   && duckdb -c "SET extension_directory='/opt/duckdb/extensions'; INSTALL motherduck; LOAD motherduck;" \
   && chmod -R a+rX /opt/duckdb
@@ -150,7 +150,7 @@ RUN curl -fsSL https://public.cdn.getdbt.com/dbt-wizard/install/install-wizard.s
     | sh -s -- --to /usr/local/bin --version "${DBT_WIZARD_VERSION}" \
  && command -v wizard && wizard --version || true
 
-ARG DBT_V2_VERSION=2.0.12
+ARG DBT_V2_VERSION=2.0.15
 RUN curl -fsSL https://public.cdn.getdbt.com/fs/install/install.sh \
     | sh -s -- --version "${DBT_V2_VERSION}" --prefix /opt/dbt-v2 \
   && ln -s /opt/dbt-v2/bin/dbt /usr/local/bin/dbtf \
