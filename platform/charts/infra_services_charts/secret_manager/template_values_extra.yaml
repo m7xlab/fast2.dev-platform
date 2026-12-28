@@ -23,7 +23,7 @@ spec:
           serviceAccountName: vault-operator
           containers:
             - name: vault-operator
-              image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.0
+              image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.1
               command: ["/bin/bash", "-c"]
               args:
                 - |
@@ -217,7 +217,7 @@ spec:
       serviceAccountName: vault-operator
       containers:
         - name: vault-auth-config
-          image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.0
+          image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.1
           command: ["/bin/bash", "-c"]
           args:
             - |
@@ -355,7 +355,7 @@ spec:
       serviceAccountName: vault-populator
       initContainers:
         - name: wait-for-auth
-          image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.0
+          image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.1
           command: ["/bin/bash", "-c"]
           args:
             - |
@@ -647,7 +647,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: vault-oidc-config
-          image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.0
+          image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.1
           command: ["/bin/bash", "-c"]
           args:
             - |

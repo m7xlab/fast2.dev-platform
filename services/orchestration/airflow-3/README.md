@@ -20,7 +20,7 @@ Airflow 3 image for the Fast2.dev data-orchestration Helm release. Forks
 ./build.sh
 ```
 
-Builds and pushes `docker.io/m7xlab/fast2dev-orchestration-airflow:v3.4.1-1.1.0`
+Builds and pushes `docker.io/m7xlab/fast2dev-orchestration-airflow:v3.4.1-1.1.1`
 for `linux/arm64`.
 
 ## Layer order (from `docker history`)

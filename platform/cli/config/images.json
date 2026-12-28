@@ -7,12 +7,12 @@
   "images": {
     "platform": {
       "repository": "docker.io/m7xlab/fast2dev-platform",
-      "tag": "v1.7.5",
+      "tag": "v1.7.6",
       "path": "platform"
     },
     "control-plane": {
       "repository": "docker.io/m7xlab/fast2dev-control-plane",
-      "tag": "v1.6.6",
+      "tag": "v1.6.7",
       "path": "services/control_plane"
     },
     "console-idp": {
@@ -22,27 +22,27 @@
     },
     "dbt-api-server": {
       "repository": "docker.io/m7xlab/fast2dev-dbt-api-server",
-      "tag": "v1.1.0",
+      "tag": "v1.1.1",
       "path": "services/dbt/api-server"
     },
     "dbt-controller": {
       "repository": "docker.io/m7xlab/fast2dev-dbt-controller",
-      "tag": "v1.1.0",
+      "tag": "v1.1.1",
       "path": "services/dbt/service-controller"
     },
     "dbt-workflow-core": {
       "repository": "docker.io/m7xlab/fast2dev-dbt-workflow-core",
-      "tag": "v1.1.0",
+      "tag": "v1.1.1",
       "path": "services/dbt/workflow-core"
     },
     "k8s-toolbox": {
       "repository": "docker.io/m7xlab/fast2dev-k8s-toolbox",
-      "tag": "v1.0.0",
+      "tag": "v1.0.1",
       "path": "services/platform/k8s-toolbox"
     },
     "cicd-runner": {
       "repository": "docker.io/m7xlab/fast2dev-cicd-runner",
-      "tag": "v1.1.2",
+      "tag": "v1.1.3",
       "path": "services/cicd/runner"
     },
     "replication-monitoring": {
@@ -52,7 +52,7 @@
     },
     "replication-destinations": {
       "repository": "docker.io/m7xlab/fast2dev-replication-destinations",
-      "tag": "v1.1.0",
+      "tag": "v1.1.1",
       "path": "services/replication/destinations-job"
     },
     "airbyte-metrics-fast2dev-ddp": {
@@ -82,7 +82,7 @@
     },
     "orchestration-airflow": {
       "repository": "docker.io/m7xlab/fast2dev-orchestration-airflow",
-      "tag": "v3.4.1-1.1.0",
+      "tag": "v3.4.1-1.1.1",
       "path": "services/orchestration/airflow-3"
     },
     "airflow-cleanup": {
@@ -92,32 +92,32 @@
     },
     "orchestrator": {
       "repository": "docker.io/m7xlab/fast2dev-orchestrator",
-      "tag": "v1.0.1",
+      "tag": "v1.0.2",
       "path": "services/orchestration/orchestrator"
     },
     "modeling-code-server": {
       "repository": "docker.io/m7xlab/fast2dev-modeling-code-server",
-      "tag": "v4.151.0-1.3.0",
+      "tag": "v4.151.0-1.3.1",
       "path": "services/modeling/code-server"
     },
     "modeling-jupyterlab": {
       "repository": "docker.io/m7xlab/fast2dev-modeling-jupyterlab",
-      "tag": "v2026-11-30-1.1.0",
+      "tag": "v2026-11-30-1.1.1",
       "path": "services/modeling/jupyterlab"
     },
     "analysis-import": {
       "repository": "docker.io/m7xlab/fast2dev-analysis-import",
-      "tag": "v1.1.0",
+      "tag": "v1.1.1",
       "path": "services/analysis/import"
     },
     "analysis-superset": {
       "repository": "docker.io/m7xlab/fast2dev-analysis-superset",
-      "tag": "v6.1.0-1.2.0",
+      "tag": "v6.1.0-1.2.1",
       "path": "services/analysis/superset"
     },
     "analysis-metabase": {
       "repository": "docker.io/m7xlab/fast2dev-analysis-metabase",
-      "tag": "v0.66.3-1.1.0",
+      "tag": "v0.66.3-1.1.1",
       "path": "services/analysis/metabase"
     },
     "lightdash-init-job": {
