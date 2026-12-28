@@ -389,6 +389,34 @@ async def cicd(ctx: Ctx) -> Payload:
     )
 
 
+TIMELINE_SECONDS = 24 * 3600
+
+
+def ago(seconds: float) -> str:
+    minutes = max(int(seconds // 60), 0)
+    if minutes < 60:
+        return f"{minutes} min ago" if minutes else "just now"
+    return f"{minutes // 60} h ago"
+
+
+async def sync_events(ctx: Ctx, start: float, end: float) -> dict[str, list[dict[str, Any]]]:
+    """Finished syncs per connection in [start, end]: each new last-success timestamp is one
+    successful sync at that time; each rise of the daily failure count is one failed sync."""
+    ok_rows = await ctx.prom.query_range(
+        "max by (connection_id) (airbyte_connection_last_success_timestamp_seconds)", start, end, "300")
+    failed_rows = await ctx.prom.query_range(
+        "sum by (connection_id) (airbyte_daily_failed)", start, end, "300")
+    out: dict[str, list[dict[str, Any]]] = {}
+    for m, points in ok_rows:
+        seen = {v for _, v in points if start < v <= end}
+        out.setdefault(m.get("connection_id", ""), []).extend({"at": v, "state": "ok"} for v in sorted(seen))
+    for m, points in failed_rows:
+        for (_, before), (t, after) in zip(points, points[1:]):
+            if after > before:
+                out.setdefault(m.get("connection_id", ""), []).append({"at": t, "state": "failed"})
+    return out
+
+
 async def flow(ctx: Ctx) -> Payload:
     r = await ctx.prom.query_many({
         "pipes": "max by (pipeline, desired_state, job_status, source, sink) (fast2dev_streaming_pipeline_info)",
@@ -422,14 +450,24 @@ async def flow(ctx: Ctx) -> Payload:
     today = {m.get("connection_id"): v for m, v in r["today_bytes"]}
     failed = {m.get("connection_id") for m, _ in r["failed_today"]}
     running = {m.get("connection_id") for m, _ in r["running"]}
+    end = ctx.now.timestamp()
+    start = end - TIMELINE_SECONDS
+    events = await sync_events(ctx, start, end)
     for m, v in sorted(r["month_bytes"], key=lambda x: -x[1]):
         cid = m.get("connection_id")
-        label, dest = names.get(cid, (cid, ""))
+        label, dest = names.get(cid) or ("Removed connection", "")
+        kind = "Replication" if cid in names else f"Replication · {str(cid)[:8]}"
         state = "failed" if cid in failed else "flowing" if cid in running else "idle"
-        rate = {"flowing": "syncing now", "failed": "failed today"}.get(state, "waiting for next sync")
-        lanes_.append(lane(label, "Replication", dest or "warehouse", rate, state,
+        marks = list(events.get(cid, []))
+        if state == "flowing":
+            marks.append({"at": end, "state": "running"})
+        last_ok = max((e["at"] for e in marks if e["state"] == "ok"), default=None)
+        rate = ("syncing now" if state == "flowing" else "failed today" if state == "failed"
+                else f"last sync {ago(end - last_ok)}" if last_ok else "no sync in 24 h")
+        lanes_.append(lane(label, kind, dest or "warehouse", rate, state,
                            0.6 if state == "flowing" else 0.12 if state == "idle" else 0))
         lanes_[-1]["bytes_today"] = today.get(cid, 0)
+        lanes_[-1]["timeline"] = {"start": start, "end": end, "events": sorted(marks, key=lambda e: e["at"])}
     lanes_.sort(key=lambda l: LANE_ORDER.get(l["state"], len(LANE_ORDER)))
     live_rate = sum(rates.values())
     status = "bad" if any(l["state"] == "failed" for l in lanes_) else "ok" if lanes_ else "unknown"

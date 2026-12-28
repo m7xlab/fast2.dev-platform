@@ -22,6 +22,11 @@ class FakeProm:
         self.seen.append(expr)
         return self.results.get("_single", [])
 
+    async def query_range(self, expr, start, end, step="1d"):
+        self.seen.append(expr)
+        key = "range_ok" if "last_success" in expr else "range_failed" if "daily_failed" in expr else "_range"
+        return self.results.get(key, [])
+
 
 def run(tile_id, results):
     prom = FakeProm(results)
@@ -156,3 +161,32 @@ def test_replication_leaders_rows_are_tagged_by_ranking():
         "bytes": [({"connection_id": "x"}, 5e6)],
     })
     assert [(r["hint"], r["unit"]) for r in data["rows"]] == [("slowest", "seconds"), ("largest", "bytes")]
+
+
+def test_replication_lanes_show_each_sync_of_the_last_24_hours():
+    end = NOW.timestamp()
+    data, _ = run("flow", {
+        "names": [({"connection_id": "x", "connection_name": "Shop", "destination_name": "MotherDuck"}, 1)],
+        "month_bytes": [({"connection_id": "x"}, 5e6), ({"connection_id": "gone"}, 1e6)],
+        "range_ok": [({"connection_id": "x"}, [(end - 7200, end - 30 * 3600), (end - 3600, end - 5400),
+                                              (end - 300, end - 5400), (end, end - 600)])],
+        "range_failed": [({"connection_id": "x"}, [(end - 4000, 0.0), (end - 3700, 1.0), (end, 1.0)])],
+    })
+    lanes = {l["label"]: l for l in data["lanes"]}
+    shop = lanes["Shop"]
+    assert shop["timeline"]["end"] - shop["timeline"]["start"] == 24 * 3600
+    assert shop["timeline"]["events"] == [
+        {"at": end - 5400, "state": "ok"}, {"at": end - 3700, "state": "failed"}, {"at": end - 600, "state": "ok"}]
+    assert shop["rate"] == "last sync 10 min ago"
+    removed = lanes["Removed connection"]
+    assert removed["kind"] == "Replication · gone" and removed["rate"] == "no sync in 24 h"
+
+
+def test_running_sync_is_a_dot_at_now():
+    data, _ = run("flow", {
+        "names": [({"connection_id": "x", "connection_name": "Shop"}, 1)],
+        "month_bytes": [({"connection_id": "x"}, 5e6)],
+        "running": [({"connection_id": "x"}, 1)],
+    })
+    events = data["lanes"][0]["timeline"]["events"]
+    assert events == [{"at": NOW.timestamp(), "state": "running"}] and data["lanes"][0]["rate"] == "syncing now"

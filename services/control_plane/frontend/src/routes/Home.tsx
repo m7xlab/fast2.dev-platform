@@ -62,6 +62,33 @@ interface Lane {
   rate: string;
   state: "flowing" | "idle" | "stopped" | "failed";
   speed: number;
+  timeline?: { start: number; end: number; events: { at: number; state: "ok" | "failed" | "running" }[] };
+}
+
+const MARK: Record<"ok" | "failed" | "running", string> = {
+  ok: "bg-emerald-600/80",
+  failed: "bg-destructive",
+  running: "bg-sky-500 f2-ping",
+};
+
+function Timeline({ t }: { t: NonNullable<Lane["timeline"]> }) {
+  const span = Math.max(t.end - t.start, 1);
+  const hours = [18, 12, 6];
+  return (
+    <div className="relative h-[30px] rounded-full border border-border/70">
+      {hours.map((h) => (
+        <span key={h} className="absolute top-1 bottom-1 w-px bg-border/60" style={{ left: `${100 - (h * 3600 * 100) / span}%` }} />
+      ))}
+      {t.events.map((e, i) => (
+        <span
+          key={i}
+          title={`${e.state === "ok" ? "Synced" : e.state === "failed" ? "Failed" : "Running"} · ${new Date(e.at * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}`}
+          className={cn("absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full", MARK[e.state])}
+          style={{ left: `${Math.min(Math.max(((e.at - t.start) * 100) / span, 1.5), 98.5)}%` }}
+        />
+      ))}
+    </div>
+  );
 }
 
 interface TileData {
@@ -513,7 +540,7 @@ function FlowBody({ d, t }: { d: TileData; t: number }) {
   return (
     <>
       <div className="mt-1 flex flex-wrap items-end justify-between gap-4">
-        <p className="text-[13px] text-muted-foreground">Each dot is data moving right now. Red lanes are stuck.</p>
+        <p className="text-[13px] text-muted-foreground">Replication: each dot is a sync in the last 24 hours. Streaming: dots move while rows flow.</p>
         <div className="flex flex-wrap gap-6">
           {d.stats.map((s) => (
             <div key={s.label} className="flex flex-col">
@@ -534,6 +561,7 @@ function FlowBody({ d, t }: { d: TileData; t: number }) {
                 <div className="truncate text-[13px] font-semibold" title={l.label}>{l.label}</div>
                 <div className="truncate text-[11px] text-muted-foreground">{l.kind}</div>
               </div>
+              {l.timeline ? <Timeline t={l.timeline} /> : (
               <div className={cn("relative h-[30px] overflow-hidden rounded-full border", style.track)}>
                 {l.state === "flowing" && <div className="f2-shine" />}
                 {Array.from({ length: style.dots }).map((_, i) => (
@@ -546,7 +574,7 @@ function FlowBody({ d, t }: { d: TileData; t: number }) {
                 {l.state === "failed" && (
                   <span className="f2-ping absolute left-1/2 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-destructive" />
                 )}
-              </div>
+              </div>)}
               <div className="col-span-2 flex justify-between gap-2 sm:col-span-1 sm:flex-col sm:text-right">
                 <span className={cn("text-[13px] font-semibold tabular-nums", style.text)}>{l.rate}</span>
                 <span className="text-[11px] text-muted-foreground">→ {l.dest}</span>
@@ -556,6 +584,15 @@ function FlowBody({ d, t }: { d: TileData; t: number }) {
         })}
         {!(d.lanes ?? []).length && <p className="text-[13px] text-muted-foreground">No pipelines or syncs this month yet.</p>}
       </div>
+      {(d.lanes ?? []).some((l) => l.timeline) && (
+        <div className="mt-2 hidden grid-cols-[minmax(120px,200px)_1fr_minmax(96px,150px)] gap-4 sm:grid">
+          <span />
+          <div className="flex justify-between text-[11px] text-muted-foreground tabular-nums">
+            <span>24 h ago</span><span>18 h</span><span>12 h</span><span>6 h</span><span>now</span>
+          </div>
+          <span />
+        </div>
+      )}
       <ExpandBar x={x} noun="lanes" />
     </>
   );
