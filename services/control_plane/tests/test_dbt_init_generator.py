@@ -141,9 +141,9 @@ def test_motherduck_profile_renders_three_duckdb_outputs():
     assert "dialect = duckdb" in rendered[".sqlfluff"]
 
 
-def test_motherduck_profile_schema_defaults_to_main():
+def test_motherduck_profile_schema_defaults_to_project_name():
     rendered = _render_motherduck(motherduck_database="analytics")
-    assert yaml.safe_load(rendered["profiles.yml"])["sales"]["outputs"]["sa"]["schema"] == "main"
+    assert yaml.safe_load(rendered["profiles.yml"])["sales"]["outputs"]["sa"]["schema"] == "sales"
 
 
 def test_motherduck_secrets_fill_database_but_never_the_token():
