@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       mode:
-        description: "pr: build and scan, no push · lab: push only :dev-<sha> to Docker Hub · dev: push :dev tags · release: push the version tag and :latest"
+        description: "pr: build and scan, no push · lab: push only :dev-<sha> · dev: push :dev tags · release: push the version tag and :latest"
         required: true
         type: string
     secrets:
@@ -59,7 +59,7 @@ jobs:
           short="${GITHUB_SHA::7}"
           case "$MODE" in
             pr)      tags="scan/${{ matrix.image }}:${short}" ;;
-            lab)     tags="${DOCKERHUB_IMAGE}:dev-${short}" ;;
+            lab)     tags="${DOCKERHUB_IMAGE}:dev-${short},${GHCR_IMAGE}:dev-${short}" ;;
             dev)     tags="${DOCKERHUB_IMAGE}:dev,${DOCKERHUB_IMAGE}:dev-${short},${GHCR_IMAGE}:dev,${GHCR_IMAGE}:dev-${short}" ;;
             release) tags="${DOCKERHUB_IMAGE}:${VERSION},${DOCKERHUB_IMAGE}:latest,${GHCR_IMAGE}:${VERSION},${GHCR_IMAGE}:latest" ;;
           esac
