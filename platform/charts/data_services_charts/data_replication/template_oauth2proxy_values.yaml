@@ -966,7 +966,7 @@ extraObjects:
                 key: database
         restartPolicy: OnFailure
     backoffLimit: 4
-    ttlSecondsAfterFinished: 120
+    ttlSecondsAfterFinished: 86400
 - apiVersion: batch/v1
   kind: CronJob
   metadata:

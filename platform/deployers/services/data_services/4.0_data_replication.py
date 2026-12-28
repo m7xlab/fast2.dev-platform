@@ -460,7 +460,7 @@ class PlatformDataReplication:
             logger.info("Deploying Data Replication OAuth")
             if not self.dry_run:
                 from utils.helm_utils import delete_finished_jobs
-                delete_finished_jobs(["copy-postgresql-secret"], self.namespace, self.kube_config)
+                delete_finished_jobs(["copy-postgresql-secret", "airbyte-db-schema-restore-job"], self.namespace, self.kube_config)
             self.deploy_service(
                 chart_repo_name=self.data_replication_oauth_chart_repo_name,
                 chart_repo=self.data_replication_oauth_chart_repo,
