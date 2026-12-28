@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.7.7](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.6...v1.7.7) (2026-12-28)
+
+
+### Bug Fixes
+
+* **cicd-runner:** build on dbt-workflow-core v1.1.1 ([#116](https://github.com/m7xlab/fast2.dev-platform/issues/116)) ([c4ceeec](https://github.com/m7xlab/fast2.dev-platform/commit/c4ceeec33d2785addd7388e177593245887f307b))
+
 ## [1.7.6](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.5...v1.7.6) (2026-12-28)
 
 
