@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.7.9](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.8...v1.7.9) (2026-12-28)
+
+
+### Bug Fixes
+
+* **object-storage:** RustFS back to 1.0.7; feat(control-plane): 24 h sync timeline in Data in motion ([#121](https://github.com/m7xlab/fast2.dev-platform/issues/121)) ([c97c544](https://github.com/m7xlab/fast2.dev-platform/commit/c97c5445227003948b5f8696fcf3236ec9e31b6d))
+
 ## [1.7.8](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.7...v1.7.8) (2026-12-28)
 
 

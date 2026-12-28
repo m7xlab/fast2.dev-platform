@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.8](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.6.7...control-plane-v1.6.8) (2026-12-28)
+
+
+### Bug Fixes
+
+* **object-storage:** RustFS back to 1.0.7; feat(control-plane): 24 h sync timeline in Data in motion ([#121](https://github.com/m7xlab/fast2.dev-platform/issues/121)) ([c97c544](https://github.com/m7xlab/fast2.dev-platform/commit/c97c5445227003948b5f8696fcf3236ec9e31b6d))
+
 ## [1.6.7](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.6.6...control-plane-v1.6.7) (2026-12-28)
 
 
