@@ -209,7 +209,7 @@
     sa:
       type: duckdb
       path: "md:{{ motherduck_database }}"
-      schema: {{ motherduck_schema | default('main', true) }}
+      schema: {{ motherduck_schema | default(dbt_project_name, true) }}
       threads: 10
     test:
       type: duckdb

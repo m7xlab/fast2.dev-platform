@@ -579,7 +579,7 @@ function InitForm({ existingNames }: { existingNames: string[] }) {
                   label="Schema"
                   value={form.motherduck_schema}
                   onChange={(v) => update("motherduck_schema", v)}
-                  placeholder="main"
+                  placeholder="Project name"
                 />
               </div>
             </section>
