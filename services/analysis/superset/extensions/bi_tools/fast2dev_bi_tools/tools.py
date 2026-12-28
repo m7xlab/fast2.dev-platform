@@ -282,6 +282,7 @@ def set_dashboard_layout(
     position_json: Annotated[dict[str, Any] | None, Field(description="Raw Superset position_json instead of blocks")] = None,
     css: Annotated[str | None, Field(description="Dashboard CSS; omit to keep the current CSS")] = None,
     title: Annotated[str | None, Field(description="New dashboard title; omit to keep it")] = None,
+    description: Annotated[str | None, Field(description="Dashboard description; omit to keep it, empty string clears it")] = None,
 ) -> dict[str, Any]:
     """Replace a dashboard's layout: rows, widths, heights, tabs, headers, markdown.
 
@@ -322,6 +323,8 @@ def set_dashboard_layout(
         properties["css"] = css
     if title:
         properties["dashboard_title"] = title
+    if description is not None:
+        properties["description"] = description
     UpdateDashboardCommand(dashboard_id, properties).run()
     return {
         "ok": True,
