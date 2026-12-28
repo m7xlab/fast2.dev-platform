@@ -225,6 +225,10 @@ manifests:
       token and replaces it with a DataHub session token for the same user, so every call runs
       under the user's own DataHub account, groups and policies. Other bearer tokens (DataHub
       access tokens) pass through unchanged.
+
+      It also adds the create tools the upstream server lacks (domains, glossary nodes and
+      terms, tags) and descriptions for pipelines and tasks. They run as the signed-in user,
+      so DataHub policies decide who may create what.
       """
       import asyncio
       import json
@@ -236,7 +240,9 @@ manifests:
       import jwt
       import uvicorn
 
+      from mcp_server_datahub import graphql_helpers
       from mcp_server_datahub.__main__ import create_http_app
+      from mcp_server_datahub.mcp_server import ToolType, _register_tool
 
       logger = logging.getLogger("fast2dev.datahub_mcp")
 
@@ -297,6 +303,112 @@ manifests:
               return token
 
 
+      def _create(mutation: str, field: str, payload: dict) -> dict:
+          client = graphql_helpers.get_datahub_client()
+          result = graphql_helpers.execute_graphql(
+              client._graph,
+              query=f"mutation create($input: {mutation}!) {{ {field}(input: $input) }}",
+              variables={"input": {k: v for k, v in payload.items() if v is not None}},
+              operation_name="create",
+          )
+          return {"success": True, "urn": result.get(field)}
+
+
+      def _exists(urn: str) -> bool:
+          client = graphql_helpers.get_datahub_client()
+          result = graphql_helpers.execute_graphql(
+              client._graph,
+              query="query exists($urn: String!) { entity(urn: $urn) { urn } }",
+              variables={"urn": urn},
+              operation_name="exists",
+          )
+          return bool(result.get("entity"))
+
+
+      def create_domain(name: str, description: str | None = None, parent_domain_urn: str | None = None,
+                        id: str | None = None) -> dict:
+          """Create a DataHub domain. The id defaults to the name, so urn:li:domain:<name> matches dbt meta.domain.
+
+          Returns the existing urn with created=false when the domain is already there.
+          """
+          urn = f"urn:li:domain:{id or name}"
+          if _exists(urn):
+              return {"success": True, "urn": urn, "created": False}
+          result = _create("CreateDomainInput", "createDomain",
+                           {"id": id or name, "name": name, "description": description, "parentDomain": parent_domain_urn})
+          return {**result, "created": True}
+
+
+      def create_glossary_node(name: str, description: str | None = None, parent_node_urn: str | None = None,
+                               id: str | None = None) -> dict:
+          """Create a glossary node (term group). The id defaults to the name.
+
+          Returns the existing urn with created=false when the node is already there.
+          """
+          urn = f"urn:li:glossaryNode:{id or name}"
+          if _exists(urn):
+              return {"success": True, "urn": urn, "created": False}
+          result = _create("CreateGlossaryEntityInput", "createGlossaryNode",
+                           {"id": id or name, "name": name, "description": description, "parentNode": parent_node_urn})
+          return {**result, "created": True}
+
+
+      def create_glossary_term(name: str, description: str | None = None, parent_node_urn: str | None = None,
+                               id: str | None = None) -> dict:
+          """Create a glossary term with its definition. The id defaults to the name, so
+          urn:li:glossaryTerm:<name> matches dbt meta glossary_term. Attach it with add_glossary_terms.
+
+          Returns the existing urn with created=false when the term is already there.
+          """
+          urn = f"urn:li:glossaryTerm:{id or name}"
+          if _exists(urn):
+              return {"success": True, "urn": urn, "created": False}
+          result = _create("CreateGlossaryEntityInput", "createGlossaryTerm",
+                           {"id": id or name, "name": name, "description": description, "parentNode": parent_node_urn})
+          return {**result, "created": True}
+
+
+      def create_tag(name: str, description: str | None = None, id: str | None = None) -> dict:
+          """Create a tag (for example PII). The id defaults to the name. Attach it with add_tags.
+
+          Returns the existing urn with created=false when the tag is already there.
+          """
+          urn = f"urn:li:tag:{id or name}"
+          if _exists(urn):
+              return {"success": True, "urn": urn, "created": False}
+          result = _create("CreateTagInput", "createTag", {"id": id or name, "name": name, "description": description})
+          return {**result, "created": True}
+
+
+      def set_pipeline_description(urn: str, description: str) -> dict:
+          """Set the description of a pipeline (urn:li:dataFlow:..., such as an Airflow DAG or an Airbyte
+          connection) or a task (urn:li:dataJob:...). update_description does not support these types.
+          """
+          from datahub.emitter.mcp import MetadataChangeProposalWrapper
+          from datahub.metadata.schema_classes import EditableDataFlowPropertiesClass, EditableDataJobPropertiesClass
+
+          if urn.startswith("urn:li:dataFlow:"):
+              aspect = EditableDataFlowPropertiesClass(description=description)
+          elif urn.startswith("urn:li:dataJob:"):
+              aspect = EditableDataJobPropertiesClass(description=description)
+          else:
+              raise ValueError("urn must be a dataFlow or dataJob urn; use update_description for other entities")
+          if not _exists(urn):
+              raise ValueError(f"Entity does not exist in DataHub: {urn}")
+          graphql_helpers.get_datahub_client()._graph.emit(MetadataChangeProposalWrapper(entityUrn=urn, aspect=aspect))
+          return {"success": True, "urn": urn}
+
+
+      EXTRA_TOOLS = (create_domain, create_glossary_node, create_glossary_term, create_tag, set_pipeline_description)
+
+
+      def register_extra_tools(mcp) -> None:
+          if os.environ.get("TOOLS_IS_MUTATION_ENABLED", "").lower() != "true":
+              return
+          for fn in EXTRA_TOOLS:
+              _register_tool(mcp, fn.__name__, fn, tags={ToolType.MUTATION.value})
+
+
       async def _reject(send, detail: str) -> None:
           body = json.dumps({"error": "unauthorized", "error_description": detail}).encode()
           await send(
@@ -341,7 +453,9 @@ manifests:
 
       def main() -> None:
           logging.basicConfig(level=logging.INFO)
-          app = create_http_app().http_app(stateless_http=True)
+          mcp = create_http_app()
+          register_extra_tools(mcp)
+          app = mcp.http_app(stateless_http=True)
           uvicorn.run(
               KeycloakSignIn(app),
               host=os.environ.get("FASTMCP_HOST", "0.0.0.0"),
