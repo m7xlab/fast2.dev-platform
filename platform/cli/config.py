@@ -21,6 +21,51 @@ from cli.wizard import validate_customer_name_strict
 from utils.environment_profiles import resolve_environment
 
 
+def _normalize_cloud_provider(value: str) -> str:
+    """'onprem' and 'on-prem' are accepted as 'self-managed', the value the installer uses."""
+    return "self-managed" if value in ("onprem", "on-prem", "on-premises") else value
+
+
+def _selected_infrastructure(infra: dict, cloud_provider: str) -> dict:
+    """Keep only the infrastructure block of the chosen cloud provider.
+
+    A configuration may list every provider (``gcp: {enabled: false}`` ...); without this the
+    first block present would win, whatever ``cloud_provider`` says."""
+    key = {"gcp": "gcp", "aws": "aws", "azure": "azure", "self-managed": "onprem"}.get(cloud_provider)
+    if key:
+        return {key: infra[key]} if key in infra else {}
+    return infra
+
+
+_PROXMOX_KEYS = {
+    "api_url": "proxmox_api_url", "token_id": "proxmox_token_id", "insecure": "proxmox_insecure",
+    "hosts": "proxmox_hosts", "control_planes": "proxmox_control_planes", "workers": "proxmox_workers",
+    "image_storage": "proxmox_image_storage", "vm_storage": "proxmox_vm_storage",
+    "csi_storage": "proxmox_csi_storage", "bridge": "proxmox_bridge", "vlan_id": "proxmox_vlan_id",
+    "network_cidr": "proxmox_network_cidr", "gateway": "proxmox_gateway",
+    "dns_servers": "proxmox_dns_servers", "vip": "proxmox_vip", "node_ips": "proxmox_node_ips",
+    "lb_pool": "proxmox_lb_pool", "vmid_start": "proxmox_vmid_start",
+}
+
+
+def _proxmox_settings(p: dict) -> dict:
+    """``infrastructure_deployment.onprem.proxmox`` -> ``proxmox_*`` state keys (only keys that are set)."""
+    out = {}
+    for src, dst in _PROXMOX_KEYS.items():
+        value = p.get(src)
+        if isinstance(value, str):
+            value = _strip_asterisks(value)
+        if value not in (None, ""):
+            out[dst] = value
+    if p.get("token_secret"):
+        out["secrets_proxmox_token_secret"] = _strip_asterisks(str(p["token_secret"]))
+    for role, prefix in (("controlplane", "proxmox_cp"), ("worker", "proxmox_worker")):
+        for k, v in ((p.get("sizes") or {}).get(role) or {}).items():
+            if k in ("cores", "memory_gb", "disk_gb"):
+                out[f"{prefix}_{k}"] = int(v)
+    return out
+
+
 def _strip_asterisks(value):
     """Remove the example-value marker ``*`` from a YAML string."""
     if isinstance(value, str):
@@ -95,7 +140,7 @@ def load_config_from_file(config_file: str) -> dict:
         transformed.update({
             "customer": customer,
             "user_email": _strip_asterisks(basic.get("user_email", "")),
-            "cloud_provider": _strip_asterisks(basic.get("cloud_provider", "")),
+            "cloud_provider": _normalize_cloud_provider(_strip_asterisks(basic.get("cloud_provider", ""))),
             "project_region": _strip_asterisks(basic.get("project_region", "")),
             "domain_name": _strip_asterisks(basic.get("domain_name", "")),
         })
@@ -105,7 +150,8 @@ def load_config_from_file(config_file: str) -> dict:
 
     # ---- infrastructure ----------------------------------------------
     if "infrastructure_deployment" in config_data:
-        infra = config_data["infrastructure_deployment"]
+        infra = _selected_infrastructure(config_data["infrastructure_deployment"],
+                                         transformed.get("cloud_provider", ""))
         if "gcp" in infra:
             g = infra["gcp"]
             transformed.update({
@@ -172,6 +218,10 @@ def load_config_from_file(config_file: str) -> dict:
                 "onprem_cluster_name": _strip_asterisks(o.get("cluster_name", "")),
                 "onprem_storage_class": _strip_asterisks(o.get("storage_class", "")),
             })
+            provisioner = _strip_asterisks(o.get("provisioner", "")) or "kubeconfig"
+            transformed["onprem_provisioner"] = provisioner
+            if provisioner == "proxmox":
+                transformed.update(_proxmox_settings(o.get("proxmox") or {}))
 
     # ---- secrets -------------------------------------------------------
     if "secrets" in config_data:

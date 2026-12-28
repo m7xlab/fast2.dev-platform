@@ -80,3 +80,5 @@ terraform/*/terragrunt/defaults.yaml
 charts/data_services_charts/data_lakehouse/
 charts/data_services_charts/data_studio/
 deployers/services/data_services/11.0_data_lakehouse.py
+terraform/proxmox_cloud/terragrunt/defaults.yaml
+terraform/proxmox_cloud/terragrunt/bi-platform/*/talosconfig

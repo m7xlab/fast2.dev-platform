@@ -76,10 +76,10 @@ spec:
             failureThreshold: 60
           livenessProbe:
             tcpSocket:
-              port: hazelcast
+              port: rest
             periodSeconds: 30
             timeoutSeconds: 5
-            failureThreshold: 3
+            failureThreshold: 10
           readinessProbe:
             tcpSocket:
               port: rest

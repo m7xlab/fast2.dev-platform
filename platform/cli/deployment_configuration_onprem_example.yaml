@@ -5,31 +5,46 @@
 basic:
   customer: "*mycompany"
   user_email: "*admin@mycompany.com"
-  cloud_provider: "*onprem"
+  cloud_provider: "*self-managed"
   project_region: "*on-premises"
   domain_name: "*mycompany.com"
   environment: "production"  # Options: production, development (sizing of every service)
 
 # Infrastructure Configuration (Phase 1)
 infrastructure_deployment:
-  # GCP Configuration (disabled for on-premise)
-  gcp:
-    enabled: false
-  
-  # AWS Configuration (disabled for on-premise)
-  aws:
-    enabled: false
-  
-  # Azure Configuration (disabled for on-premise)
-  azure:
-    enabled: false
-  
-  # On-Premises Configuration (enabled)
   onprem:
-    enabled: true
+    # "kubeconfig": use your own cluster. "proxmox": Phase 1 creates a Talos cluster on Proxmox VE.
+    provisioner: "*kubeconfig"
+
+    # provisioner: kubeconfig
     kubeconfig_path: "*path/to/kubeconfig"
     cluster_name: "*onprem-cluster"
     storage_class: "*local-storage"
+
+    # provisioner: proxmox
+    proxmox:
+      api_url: "https://pve.mycompany.com:8006"
+      token_id: "fast2dev@pve!terraform"
+      token_secret: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+      insecure: true                    # Proxmox uses a self-signed certificate
+      hosts: ["pve1", "pve2", "pve3"]   # VMs are spread over these hosts
+      control_planes: 1                 # 1 or 3
+      workers: 3
+      image_storage: "local"            # needs the "import" content type
+      vm_storage: "local-lvm"
+      csi_storage: "local-lvm"          # Kubernetes volumes
+      bridge: "vmbr0"
+      vlan_id: null
+      network_cidr: "192.168.10.0/24"
+      gateway: "192.168.10.1"
+      dns_servers: ["1.1.1.1", "8.8.8.8"]
+      vip: "192.168.10.10"              # Kubernetes API
+      node_ips: ["192.168.10.11", "192.168.10.21", "192.168.10.22", "192.168.10.23"]  # control planes first
+      lb_pool: "192.168.10.50-192.168.10.54"  # the last IP is used by the platform ingress
+      vmid_start: 900
+      # sizes:
+      #   controlplane: {cores: 4, memory_gb: 8, disk_gb: 40}
+      #   worker: {cores: 8, memory_gb: 24, disk_gb: 100}
 
 # Secrets Configuration (Phase 2)
 secrets:
