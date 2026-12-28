@@ -459,7 +459,7 @@ async def flow(ctx: Ctx) -> Payload:
         kind = "Replication" if cid in names else f"Replication · {str(cid)[:8]}"
         state = "failed" if cid in failed else "flowing" if cid in running else "idle"
         marks = list(events.get(cid, []))
-        if state == "flowing":
+        if cid in running:
             marks.append({"at": end, "state": "running"})
         last_ok = max((e["at"] for e in marks if e["state"] == "ok"), default=None)
         rate = ("syncing now" if state == "flowing" else "failed today" if state == "failed"

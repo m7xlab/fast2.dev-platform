@@ -190,3 +190,15 @@ def test_running_sync_is_a_dot_at_now():
     })
     events = data["lanes"][0]["timeline"]["events"]
     assert events == [{"at": NOW.timestamp(), "state": "running"}] and data["lanes"][0]["rate"] == "syncing now"
+
+
+def test_retry_after_a_failure_still_shows_the_running_dot():
+    data, _ = run("flow", {
+        "names": [({"connection_id": "x", "connection_name": "Shop"}, 1)],
+        "month_bytes": [({"connection_id": "x"}, 5e6)],
+        "failed_today": [({"connection_id": "x"}, 1)],
+        "running": [({"connection_id": "x"}, 1)],
+    })
+    lane = data["lanes"][0]
+    assert lane["state"] == "failed"
+    assert {"at": NOW.timestamp(), "state": "running"} in lane["timeline"]["events"]
