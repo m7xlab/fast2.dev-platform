@@ -31,9 +31,9 @@ duckdb==2.0.1
 
 # Security overrides: force patched transitive dependencies (Trivy CRITICAL remediation).
 # litellm CVE caps and the ray / redshift-connector overrides are Airflow-version-agnostic
-# and remain in force. Upper bound matches google-cloud-aiplatform[evaluation]'s litellm<1.86.0
-# cap so `pip check` stays green; 1.84.x/1.85.x already fix all three CVEs below.
-litellm>=1.84.0,<1.86.0     # CVE-2026-35030, CVE-2026-42208, CVE-2026-49468
+# and remain in force. Upper bound matches google-cloud-aiplatform[evaluation]'s litellm<1.110.0
+# cap so `pip check` stays green; 1.106.5+ already fixes all three CVEs below.
+litellm>=1.106.5,!=1.107.0,<1.110.0     # CVE-2026-35030, CVE-2026-42208, CVE-2026-49468
 ray>=2.52.0                 # CVE-2025-62593
 redshift-connector>=2.1.14  # CVE-2026-8838
 

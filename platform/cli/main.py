@@ -4491,7 +4491,7 @@ class DeploymentManager:
             )
             params['jupyterlab_image'] = image_versions.get(
                 'jupyterlab_image',
-                'docker.io/m7xlab/fast2dev-modeling-jupyterlab:v2026-12-28-1.1.0'
+                'docker.io/m7xlab/fast2dev-modeling-jupyterlab:v2026-11-30-1.1.0'
             )
             params['bi_system'] = data_config.get('bi_system') or self.state.config.get('data_bi_system', '')
             params['airflow_mcp_enabled'] = self.state.is_service_deployed("data_services", "5.0_data_orchestration")
