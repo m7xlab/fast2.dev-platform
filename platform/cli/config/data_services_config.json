@@ -39,7 +39,7 @@
     },
     "2.5_services_logs": {
       "name": "Services Logs",
-      "chart_version": "22.8.0",
+      "chart_version": "22.8.1",
       "alloy_chart_version": "1.17.0",
       "namespace": "monitoring",
       "required_params": [
@@ -131,7 +131,7 @@
       ],
       "image_versions": {
         "code_server_image": "docker.io/m7xlab/fast2dev-modeling-code-server:v4.151.0-1.3.1",
-        "jupyterlab_image": "docker.io/m7xlab/fast2dev-modeling-jupyterlab:v2026-11-30-1.1.1"
+        "jupyterlab_image": "docker.io/m7xlab/fast2dev-modeling-jupyterlab:v2026-12-28-1.1.1"
       }
     },
     "7.0_data_governance": {

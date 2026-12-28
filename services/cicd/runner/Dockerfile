@@ -4,7 +4,7 @@
 ##
 # Keep in step with the dbt-workflow-core version in services.yaml: the adapters
 # (MotherDuck/DuckDB since v1.1.0) come from this base image.
-ARG BASE_IMAGE=docker.io/m7xlab/fast2dev-dbt-workflow-core:v1.1.0
+ARG BASE_IMAGE=docker.io/m7xlab/fast2dev-dbt-workflow-core:v1.1.1
 FROM ${BASE_IMAGE}
 LABEL maintainer=support@fast2.dev
 

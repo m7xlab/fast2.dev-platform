@@ -1,5 +1,5 @@
 ARG build_for=linux/amd64
-ARG BASE_JUPYTERLAB_IMAGE="quay.io/jupyter/scipy-notebook:2026-11-30"
+ARG BASE_JUPYTERLAB_IMAGE="quay.io/jupyter/scipy-notebook:2026-12-28"
 
 FROM --platform=$build_for ${BASE_JUPYTERLAB_IMAGE}
 LABEL maintainer=support@fast2.dev
