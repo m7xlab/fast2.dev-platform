@@ -35,8 +35,6 @@ x-gms-extra-envs: &gms_extra_envs
     value: "{{ oauth_realm_url | replace('/.well-known/openid-configuration', '') }}/protocol/openid-connect/certs"
   - name: EXTERNAL_OAUTH_USER_ID_CLAIM
     value: "preferred_username"
-  - name: SEARCH_SERVICE_HAZELCAST_SERVICE_NAME
-    value: "localhost"
 # Copy this chart and change configuration as needed.
 datahub-gms:
   enabled: true
@@ -829,7 +827,6 @@ datahubSystemUpdate:
   bootstrapMCPs:
     default:
       value_configs:
-        - "datahub.bootstrapMCPs.default.ingestion.version"
         - "datahub.bootstrapMCPs.default.schedule.timezone"
     datahubGC:
       # For information about this recipe https://datahubproject.io/docs/0.14.0/generated/ingestion/sources/datahubgc/#install-the-plugin
