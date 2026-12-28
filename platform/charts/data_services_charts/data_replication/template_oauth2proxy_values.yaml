@@ -760,7 +760,7 @@ extraObjects:
         serviceAccountName: secret-copy-sa
         containers:
         - name: kubectl
-          image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.0
+          image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.1
           command:
           - /bin/bash
           - -c
@@ -816,7 +816,7 @@ extraObjects:
         serviceAccountName: airbyte-admin
         containers:
         - name: airbyte-default-destination
-          image: docker.io/m7xlab/fast2dev-replication-destinations:v1.1.0
+          image: docker.io/m7xlab/fast2dev-replication-destinations:v1.1.1
           imagePullPolicy: IfNotPresent
           env:
           - name: DATA_SYNC_BASE_API_URL

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/m7xlab/fast2.dev-platform/compare/analysis-superset-v1.2.0...analysis-superset-v1.2.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **deps:** upgrade platform services to the latest upstream versions (1.7.6) ([#114](https://github.com/m7xlab/fast2.dev-platform/issues/114)) ([0f8eb4e](https://github.com/m7xlab/fast2.dev-platform/commit/0f8eb4efe2797bcdce46ddcf77ee9ba6abe760f9))
+
 ## [1.2.0](https://github.com/m7xlab/fast2.dev-platform/compare/analysis-superset-v1.1.0...analysis-superset-v1.2.0) (2026-12-28)
 
 

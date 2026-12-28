@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.7.6](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.5...v1.7.6) (2026-12-28)
+
+
+### Bug Fixes
+
+* **deps:** upgrade platform services to the latest upstream versions (1.7.6) ([#114](https://github.com/m7xlab/fast2.dev-platform/issues/114)) ([0f8eb4e](https://github.com/m7xlab/fast2.dev-platform/commit/0f8eb4efe2797bcdce46ddcf77ee9ba6abe760f9))
+
 ## [1.7.5](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.4...v1.7.5) (2026-12-28)
 
 

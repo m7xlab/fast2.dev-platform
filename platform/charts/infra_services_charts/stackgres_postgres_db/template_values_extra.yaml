@@ -240,7 +240,7 @@ manifests:
           serviceAccountName: database-init-script-sa
           containers:
           - name: create-script
-            image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.0
+            image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.1
             command: ["/bin/sh", "-c"]
             env:
             - name: IDP_SSO_DB_SECRET
