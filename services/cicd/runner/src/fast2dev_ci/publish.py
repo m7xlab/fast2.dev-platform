@@ -1,6 +1,7 @@
 """Main-branch follow-ups: incremental refresh, DataHub ingest, console sync."""
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import time
@@ -51,7 +52,45 @@ def datahub_ingest(project: Project) -> None:
         "GIT_REPO_URL": os.environ.get("GIT_REPO_URL", "").removesuffix(".git"),
         "GIT_BRANCH_MAIN": os.environ.get("GIT_BRANCH_MAIN", "main"),
     }
+    ensure_domains(project.path / "target" / "manifest.json")
     run(["datahub", "ingest", "-c", str(recipe)], cwd=project.path, env=env)
+
+
+def manifest_domains(manifest_path: Path) -> list[str]:
+    """Domain names referenced by ``meta.domain`` on models, seeds, snapshots and sources."""
+    manifest = json.loads(manifest_path.read_text())
+    nodes = [*manifest.get("nodes", {}).values(), *manifest.get("sources", {}).values()]
+    names = set()
+    for node in nodes:
+        for meta in (node.get("meta") or {}, (node.get("config") or {}).get("meta") or {}):
+            value = meta.get("domain")
+            if isinstance(value, str) and value.strip():
+                names.add(value.strip())
+    return sorted(names)
+
+
+def ensure_domains(manifest_path: Path, graph=None) -> list[str]:
+    """Create the DataHub domains the dbt ingestion links to; the dbt source only references them."""
+    names = manifest_domains(manifest_path)
+    if not names:
+        return []
+    from datahub.emitter.mce_builder import make_domain_urn
+    from datahub.emitter.mcp import MetadataChangeProposalWrapper
+    from datahub.metadata.schema_classes import DomainPropertiesClass
+
+    if graph is None:
+        from datahub.ingestion.graph.client import get_default_graph
+        graph = get_default_graph()
+    created = []
+    for name in names:
+        urn = make_domain_urn(name)
+        if graph.exists(urn):
+            continue
+        graph.emit(MetadataChangeProposalWrapper(entityUrn=urn, aspect=DomainPropertiesClass(name=name)))
+        created.append(name)
+    if created:
+        info(f"created DataHub domains: {', '.join(created)}")
+    return created
 
 
 def _console_token() -> str:
