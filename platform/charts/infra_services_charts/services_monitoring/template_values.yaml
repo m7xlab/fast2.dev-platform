@@ -830,7 +830,7 @@ sidecar:
     # -- The Docker registry
     registry: quay.io
     repository: kiwigrid/k8s-sidecar
-    tag: 2.20.0
+    tag: 2.20.1
   imagePullPolicy: IfNotPresent
   resources:
     requests:
