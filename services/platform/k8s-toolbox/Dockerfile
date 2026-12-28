@@ -6,7 +6,7 @@ ARG DEBIAN_IMAGE=debian:trixie-slim
 FROM ${DEBIAN_IMAGE}
 LABEL maintainer=support@fast2.dev
 
-ARG KUBECTL_VERSION=v1.37.3
+ARG KUBECTL_VERSION=v1.38.0
 ARG TARGETARCH=amd64
 
 RUN apt-get update \

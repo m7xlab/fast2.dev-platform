@@ -82,7 +82,7 @@
     },
     "orchestration-airflow": {
       "repository": "docker.io/m7xlab/fast2dev-orchestration-airflow",
-      "tag": "v3.4.0-1.1.0",
+      "tag": "v3.4.1-1.1.0",
       "path": "services/orchestration/airflow-3"
     },
     "airflow-cleanup": {
@@ -102,7 +102,7 @@
     },
     "modeling-jupyterlab": {
       "repository": "docker.io/m7xlab/fast2dev-modeling-jupyterlab",
-      "tag": "v2026-11-16-1.1.0",
+      "tag": "v2026-12-28-1.1.0",
       "path": "services/modeling/jupyterlab"
     },
     "analysis-import": {
@@ -117,7 +117,7 @@
     },
     "analysis-metabase": {
       "repository": "docker.io/m7xlab/fast2dev-analysis-metabase",
-      "tag": "v0.65.6-1.1.0",
+      "tag": "v0.66.3-1.1.0",
       "path": "services/analysis/metabase"
     },
     "lightdash-init-job": {

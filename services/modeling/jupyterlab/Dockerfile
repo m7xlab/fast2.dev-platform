@@ -1,5 +1,5 @@
 ARG build_for=linux/amd64
-ARG BASE_JUPYTERLAB_IMAGE="quay.io/jupyter/scipy-notebook:2026-11-16"
+ARG BASE_JUPYTERLAB_IMAGE="quay.io/jupyter/scipy-notebook:2026-12-28"
 
 FROM --platform=$build_for ${BASE_JUPYTERLAB_IMAGE}
 LABEL maintainer=support@fast2.dev
@@ -69,7 +69,7 @@ RUN curl -fsSL https://public.cdn.getdbt.com/dbt-wizard/install/install-wizard.s
     | sh -s -- --to /usr/local/bin --version "${DBT_WIZARD_VERSION}" \
  && command -v wizard && wizard --version || true
 
-ARG DBT_V2_VERSION=2.0.12
+ARG DBT_V2_VERSION=2.0.15
 RUN curl -fsSL https://public.cdn.getdbt.com/fs/install/install.sh \
     | sh -s -- --version "${DBT_V2_VERSION}" --prefix /opt/dbt-v2 \
   && ln -s /opt/dbt-v2/bin/dbt /usr/local/bin/dbtf \

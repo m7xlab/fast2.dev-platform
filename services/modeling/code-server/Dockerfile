@@ -131,7 +131,7 @@ RUN curl -fsSLO https://sfc-repo.snowflakecomputing.com/snowsql/bootstrap/1.5/li
      bash snowsql-${SNOWSQL_VERSION}-linux_x86_64.bash \
   && rm snowsql-${SNOWSQL_VERSION}-linux_x86_64.bash
 
-ARG DUCKDB_VERSION=1.5.5
+ARG DUCKDB_VERSION=2.0.1
 ARG DUCKDB_CLI_SHA256_AMD64=08c0ca117111fcede14239d0093792352befdc174218c344d232c13279643d05
 ARG DUCKDB_CLI_SHA256_ARM64=02163197027a42149147364d31fa67cac82108517a4be43304a1cc226eaef07a
 ARG TARGETARCH=amd64
@@ -150,7 +150,7 @@ RUN curl -fsSL https://public.cdn.getdbt.com/dbt-wizard/install/install-wizard.s
     | sh -s -- --to /usr/local/bin --version "${DBT_WIZARD_VERSION}" \
  && command -v wizard && wizard --version || true
 
-ARG DBT_V2_VERSION=2.0.12
+ARG DBT_V2_VERSION=2.0.15
 RUN curl -fsSL https://public.cdn.getdbt.com/fs/install/install.sh \
     | sh -s -- --version "${DBT_V2_VERSION}" --prefix /opt/dbt-v2 \
   && ln -s /opt/dbt-v2/bin/dbt /usr/local/bin/dbtf \

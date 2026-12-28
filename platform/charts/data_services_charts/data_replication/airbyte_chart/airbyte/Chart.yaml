@@ -8,8 +8,8 @@ annotations:
     - name: support
       url: https://github.com/airbytehq/airbyte/issues
 apiVersion: v2
-appVersion: 2.6.0
+appVersion: 2.6.1
 description: Helm chart to deploy airbyte
 name: airbyte
 type: application
-version: 2.6.0
+version: 2.6.1

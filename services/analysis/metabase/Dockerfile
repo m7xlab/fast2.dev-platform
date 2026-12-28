@@ -1,4 +1,4 @@
-ARG METABASE_VERSION=v0.65.6
+ARG METABASE_VERSION=v0.66.3
 FROM docker.io/metabase/metabase:${METABASE_VERSION} AS metabase
 
 FROM docker.io/library/eclipse-temurin:25-jre-noble@sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd

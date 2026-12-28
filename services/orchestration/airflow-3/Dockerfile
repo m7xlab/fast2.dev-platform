@@ -1,4 +1,4 @@
-ARG BASE_AIRFLOW_IMAGE=apache/airflow:3.4.0-python3.11
+ARG BASE_AIRFLOW_IMAGE=apache/airflow:3.4.1-python3.11
 ARG AIRFLOW_VERSION
 ARG NODE_IMAGE=node:22-bookworm-slim
 
@@ -20,7 +20,7 @@ USER 0
 # of via the gcloud component (the bundled multi-version kubectl ships old Go 1.22.x).
 ARG CLOUD_SDK_VERSION=573.0.0
 # Pinned kubectl built with patched Go (>=1.24.13) — also remediates CVE-2025-68121.
-ARG KUBECTL_VERSION=v1.33.13
+ARG KUBECTL_VERSION=v1.38.0
 ENV GCLOUD_HOME=/opt/google-cloud-sdk
 ENV PATH="${GCLOUD_HOME}/bin/:${PATH}"
 ENV CLOUDSDK_PYTHON=python3.11

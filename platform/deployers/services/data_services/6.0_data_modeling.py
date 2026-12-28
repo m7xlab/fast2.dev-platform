@@ -111,7 +111,7 @@ class PlatformDataModeling:
             self._parse_image_ref(code_server_image, "docker.io/m7xlab/fast2dev-modeling-code-server", "v4.151.0-1.3.0")
         )
         self.data_modeling_jlab_app_name, self.data_modeling_jlab_app_version = (
-            self._parse_image_ref(jupyterlab_image, "docker.io/m7xlab/fast2dev-modeling-jupyterlab", "v2026-11-16-1.1.0")
+            self._parse_image_ref(jupyterlab_image, "docker.io/m7xlab/fast2dev-modeling-jupyterlab", "v2026-12-28-1.1.0")
         )
         # Chart-managed sub-image tags follow chart 4.4.1 defaults (hardcoded in template_values.yaml).
         # CA bundle mount is gated in template_values.yaml on cloud_provider + dns_provider.

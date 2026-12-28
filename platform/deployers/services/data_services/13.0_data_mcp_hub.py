@@ -50,7 +50,7 @@ ADMIN_ONLY_TOOLS = {
 class PlatformMcpHub:
     def __init__(self, chart_version, customer, metadata_collector, cloud_provider, domain_name,
                  project_id=None, cluster_name=None, kube_config_path=None,
-                 app_version=None, grafana_mcp_version="2.4.0", kubernetes_mcp_version="v0.1.3",
+                 app_version=None, grafana_mcp_version="2.10.0", kubernetes_mcp_version="v0.2.0",
                  airbyte_mcp_version=None, airbyte_workspace_id=None, airbyte_safe_mode="1",
                  backends=None, size=None, namespace="data-mcp-hub", dry_run=False,
                  platform_environment=None, bi_enabled=True, **_extra):
@@ -73,7 +73,7 @@ class PlatformMcpHub:
         self.keycloak_issuer = f"https://login.{self.customer_root_domain}/realms/{self.customer}"
 
         self.chart_version = chart_version
-        self.app_version = app_version or "1.7.0"
+        self.app_version = app_version or "1.8.1"
         self.gateway_version = self.app_version if self.app_version.startswith("v") else f"v{self.app_version}"
         self.grafana_mcp_version = grafana_mcp_version
         self.kubernetes_mcp_version = kubernetes_mcp_version
@@ -322,8 +322,8 @@ class PlatformMcpHub:
             kube_config_path=args.kube_config_path,
             platform_environment=getattr(args, 'environment', None),
             app_version=getattr(args, 'app_version', None),
-            grafana_mcp_version=getattr(args, 'grafana_mcp_version', None) or "2.4.0",
-            kubernetes_mcp_version=getattr(args, 'kubernetes_mcp_version', None) or "v0.1.3",
+            grafana_mcp_version=getattr(args, 'grafana_mcp_version', None) or "2.10.0",
+            kubernetes_mcp_version=getattr(args, 'kubernetes_mcp_version', None) or "v0.2.0",
             airbyte_mcp_version=getattr(args, 'airbyte_mcp_version', None),
             airbyte_workspace_id=getattr(args, 'airbyte_workspace_id', None),
             backends=getattr(args, 'backends', None),
