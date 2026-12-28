@@ -39,6 +39,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then BASE="$(git merge-base origin/main HEAD)"; fi
           if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="HEAD~1"; fi
           echo "matrix=$(python scripts/versions.py changed "$BASE" HEAD)" >> "$GITHUB_OUTPUT"
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -156,5 +157,5 @@ jobs:
     uses: ./.github/workflows/build-images.yml
     with:
       matrix: ${{ needs.changes.outputs.images }}
-      mode: ${{ github.event_name == 'push' && 'dev' || 'pr' }}
+      mode: ${{ github.event_name == 'push' && 'dev' || github.event_name == 'workflow_dispatch' && 'lab' || 'pr' }}
     secrets: inherit
