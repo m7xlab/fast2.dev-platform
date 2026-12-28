@@ -232,6 +232,7 @@ class DataGovernanceDeployer:
                      "--ignore-not-found", "--wait=true", "--kubeconfig", self.kube_config],
                     capture_output=True, text=True,
                 )
+            mcp_script_before = self._mcp_script_version()
             add_or_keep_helm_repo(self.data_governance_extra_chart_repo_name, self.data_governance_extra_chart_repo)
             self.execute_command(["helm", "repo", "update", self.data_governance_extra_chart_repo_name])
             helm_command = [
@@ -246,6 +247,7 @@ class DataGovernanceDeployer:
             ]
             self.execute_command(helm_command)
             logger.info(f"Successfully deployed extra resources in namespace {self.namespace}")
+            self._restart_mcp_if_script_changed(mcp_script_before)
         except Exception as e:
             logger.error(f"Failed to deploy extra resources: {str(e)}")
             raise
@@ -433,6 +435,29 @@ class DataGovernanceDeployer:
     AIRFLOW_CONNECTIONS_EXTERNAL_SECRET = "hashicorp-data-orchestration-system-connection-secrets"
     AIRFLOW_CONNECTIONS_SECRET = "airflow-system-connections"
     AIRFLOW_DATAHUB_CONNECTION_KEY = "AIRFLOW_CONN_DATAHUB_REST_DEFAULT"
+
+    MCP_DEPLOYMENT = "data-governance-datahub-mcp"
+    MCP_SCRIPT_CONFIGMAP = "data-governance-datahub-mcp-fast2dev"
+
+    def _mcp_script_version(self):
+        result = self._kubectl(
+            "get", "configmap", self.MCP_SCRIPT_CONFIGMAP, "--namespace", self.namespace,
+            "--ignore-not-found", "-o", "jsonpath={.metadata.resourceVersion}",
+        )
+        return result.stdout.strip() if result.returncode == 0 else ""
+
+    def _restart_mcp_if_script_changed(self, before):
+        """The MCP server loads its wrapper script once at start, so a changed script needs a new pod."""
+        after = self._mcp_script_version()
+        if not before or not after or before == after:
+            return
+        restarted = self._kubectl(
+            "rollout", "restart", "deployment", self.MCP_DEPLOYMENT, "--namespace", self.namespace,
+        )
+        if restarted.returncode != 0:
+            logger.warning(f"Could not restart the DataHub MCP server: {restarted.stderr.strip()}")
+            return
+        logger.info("DataHub MCP server restarted to load the updated script")
 
     def _kubectl(self, *args, timeout=None):
         if self.dry_run:
