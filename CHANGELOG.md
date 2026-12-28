@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.7.8](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.7...v1.7.8) (2026-12-28)
+
+
+### Bug Fixes
+
+* **data-services:** DataHub 1.1.16 and Airbyte upgrade failures found on the lab ([#118](https://github.com/m7xlab/fast2.dev-platform/issues/118)) ([c3c6b0d](https://github.com/m7xlab/fast2.dev-platform/commit/c3c6b0d16df5b1dc98748e2bbfcee321b0b4c7ed))
+
 ## [1.7.7](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.6...v1.7.7) (2026-12-28)
 
 
