@@ -191,6 +191,7 @@ class CompileResult:
 # + cron race) can't trample each other's target/ directory.
 _project_locks: dict[str, threading.Lock] = {}
 _project_locks_guard = threading.Lock()
+_dbt_process_lock = threading.Lock()
 
 
 def _lock_for(project: str) -> threading.Lock:
@@ -622,110 +623,129 @@ def run_dbt_steps(
     home = _home_dir(project_name or project_dir.name)
     home.mkdir(parents=True, exist_ok=True)
     (home / ".dbt").mkdir(parents=True, exist_ok=True)
-    # Prefer the project's profiles.yml — never the empty fake ~/.dbt.
-    # A prior bug set DBT_PROFILES_DIR to home/.dbt (empty), which made
-    # subprocess fallbacks and subsequent ``dbt parse`` calls fail with
-    # ``Could not find profile named '<project>'``.
-    profiles_dir = _resolve_profiles_dir(project_dir, home)
-    env = os.environ.copy()
-    env["HOME"] = str(home)
-    env["DBT_PROFILES_DIR"] = str(profiles_dir)
-    # Mirror HOME + DBT_PROFILES_DIR onto ``os.environ`` so the
-    # in-process dbtRunner (which runs dbt in this Python process and
-    # resolves profiles against the real ``os.environ``) honours
-    # the project profiles dir — not an empty fake home.
-    os.environ["HOME"] = str(home)
-    os.environ["DBT_PROFILES_DIR"] = str(profiles_dir)
+    # dbtRunner runs inside this process and keeps its flags, profiles dir,
+    # HOME and credentials in process-wide state. Two projects regenerating
+    # at once (the scheduler starts them together) would read each other's
+    # profiles.yml, so in-process dbt runs one batch at a time.
+    with _dbt_process_lock:
+        # Prefer the project's profiles.yml — never the empty fake ~/.dbt.
+        # A prior bug set DBT_PROFILES_DIR to home/.dbt (empty), which made
+        # subprocess fallbacks and subsequent ``dbt parse`` calls fail with
+        # ``Could not find profile named '<project>'``.
+        profiles_dir = _resolve_profiles_dir(project_dir, home)
+        env = os.environ.copy()
+        env["HOME"] = str(home)
+        env["DBT_PROFILES_DIR"] = str(profiles_dir)
+        # Mirror HOME + DBT_PROFILES_DIR onto ``os.environ`` so the
+        # in-process dbtRunner (which runs dbt in this Python process and
+        # resolves profiles against the real ``os.environ``) honours
+        # the project profiles dir — not an empty fake home.
+        os.environ["HOME"] = str(home)
+        os.environ["DBT_PROFILES_DIR"] = str(profiles_dir)
 
-    # Wire GCP service-account credentials for dbt BigQuery.
-    # The CP pod ships ``GCP_SA_SECRET`` in env (a base64-encoded JSON
-    # SA key). Decode it into a per-project file under ``$HOME`` and
-    # point ``GOOGLE_APPLICATION_CREDENTIALS`` at it so dbt-core /
-    # dbt-bigquery can authenticate to BigQuery without a manual
-    # setup step. We also honour ``GOOGLE_APPLICATION_CREDENTIALS``
-    # if it's already set.
-    #
-    # The credential file is written to ``os.environ`` as well as the
-    # local env dict because the in-process ``dbtRunner`` path spawns
-    # BigQuery client calls on worker threads that read
-    # ``os.environ`` directly (it does NOT inherit the local ``env``
-    # mapping).
-    _wire_gcp_sa(env, home, project_name or project_dir.name)
-    _wire_motherduck_token(env)
+        # Wire GCP service-account credentials for dbt BigQuery.
+        # The CP pod ships ``GCP_SA_SECRET`` in env (a base64-encoded JSON
+        # SA key). Decode it into a per-project file under ``$HOME`` and
+        # point ``GOOGLE_APPLICATION_CREDENTIALS`` at it so dbt-core /
+        # dbt-bigquery can authenticate to BigQuery without a manual
+        # setup step. We also honour ``GOOGLE_APPLICATION_CREDENTIALS``
+        # if it's already set.
+        #
+        # The credential file is written to ``os.environ`` as well as the
+        # local env dict because the in-process ``dbtRunner`` path spawns
+        # BigQuery client calls on worker threads that read
+        # ``os.environ`` directly (it does NOT inherit the local ``env``
+        # mapping).
+        _wire_gcp_sa(env, home, project_name or project_dir.name)
+        _wire_motherduck_token(env)
 
-    results: list[DbtStepResult] = []
-    # Try dbtRunner first. It is the in-process path; the subprocess
-    # fallback below is the legacy shim.
-    use_runner = True
-    try:
-        from dbt.cli.main import dbtRunner  # type: ignore[import-not-found]
-        runner = dbtRunner()
-    except Exception:  # noqa: BLE001 — pre-1.5 dbt-core, plugin issues
-        use_runner = False
-        runner = None  # type: ignore[assignment]
+        results: list[DbtStepResult] = []
+        # Try dbtRunner first. It is the in-process path; the subprocess
+        # fallback below is the legacy shim.
+        use_runner = True
+        try:
+            from dbt.cli.main import dbtRunner  # type: ignore[import-not-found]
+            runner = dbtRunner()
+        except Exception:  # noqa: BLE001 — pre-1.5 dbt-core, plugin issues
+            use_runner = False
+            runner = None  # type: ignore[assignment]
 
-    # dbt deps empties dbt_packages/ while it reinstalls, and a CI sync replaces
-    # the whole project directory. Hold the project lock for the full batch so
-    # neither can run in the middle of these steps.
-    with _lock_for(project_name or project_dir.name):
-        for step in steps:
-            started = _time_mod.monotonic()
-            argv = list(step.args)
-            if step.vars:
-                argv.extend(["--vars", json.dumps(step.vars)])
-            # Subprocess path needs an explicit --profiles-dir; dbtRunner
-            # gets it via the profiles_dir= kwarg below.
-            argv_with_profiles = _ensure_profiles_dir_flag(argv, profiles_dir)
-            is_show = bool(argv) and argv[0] == "show"
-            if is_show:
-                argv_with_profiles = [*argv_with_profiles, "--output", "json", "--quiet"]
-            rows: Optional[list[dict[str, Any]]] = None
-            if use_runner and runner is not None:
-                try:
-                    # Pass project_dir via the click kwargs so dbtRunner
-                    # doesn't have to rely on the Python-process CWD matching
-                    # the dbt project root (the FastAPI worker is started in
-                    # /app, not the project dir). Also pass profiles_dir so
-                    # dbt finds profiles.yml in the project dir, not in the
-                    # per-project fake $HOME.
-                    resp = runner.invoke(
-                        argv,
-                        project_dir=str(project_dir),
-                        profiles_dir=str(profiles_dir),
-                    )
-                    rc = 0 if resp.success else 1
-                    if is_show and resp.success:
-                        rows = _rows_from_runner(resp)
-                    # dbtRunnerResult exposes only ``success``/``exception``/
-                    # ``result``; capture the underlying dbt logger output via
-                    # the RunExecutionResult when present so failures are
-                    # debuggable. Otherwise fall back to the exception text.
-                    _runner_stdout = ""
-                    _runner_stderr = ""
-                    if not resp.success and resp.exception is not None:
-                        _runner_stderr = (
-                            f"{type(resp.exception).__name__}: {resp.exception}"
-                        )[-2000:]
-                    elif not resp.success:
-                        try:
-                            _msgs = [
-                                str(getattr(r, "message", "") or "")
-                                for r in (getattr(resp.result, "results", None) or [])
-                            ]
-                            _runner_stderr = "\n".join(m for m in _msgs if m)[-2000:]
-                        except Exception:  # noqa: BLE001
-                            _runner_stderr = ""
-                    stdout_tail = _runner_stdout[-2000:]
-                    stderr_tail = _runner_stderr[-2000:]
-                except SystemExit as e:  # dbtRunner calls sys.exit on parse errors
-                    rc = int(e.code) if e.code is not None else 1
-                    stdout_tail = ""
-                    stderr_tail = f"dbtRunner SystemExit: rc={rc}"
-                except Exception as exc:  # noqa: BLE001
-                    # Plugin or runtime error inside dbtRunner — fall back
-                    # to subprocess for this step and the rest of the batch.
-                    use_runner = False
-                    _log.warning("dbtRunner failed for step %s (%s); falling back to subprocess", step.name, exc)
+        # dbt deps empties dbt_packages/ while it reinstalls, and a CI sync replaces
+        # the whole project directory. Hold the project lock for the full batch so
+        # neither can run in the middle of these steps.
+        with _lock_for(project_name or project_dir.name):
+            for step in steps:
+                started = _time_mod.monotonic()
+                argv = list(step.args)
+                if step.vars:
+                    argv.extend(["--vars", json.dumps(step.vars)])
+                # Subprocess path needs an explicit --profiles-dir; dbtRunner
+                # gets it via the profiles_dir= kwarg below.
+                argv_with_profiles = _ensure_profiles_dir_flag(argv, profiles_dir)
+                is_show = bool(argv) and argv[0] == "show"
+                if is_show:
+                    argv_with_profiles = [*argv_with_profiles, "--output", "json", "--quiet"]
+                rows: Optional[list[dict[str, Any]]] = None
+                if use_runner and runner is not None:
+                    try:
+                        # Pass project_dir via the click kwargs so dbtRunner
+                        # doesn't have to rely on the Python-process CWD matching
+                        # the dbt project root (the FastAPI worker is started in
+                        # /app, not the project dir). Also pass profiles_dir so
+                        # dbt finds profiles.yml in the project dir, not in the
+                        # per-project fake $HOME.
+                        resp = runner.invoke(
+                            argv,
+                            project_dir=str(project_dir),
+                            profiles_dir=str(profiles_dir),
+                        )
+                        rc = 0 if resp.success else 1
+                        if is_show and resp.success:
+                            rows = _rows_from_runner(resp)
+                        # dbtRunnerResult exposes only ``success``/``exception``/
+                        # ``result``; capture the underlying dbt logger output via
+                        # the RunExecutionResult when present so failures are
+                        # debuggable. Otherwise fall back to the exception text.
+                        _runner_stdout = ""
+                        _runner_stderr = ""
+                        if not resp.success and resp.exception is not None:
+                            _runner_stderr = (
+                                f"{type(resp.exception).__name__}: {resp.exception}"
+                            )[-2000:]
+                        elif not resp.success:
+                            try:
+                                _msgs = [
+                                    str(getattr(r, "message", "") or "")
+                                    for r in (getattr(resp.result, "results", None) or [])
+                                ]
+                                _runner_stderr = "\n".join(m for m in _msgs if m)[-2000:]
+                            except Exception:  # noqa: BLE001
+                                _runner_stderr = ""
+                        stdout_tail = _runner_stdout[-2000:]
+                        stderr_tail = _runner_stderr[-2000:]
+                    except SystemExit as e:  # dbtRunner calls sys.exit on parse errors
+                        rc = int(e.code) if e.code is not None else 1
+                        stdout_tail = ""
+                        stderr_tail = f"dbtRunner SystemExit: rc={rc}"
+                    except Exception as exc:  # noqa: BLE001
+                        # Plugin or runtime error inside dbtRunner — fall back
+                        # to subprocess for this step and the rest of the batch.
+                        use_runner = False
+                        _log.warning("dbtRunner failed for step %s (%s); falling back to subprocess", step.name, exc)
+                        proc = subprocess.run(
+                            ["dbt", *argv_with_profiles],
+                            cwd=str(project_dir),
+                            env=env,
+                            capture_output=True,
+                            text=True,
+                            check=False,
+                        )
+                        rc = proc.returncode
+                        if is_show and rc == 0:
+                            rows = _rows_from_stdout(proc.stdout)
+                        stdout_tail = proc.stdout[-2000:]
+                        stderr_tail = proc.stderr[-2000:]
+                else:
                     proc = subprocess.run(
                         ["dbt", *argv_with_profiles],
                         cwd=str(project_dir),
@@ -739,48 +759,34 @@ def run_dbt_steps(
                         rows = _rows_from_stdout(proc.stdout)
                     stdout_tail = proc.stdout[-2000:]
                     stderr_tail = proc.stderr[-2000:]
-            else:
-                proc = subprocess.run(
-                    ["dbt", *argv_with_profiles],
-                    cwd=str(project_dir),
-                    env=env,
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-                rc = proc.returncode
-                if is_show and rc == 0:
-                    rows = _rows_from_stdout(proc.stdout)
-                stdout_tail = proc.stdout[-2000:]
-                stderr_tail = proc.stderr[-2000:]
 
-            duration = _time_mod.monotonic() - started
-            result = DbtStepResult(
-                name=step.name,
-                args=argv,
-                returncode=rc,
-                duration_seconds=duration,
-                stdout_tail=stdout_tail,
-                stderr_tail=stderr_tail,
-                ok=(rc == 0),
-                error=None if rc == 0 else f"dbt {step.args[0] if step.args else '?'} failed (rc={rc})",
-                allow_failure=step.allow_failure,
-                rows=rows,
-            )
-            results.append(result)
-            if rc != 0:
-                _log.warning(
-                    "dbt step %s failed (rc=%d, %.2fs): %s",
-                    step.name, rc, duration, result.error,
+                duration = _time_mod.monotonic() - started
+                result = DbtStepResult(
+                    name=step.name,
+                    args=argv,
+                    returncode=rc,
+                    duration_seconds=duration,
+                    stdout_tail=stdout_tail,
+                    stderr_tail=stderr_tail,
+                    ok=(rc == 0),
+                    error=None if rc == 0 else f"dbt {step.args[0] if step.args else '?'} failed (rc={rc})",
+                    allow_failure=step.allow_failure,
+                    rows=rows,
                 )
-                # Stop the pipeline on the first failure so we don't pile on
-                # broken intermediate state. Steps marked ``allow_failure``
-                # let the batch continue, so a ``dbt test`` that finds bad
-                # data doesn't block the export steps reporting it.
-                if not step.allow_failure:
-                    break
+                results.append(result)
+                if rc != 0:
+                    _log.warning(
+                        "dbt step %s failed (rc=%d, %.2fs): %s",
+                        step.name, rc, duration, result.error,
+                    )
+                    # Stop the pipeline on the first failure so we don't pile on
+                    # broken intermediate state. Steps marked ``allow_failure``
+                    # let the batch continue, so a ``dbt test`` that finds bad
+                    # data doesn't block the export steps reporting it.
+                    if not step.allow_failure:
+                        break
 
-    return results
+        return results
 
 
 def run_operation(
