@@ -38,7 +38,7 @@ def test_e2e_single_dag_keeps_real_branch_and_slugs_names(tmp_path):
     ctx = Context(env="e2e", branch="feature/new-model", revision="abc1234", repo_url=URL)
     [spec] = build(proj, ctx, now=NOW)
     assert spec.key == "BASH_SECRETS_DBT_PRJ_IVDRIVE_feature_new_model"
-    assert spec.dag_id == "bash_operator_ivdrive_feature_new_model"
+    assert spec.dag_id == "bash_operator_ivdrive__e2e__feature_new_model"
     v = spec.values
     assert v["GIT_BRANCH"] == "feature/new-model"
     assert v["BRANCH_SLUG"] == "feature_new_model"
@@ -71,7 +71,7 @@ def test_dynamic_dags_and_filter(tmp_path):
 
     [e2e] = build(proj, Context(env="e2e", branch="fix-1", revision="a", repo_url=URL), only=["hourly"], now=NOW)
     assert e2e.key == "K8S_SECRETS_DBT_PRJ_SHOP_HOURLY_fix_1"
-    assert e2e.dag_id == "k8s_operator_shop_hourly_fix_1"
+    assert e2e.dag_id == "k8s_operator_shop_hourly__e2e__fix_1"
     assert e2e.values["MANIFEST_NAME"] == "shop_manifest_fix_1"
     assert e2e.values["GIT_BRANCH"] == "fix-1"
 

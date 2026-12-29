@@ -5273,6 +5273,8 @@ config:
     sync_parallelism: '{{ include "cpu_count" (((.Values.scheduler).resources).limits).cpu }}'
   celery_broker_transport_options:
     visibility_timeout: 86400
+  datahub:
+    dag_filter_str: '{"allow": [".*"], "deny": [".*__e2e__.*"]}'
   openlineage:
     namespace: default
   scheduler:

@@ -17,6 +17,7 @@ from ..tags import SINGLE
 from ..util import CIError, as_bool, slugify, unique
 
 E2E_TAGS = ["e2e", "review"]
+E2E_DAG_MARKER = "__e2e__"
 E2E_DISABLED = ("DATA_QUALITY", "USE_CONTROLLER", "DATAHUB_ENABLED")
 E2E_DISABLED_IF_SET = ("AIRBYTE_REPLICATION_FLAG", "DBT_SOURCE")
 
@@ -169,7 +170,7 @@ def _apply_e2e(values: dict[str, Any], ctx: Context, schedule: str) -> dict[str,
     out = dict(values)
     slug = ctx.slug
     original_dag_id = str(out.get("DAG_ID", ""))
-    out["DAG_ID"] = f"{original_dag_id}_{slug}"
+    out["DAG_ID"] = f"{original_dag_id}{E2E_DAG_MARKER}{slug}"
     out["MANIFEST_NAME"] = f"{out.get('MANIFEST_NAME', '')}_{slug}"
     out["DAG_TAG"] = e2e_tags(str(out.get("DBT_PROJECT_NAME") or ""), ctx)
     out["TARGET"] = os.environ.get("DBT_E2E_TARGET", "test")
@@ -217,7 +218,7 @@ def build(project: Project, ctx: Context, only: list[str] | None = None, now: da
             for flag in (*E2E_DISABLED, *E2E_DISABLED_IF_SET):
                 merged[flag] = "False"
             merged["DAG_SCHEDULE_INTERVAL"] = schedule
-            merged["DAG_ID"] = f"{operator}_operator_{project_name}_{name}_{ctx.slug}"
+            merged["DAG_ID"] = f"{operator}_operator_{project_name}_{name}{E2E_DAG_MARKER}{ctx.slug}"
             merged["MANIFEST_NAME"] = f"{project_name}_manifest_{ctx.slug}"
             merged["DAG_TAG"] = e2e_tags(project_name, ctx)
             key = f"{root}_{name.upper()}_{ctx.slug}"
