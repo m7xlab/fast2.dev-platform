@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.7.12](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.11...v1.7.12) (2026-12-29)
+
+
+### Bug Fixes
+
+* pd-balanced GKE node disks and pinned helper job images ([#127](https://github.com/m7xlab/fast2.dev-platform/issues/127)) ([d7105de](https://github.com/m7xlab/fast2.dev-platform/commit/d7105dee2ba79d8478ec15f04b491ef2080ae8c1))
+
 ## [1.7.11](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.10...v1.7.11) (2026-12-29)
 
 
