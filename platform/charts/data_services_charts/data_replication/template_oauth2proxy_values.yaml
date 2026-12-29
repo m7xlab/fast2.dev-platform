@@ -849,7 +849,7 @@ extraObjects:
 {% endif %}
         initContainers:
         - name: wait-for-airbyte
-          image: curlimages/curl:latest
+          image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.1
           command:
           - /bin/sh
           - -c
@@ -980,7 +980,7 @@ extraObjects:
           spec:
             initContainers:
             - name: wait-for-airbyte
-              image: curlimages/curl:latest
+              image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.1
               command:
               - /bin/sh
               - -c

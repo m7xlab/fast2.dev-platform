@@ -175,28 +175,9 @@ manifests:
         template:
           spec:
             serviceAccountName: dag-status-checker
-            initContainers:
-            - name: kubectl-jq-installer
-              image: alpine:3.19
-              command:
-              - /bin/sh
-              - -c
-              - |
-                # Install kubectl
-                wget -O /kubectl https://dl.k8s.io/release/v1.29.0/bin/linux/amd64/kubectl && \
-                chmod +x /kubectl && \
-                mv /kubectl /shared-bin/
-                
-                # Install jq for JSON parsing
-                wget -O /jq https://github.com/stedolan/jq/releases/download/jq-1.6/jq-linux64 && \
-                chmod +x /jq && \
-                mv /jq /shared-bin/
-              volumeMounts:
-              - name: shared-bin
-                mountPath: /shared-bin
             containers:
             - name: dag-status-checker
-              image: curlimages/curl:latest
+              image: docker.io/m7xlab/fast2dev-k8s-toolbox:v1.0.1
               env:
               - name: AIRFLOW_BASE_URL
                 value: "http://data-orchestration-webserver.data-orchestration.svc.cluster.local"
@@ -210,13 +191,8 @@ manifests:
                   secretKeyRef:
                     name: data-orchestration-secrets
                     key: password
-              - name: PATH
-                value: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/shared-bin"
-              volumeMounts:
-              - name: shared-bin
-                mountPath: /shared-bin
               command:
-              - /bin/sh
+              - /bin/bash
               - -c
               - |
                 # Function to extract release name from DAG description
@@ -235,9 +211,9 @@ manifests:
                 }
 
                 # Airflow 3 REST API: exchange the service credentials for a token
-                credentials=$(/shared-bin/jq -n --arg u "${AIRFLOW_USERNAME}" --arg p "${AIRFLOW_PASSWORD}" '{username: $u, password: $p}')
+                credentials=$(jq -n --arg u "${AIRFLOW_USERNAME}" --arg p "${AIRFLOW_PASSWORD}" '{username: $u, password: $p}')
                 token=$(curl -s -X POST "${AIRFLOW_BASE_URL}/auth/token" \
-                -H 'content-type: application/json' -d "$credentials" | /shared-bin/jq -r '.access_token // empty')
+                -H 'content-type: application/json' -d "$credentials" | jq -r '.access_token // empty')
                 if [ -z "$token" ]; then
                     echo "Error: could not get an Airflow API token"
                     exit 1
@@ -248,20 +224,20 @@ manifests:
                 response=$(curl -s -H "Authorization: Bearer ${token}" \
                 "${AIRFLOW_BASE_URL}/api/v2/dags?limit=100&tags=api_operator_dbt&exclude_stale=true" \
                 -H 'accept: application/json')
-                if ! echo "$response" | /shared-bin/jq -e '.dags | type == "array"' >/dev/null 2>&1; then
+                if ! echo "$response" | jq -e '.dags | type == "array"' >/dev/null 2>&1; then
                     echo "Error: unexpected answer from the Airflow API"
                     exit 1
                 fi
 
                 # Parse response to extract DAG information
-                dags=$(echo "$response" | /shared-bin/jq -r '.dags[] | {dag_id: .dag_id, is_paused: .is_paused, description: .description}')
+                dags=$(echo "$response" | jq -r '.dags[] | {dag_id: .dag_id, is_paused: .is_paused, description: .description}')
                 echo "Found DAGs: $dags"
 
                 # Process each DAG
-                echo "$dags" | /shared-bin/jq -c '.' | while read -r dag; do
-                    dag_id=$(echo "$dag" | /shared-bin/jq -r '.dag_id')
-                    is_paused=$(echo "$dag" | /shared-bin/jq -r '.is_paused')
-                    description=$(echo "$dag" | /shared-bin/jq -r '.description')
+                echo "$dags" | jq -c '.' | while read -r dag; do
+                    dag_id=$(echo "$dag" | jq -r '.dag_id')
+                    is_paused=$(echo "$dag" | jq -r '.is_paused')
+                    description=$(echo "$dag" | jq -r '.description')
 
                     # Extract release name from description
                     release_name=$(extract_release_name "$description")
@@ -275,16 +251,16 @@ manifests:
                     echo "Processing DAG: $dag_id -> StatefulSet: $statefulset_name"
 
                     # Check if StatefulSet exists
-                    if /shared-bin/kubectl get statefulset -n {{ namespace }} "$statefulset_name" &>/dev/null; then
+                    if kubectl get statefulset -n {{ namespace }} "$statefulset_name" &>/dev/null; then
                         # Scale based on pause status
                         if [ "$is_paused" = "true" ]; then
                             echo "DAG $dag_id is paused, scaling $statefulset_name down to 0"
-                            /shared-bin/kubectl -n {{ namespace }} patch statefulset "$statefulset_name" \
+                            kubectl -n {{ namespace }} patch statefulset "$statefulset_name" \
                             --type='json' \
                             -p='[{"op": "replace", "path": "/spec/replicas", "value":0}]'
                         else
                             echo "DAG $dag_id is active, scaling $statefulset_name up to 1"
-                            /shared-bin/kubectl -n {{ namespace }} patch statefulset "$statefulset_name" \
+                            kubectl -n {{ namespace }} patch statefulset "$statefulset_name" \
                             --type='json' \
                             -p='[{"op": "replace", "path": "/spec/replicas", "value":1}]'
                         fi
@@ -292,9 +268,6 @@ manifests:
                         echo "Warning: StatefulSet $statefulset_name not found in namespace {{ namespace }}"
                     fi
                 done
-            volumes:
-            - name: shared-bin
-              emptyDir: {}
             restartPolicy: OnFailure
 - apiVersion: v1
   kind: ServiceAccount

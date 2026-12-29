@@ -91,7 +91,7 @@ resource "google_container_cluster" "cluster" {
   node_config {
     machine_type = var.machine_type
     disk_size_gb = 50
-    disk_type    = "pd-standard"
+    disk_type    = "pd-balanced"
     image_type   = "COS_CONTAINERD"
     dynamic "workload_metadata_config" {
       for_each = local.workload_identity_config
@@ -301,7 +301,7 @@ resource "google_container_node_pool" "node_pool" {
     ]
 
     disk_size_gb    = var.disk_size_gb
-    disk_type       = "pd-standard"
+    disk_type       = "pd-balanced"
     preemptible     = var.preemptible
     spot            = var.spot
     service_account = google_service_account.gke_service_account.email
