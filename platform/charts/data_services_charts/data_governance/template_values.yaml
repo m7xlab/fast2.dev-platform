@@ -318,11 +318,11 @@ manifests:
           client = graphql_helpers.get_datahub_client()
           result = graphql_helpers.execute_graphql(
               client._graph,
-              query="query exists($urn: String!) { entity(urn: $urn) { urn } }",
+              query="query exists($urn: String!) { entityExists(urn: $urn) }",
               variables={"urn": urn},
               operation_name="exists",
           )
-          return bool(result.get("entity"))
+          return result.get("entityExists") is True
 
 
       def create_domain(name: str, description: str | None = None, parent_domain_urn: str | None = None,
@@ -380,26 +380,36 @@ manifests:
           return {**result, "created": True}
 
 
-      def set_pipeline_description(urn: str, description: str) -> dict:
-          """Set the description of a pipeline (urn:li:dataFlow:..., such as an Airflow DAG or an Airbyte
-          connection) or a task (urn:li:dataJob:...). update_description does not support these types.
+      def set_description(urn: str, description: str) -> dict:
+          """Set the description of an entity that update_description does not support: a pipeline
+          (urn:li:dataFlow:..., such as an Airflow DAG or an Airbyte connection), a task (urn:li:dataJob:...),
+          a dashboard (urn:li:dashboard:...) or a chart (urn:li:chart:...).
           """
           from datahub.emitter.mcp import MetadataChangeProposalWrapper
-          from datahub.metadata.schema_classes import EditableDataFlowPropertiesClass, EditableDataJobPropertiesClass
+          from datahub.metadata.schema_classes import (
+              EditableChartPropertiesClass,
+              EditableDashboardPropertiesClass,
+              EditableDataFlowPropertiesClass,
+              EditableDataJobPropertiesClass,
+          )
 
-          if urn.startswith("urn:li:dataFlow:"):
-              aspect = EditableDataFlowPropertiesClass(description=description)
-          elif urn.startswith("urn:li:dataJob:"):
-              aspect = EditableDataJobPropertiesClass(description=description)
-          else:
-              raise ValueError("urn must be a dataFlow or dataJob urn; use update_description for other entities")
+          aspects = {
+              "urn:li:dataFlow:": EditableDataFlowPropertiesClass,
+              "urn:li:dataJob:": EditableDataJobPropertiesClass,
+              "urn:li:dashboard:": EditableDashboardPropertiesClass,
+              "urn:li:chart:": EditableChartPropertiesClass,
+          }
+          aspect_class = next((cls for prefix, cls in aspects.items() if urn.startswith(prefix)), None)
+          if aspect_class is None:
+              raise ValueError("urn must be a dataFlow, dataJob, dashboard or chart urn; use update_description for other entities")
           if not _exists(urn):
               raise ValueError(f"Entity does not exist in DataHub: {urn}")
+          aspect = aspect_class(description=description)
           graphql_helpers.get_datahub_client()._graph.emit(MetadataChangeProposalWrapper(entityUrn=urn, aspect=aspect))
           return {"success": True, "urn": urn}
 
 
-      EXTRA_TOOLS = (create_domain, create_glossary_node, create_glossary_term, create_tag, set_pipeline_description)
+      EXTRA_TOOLS = (create_domain, create_glossary_node, create_glossary_term, create_tag, set_description)
 
 
       def register_extra_tools(mcp) -> None:
