@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.7.10](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.9...v1.7.10) (2026-12-29)
+
+
+### Bug Fixes
+
+* **data-governance:** DataHub MCP create tools create entities that do not exist ([#123](https://github.com/m7xlab/fast2.dev-platform/issues/123)) ([84041f5](https://github.com/m7xlab/fast2.dev-platform/commit/84041f521564c1bf6752e504fee82007c6aafe5a))
+
 ## [1.7.9](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.8...v1.7.9) (2026-12-28)
 
 

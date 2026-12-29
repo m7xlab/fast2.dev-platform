@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.5](https://github.com/m7xlab/fast2.dev-platform/compare/cicd-runner-v1.1.4...cicd-runner-v1.1.5) (2026-12-29)
+
+
+### Bug Fixes
+
+* **data-governance:** DataHub MCP create tools create entities that do not exist ([#123](https://github.com/m7xlab/fast2.dev-platform/issues/123)) ([84041f5](https://github.com/m7xlab/fast2.dev-platform/commit/84041f521564c1bf6752e504fee82007c6aafe5a))
+
 ## [1.1.4](https://github.com/m7xlab/fast2.dev-platform/compare/cicd-runner-v1.1.3...cicd-runner-v1.1.4) (2026-12-28)
 
 
