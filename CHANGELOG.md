@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.7.11](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.10...v1.7.11) (2026-12-29)
+
+
+### Bug Fixes
+
+* **platform:** install kubectl from the v1.37 package repo ([#125](https://github.com/m7xlab/fast2.dev-platform/issues/125)) ([4d23b7a](https://github.com/m7xlab/fast2.dev-platform/commit/4d23b7a6d9d7eb20b67b676ac9cbf93ad740b25e))
+
 ## [1.7.10](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.9...v1.7.10) (2026-12-29)
 
 
