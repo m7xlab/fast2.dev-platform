@@ -7,12 +7,12 @@
   "images": {
     "platform": {
       "repository": "docker.io/m7xlab/fast2dev-platform",
-      "tag": "v1.7.13",
+      "tag": "v1.7.14",
       "path": "platform"
     },
     "control-plane": {
       "repository": "docker.io/m7xlab/fast2dev-control-plane",
-      "tag": "v1.6.8",
+      "tag": "v1.6.9",
       "path": "services/control_plane"
     },
     "console-idp": {
@@ -42,7 +42,7 @@
     },
     "cicd-runner": {
       "repository": "docker.io/m7xlab/fast2dev-cicd-runner",
-      "tag": "v1.1.5",
+      "tag": "v1.1.6",
       "path": "services/cicd/runner"
     },
     "replication-monitoring": {
@@ -52,42 +52,42 @@
     },
     "replication-destinations": {
       "repository": "docker.io/m7xlab/fast2dev-replication-destinations",
-      "tag": "v1.1.1",
+      "tag": "v1.1.2",
       "path": "services/replication/destinations-job"
     },
     "airbyte-metrics-fast2dev-ddp": {
       "repository": "docker.io/m7xlab/fast2dev-airbyte-metrics-fast2dev-ddp",
-      "tag": "v1.1.0",
+      "tag": "v1.1.1",
       "path": "services/replication/airbyte-metrics-fast2dev-ddp"
     },
     "airbyte-cdk-versions": {
       "repository": "docker.io/m7xlab/fast2dev-airbyte-cdk-versions",
-      "tag": "v1.0.0",
+      "tag": "v1.0.1",
       "path": "services/replication/airbyte-cdk-versions"
     },
     "airbyte-cleanup": {
       "repository": "docker.io/m7xlab/fast2dev-airbyte-cleanup",
-      "tag": "v1.0.0",
+      "tag": "v1.0.1",
       "path": "platform/charts/data_services_charts/data_replication/airbyte-cleanup"
     },
     "airbyte-mcp": {
       "repository": "docker.io/m7xlab/fast2dev-airbyte-mcp",
-      "tag": "v1.0.1",
+      "tag": "v1.0.2",
       "path": "services/replication/mcp"
     },
     "data-streaming": {
       "repository": "docker.io/m7xlab/fast2dev-data-streaming",
-      "tag": "v3.1.0-1.1.0",
+      "tag": "v3.1.0-1.1.1",
       "path": "services/streaming"
     },
     "orchestration-airflow": {
       "repository": "docker.io/m7xlab/fast2dev-orchestration-airflow",
-      "tag": "v3.4.1-1.1.1",
+      "tag": "v3.4.1-1.1.2",
       "path": "services/orchestration/airflow-3"
     },
     "airflow-cleanup": {
       "repository": "docker.io/m7xlab/fast2dev-airflow-cleanup",
-      "tag": "v1.0.0",
+      "tag": "v1.0.1",
       "path": "platform/charts/data_services_charts/data_orchestration/airflow-cleanup"
     },
     "orchestrator": {
@@ -97,17 +97,17 @@
     },
     "modeling-code-server": {
       "repository": "docker.io/m7xlab/fast2dev-modeling-code-server",
-      "tag": "v4.151.0-1.3.1",
+      "tag": "v4.151.0-1.3.2",
       "path": "services/modeling/code-server"
     },
     "modeling-jupyterlab": {
       "repository": "docker.io/m7xlab/fast2dev-modeling-jupyterlab",
-      "tag": "v2026-12-28-1.1.2",
+      "tag": "v2026-12-28-1.1.3",
       "path": "services/modeling/jupyterlab"
     },
     "analysis-import": {
       "repository": "docker.io/m7xlab/fast2dev-analysis-import",
-      "tag": "v1.1.1",
+      "tag": "v1.1.2",
       "path": "services/analysis/import"
     },
     "analysis-superset": {
@@ -122,12 +122,12 @@
     },
     "lightdash-init-job": {
       "repository": "docker.io/m7xlab/fast2dev-lightdash-init-job",
-      "tag": "v1.0.1",
+      "tag": "v1.0.2",
       "path": "services/analysis/lightdash-init-job"
     },
     "data-governance-hub": {
       "repository": "docker.io/m7xlab/fast2dev-data-governance-hub",
-      "tag": "v1.1.0",
+      "tag": "v1.1.1",
       "path": "services/governance/hub-job"
     }
   }

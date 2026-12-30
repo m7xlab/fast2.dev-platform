@@ -250,7 +250,7 @@ manifests:
       spec:
         containers:
         - name: setup-lightdash-organization
-          image: docker.io/m7xlab/fast2dev-lightdash-init-job:v1.0.1
+          image: docker.io/m7xlab/fast2dev-lightdash-init-job:v1.0.2
           imagePullPolicy: IfNotPresent
           env:
           - name: BI_CUSTOMER_ROOT_USER_API_TOKEN

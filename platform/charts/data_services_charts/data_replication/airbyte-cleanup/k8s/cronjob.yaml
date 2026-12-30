@@ -48,7 +48,7 @@ spec:
 
           containers:
             - name: airbyte-cleanup
-              image: docker.io/m7xlab/fast2dev-airbyte-cleanup:v1.0.0
+              image: docker.io/m7xlab/fast2dev-airbyte-cleanup:v1.0.1
               imagePullPolicy: Always
 
               resources:
