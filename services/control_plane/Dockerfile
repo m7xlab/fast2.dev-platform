@@ -3,11 +3,11 @@
 # fast2dev Control Plane — multi-stage build
 #
 #   stage 1  node:24-alpine   builds the React/Vite SPA  -> /frontend/dist
-#   stage 2  python:3.12      installs the FastAPI deps  -> /app
-#   stage 3  python:3.12-slim runtime, copies both, runs alembic + uvicorn
+#   stage 2  python:3.13      installs the FastAPI deps  -> /app
+#   stage 3  python:3.13-slim runtime, copies both, runs alembic + uvicorn
 # =============================================================================
 
-ARG PYTHON_VERSION=3.12
+ARG PYTHON_VERSION=3.13
 ARG NODE_VERSION=24-alpine
 
 # ---------- Stage 1: frontend ----------
@@ -46,52 +46,52 @@ WORKDIR /app
 # the source in afterwards so /app/app/ takes precedence over site-packages.
 COPY pyproject.toml ./
 RUN uv pip install --system --no-deps . && \
-    rm -rf /usr/local/lib/python3.12/site-packages/app
+    rm -rf /usr/local/lib/python3.13/site-packages/app
 # Re-resolve transitive deps from pyproject.toml directly so we don't miss
 # anything that `uv pip install .` would have pulled in.
 RUN uv pip install --system \
-        fastapi==0.162.4 \
-        "uvicorn[standard]==0.32.1" \
-        python-multipart==0.0.33 \
-        gunicorn==23.0.0 \
+        fastapi==0.170.5 \
+        "uvicorn[standard]==0.58.0" \
+        python-multipart==0.0.37 \
+        gunicorn==27.0.1 \
         pydantic==2.14.4 \
-        pydantic-settings==2.7.0 \
-        "SQLAlchemy[asyncio]==2.0.36" \
-        alembic==1.14.0 \
-        asyncpg==0.30.0 \
-        psycopg2-binary==2.9.10 \
-        greenlet==3.1.1 \
-        authlib==1.9.5 \
+        pydantic-settings==2.16.4 \
+        "SQLAlchemy[asyncio]==2.1.10" \
+        alembic==1.20.1 \
+        asyncpg==0.32.0 \
+        psycopg2-binary==2.9.13 \
+        greenlet==3.5.6 \
+        authlib==1.10.0 \
         itsdangerous==2.2.0 \
         "pyjwt[crypto]==2.15.1" \
-        mcp==2.3.0 \
-        httpx==0.28.1 \
-        prometheus-client==0.26.0 \
+        mcp==2.4.1 \
+        httpx==0.29.0 \
+        prometheus-client==0.27.0 \
         aiohttp==3.14.5 \
-        google-cloud-bigquery==3.29.0 \
+        google-cloud-bigquery==3.47.2 \
         # Pinned to 2.31.0: 2.27.0 pins protobuf<6,
         # which collides with dbt-core 1.12.1's protobuf>=6 floor.
-        google-cloud-bigquery-storage==2.31.0 \
-        google-cloud-storage==2.19.0 \
+        google-cloud-bigquery-storage==2.44.0 \
+        google-cloud-storage==3.18.2 \
         snowflake-connector-python==4.8.1 \
         snowflake-sqlalchemy==1.11.1 \
-        boto3==1.35.81 \
-        kubernetes==31.0.0 \
-        azure-identity==1.27.0 \
-        msal==1.39.0 \
+        boto3==1.45.10 \
+        kubernetes==37.0.3 \
+        azure-identity==1.27.1 \
+        msal==1.40.0 \
         # Pinned to 3.1.6: dbt-core 1.12.1 requires
         # jinja2>=3.1.6 (transitively via metricflow).
         jinja2==3.1.6 \
-        pyyaml==6.0.2 \
+        pyyaml==6.0.5 \
         # dbt Project Management (Phase 1) — ruamel.yaml round-trip
         # YAML editing (comment preservation, app/services/dbt_mgmt/
         # yaml_edit.py) + yamllint for the pre-publish validation
         # endpoint. Listed explicitly because the install above is
         # --no-deps plus this hardcoded pin list.
-        ruamel.yaml==0.18.6 \
-        yamllint==1.35.1 \
-        tenacity==9.0.0 \
-        structlog==24.4.0 \
+        ruamel.yaml==0.19.1 \
+        yamllint==1.38.0 \
+        tenacity==9.1.4 \
+        structlog==26.1.0 \
         # OTel log export. The exporter is optional (the CP
         # keeps logging to stdout even when the collector is down), so
         # these deps live in the runtime stage. The OTel collector is
@@ -99,21 +99,21 @@ RUN uv pip install --system \
         # data-orchestration-otel-collector:4318.
         # Pinned to 1.46.1 because dbt-core 1.12.1 requires
         # protobuf>=6,<8, and OTel < 1.39 still pins protobuf<6.
-        "opentelemetry-api==1.46.1" \
-        "opentelemetry-sdk==1.46.1" \
-        "opentelemetry-exporter-otlp-proto-http==1.46.1" \
-        "apscheduler[sqlalchemy]==3.10.4" \
-        tzdata==2024.2 \
-        croniter==5.0.1 \
+        "opentelemetry-api==1.46.2" \
+        "opentelemetry-sdk==1.46.2" \
+        "opentelemetry-exporter-otlp-proto-http==1.46.2" \
+        "apscheduler[sqlalchemy]==3.11.4" \
+        tzdata==2026.6 \
+        croniter==8.0.1 \
         "sqlglot>=26.2.0,<32.0.0" \
-        dbterd==1.38.0 \
+        dbterd==1.38.1 \
         # dbt-core 1.9.2 had a buggy test dispatcher (wrapped every
         # generic test in ``dbt_macro__<name>`` and rejected the
         # ``arguments:`` test config). 1.12.x ships the
         # new generic-test schema AND the dbt-bigquery 1.12.x line
         # keeps the adapter aligned. See pyproject.toml for details.
-        dbt-core==1.12.6 \
-        dbt-bigquery==1.12.3 \
+        dbt-core==1.12.8 \
+        dbt-bigquery==1.12.5 \
         dbt-duckdb==1.12.0 \
         duckdb==2.0.1 \
         "gitpython>=3.1.40" \
@@ -122,12 +122,12 @@ RUN uv pip install --system \
         "fastapi-cors>=0.0.6" \
         "pyarrow>=18.0.0" \
         "cachetools>=5.5.0" \
-        "redis[hiredis]==5.2.1" \
+        "redis[hiredis]==8.2.1" \
         # Pillow for the avatar upload endpoint
         # (app/routers/avatar.py). Pure-python wheel; no extra apt
-        # packages needed beyond the python:3.12-slim base image.
+        # packages needed beyond the python:3.13-slim base image.
         "Pillow==13.0.0" \
-        graphviz==0.20.3 \
+        graphviz==0.21 \
         # f2dq CLI deps. The engine at ``app/f2dq_engine/`` imports these when an
         # operator runs ``python -m app.f2dq_engine`` on a
         # workstation. The FastAPI server never imports
@@ -135,10 +135,10 @@ RUN uv pip install --system \
         # container — but the image ships them so the dev path
         # matches the deployed path. Pinned to 8.3.3 because
         # dbt-core 1.12.1 requires click>=8.3.0.
-        click==8.3.3 \
-        yachalk==0.1.0 \
-        tabulate==0.9.0 \
-        jsonschema==4.23.0 \
+        click==8.5.1 \
+        yachalk==0.1.8 \
+        tabulate==0.10.0 \
+        jsonschema==4.26.0 \
         requests==2.34.2 \
         # dbdocs — f2dc (fork of dbdocs) — MIT licensed. The f2dc
         # catalog runner invokes ``dbdocs generate`` to produce the
@@ -148,7 +148,7 @@ RUN uv pip install --system \
         # alternative dbt docs site (model browser, ERD, column-level
         # lineage).
         dbdocs>=0.9.0 \
-        # Modern setuptools >= 68 is fine; the python:3.12-slim base image
+        # Modern setuptools >= 68 is fine; the python:3.13-slim base image
         # ships a compatible version.
         "starlette>=1.3.1" \
         "cryptography>=50.0.2,<51" \
@@ -214,7 +214,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY --from=backend /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
+COPY --from=backend /usr/local/lib/python3.13/site-packages /usr/local/lib/python3.13/site-packages
 COPY --from=backend /usr/local/bin /usr/local/bin
 COPY --from=backend /app /app
 
