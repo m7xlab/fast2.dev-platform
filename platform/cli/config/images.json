@@ -7,7 +7,7 @@
   "images": {
     "platform": {
       "repository": "docker.io/m7xlab/fast2dev-platform",
-      "tag": "v1.7.12",
+      "tag": "v1.7.13",
       "path": "platform"
     },
     "control-plane": {
@@ -117,7 +117,7 @@
     },
     "analysis-metabase": {
       "repository": "docker.io/m7xlab/fast2dev-analysis-metabase",
-      "tag": "v0.66.4-1.1.1",
+      "tag": "v0.66.4-1.1.2",
       "path": "services/analysis/metabase"
     },
     "lightdash-init-job": {
