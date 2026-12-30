@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.7.13](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.12...v1.7.13) (2026-12-30)
+
+
+### Bug Fixes
+
+* **deps:** build the Metabase v0.66.4 image and pin its upstream by digest ([#130](https://github.com/m7xlab/fast2.dev-platform/issues/130)) ([a32b330](https://github.com/m7xlab/fast2.dev-platform/commit/a32b330b16ce56797a8e678189e665900887af9e))
+
 ## [1.7.12](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.11...v1.7.12) (2026-12-29)
 
 
