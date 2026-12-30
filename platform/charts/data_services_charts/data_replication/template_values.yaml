@@ -2357,7 +2357,7 @@ cron:
   # fast2dev temporary solution for Connector Builder CDK image versions (airbytehq/airbyte#84928): remove this container and enable jobs.declarativeSourcesUpdater once Airbyte fixes it.
   extraContainers:
     - name: fast2dev-cdk-versions
-      image: docker.io/m7xlab/fast2dev-airbyte-cdk-versions:v1.0.0
+      image: docker.io/m7xlab/fast2dev-airbyte-cdk-versions:v1.0.1
       imagePullPolicy: IfNotPresent
       env:
         - name: INTERVAL_HOURS

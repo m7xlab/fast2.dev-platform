@@ -353,7 +353,7 @@ spec:
           serviceAccountName: airflow-cleanup
           containers:
           - name: airflow-cleanup
-            image: docker.io/m7xlab/fast2dev-airflow-cleanup:{{ cleanup_image_tag | default("v1.0.0") }}
+            image: docker.io/m7xlab/fast2dev-airflow-cleanup:{{ cleanup_image_tag | default("v1.0.1") }}
             imagePullPolicy: IfNotPresent
             resources:
               requests:

@@ -816,7 +816,7 @@ extraObjects:
         serviceAccountName: airbyte-admin
         containers:
         - name: airbyte-default-destination
-          image: docker.io/m7xlab/fast2dev-replication-destinations:v1.1.1
+          image: docker.io/m7xlab/fast2dev-replication-destinations:v1.1.2
           imagePullPolicy: IfNotPresent
           env:
           - name: DATA_SYNC_BASE_API_URL
@@ -1075,7 +1075,7 @@ extraObjects:
             restartPolicy: Never
             containers:
             - name: airbyte-cleanup
-              image: docker.io/m7xlab/fast2dev-airbyte-cleanup:{{ cleanup_image_tag | default("v1.0.0") }}
+              image: docker.io/m7xlab/fast2dev-airbyte-cleanup:{{ cleanup_image_tag | default("v1.0.1") }}
               imagePullPolicy: IfNotPresent
               resources:
                 requests:
