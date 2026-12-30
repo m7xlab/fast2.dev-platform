@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.9](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.6.8...control-plane-v1.6.9) (2026-12-30)
+
+
+### Bug Fixes
+
+* **deps:** bump base images and bundled tools ([#132](https://github.com/m7xlab/fast2.dev-platform/issues/132)) ([ddc8dbb](https://github.com/m7xlab/fast2.dev-platform/commit/ddc8dbb977c7999558a0550665e81621da676c49))
+
 ## [1.6.8](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.6.7...control-plane-v1.6.8) (2026-12-28)
 
 
