@@ -9,7 +9,7 @@ FROM ${BASE_IMAGE}
 LABEL maintainer=support@fast2.dev
 
 ARG KUBECTL_VERSION=v1.38.0
-ARG YQ_VERSION=v4.54.3
+ARG YQ_VERSION=v4.55.1
 ARG TARGETARCH=amd64
 
 RUN curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl" \

@@ -2,13 +2,13 @@
 # =============================================================================
 # fast2dev Control Plane — multi-stage build
 #
-#   stage 1  node:20-alpine   builds the React/Vite SPA  -> /frontend/dist
+#   stage 1  node:24-alpine   builds the React/Vite SPA  -> /frontend/dist
 #   stage 2  python:3.12      installs the FastAPI deps  -> /app
 #   stage 3  python:3.12-slim runtime, copies both, runs alembic + uvicorn
 # =============================================================================
 
 ARG PYTHON_VERSION=3.12
-ARG NODE_VERSION=20-alpine
+ARG NODE_VERSION=24-alpine
 
 # ---------- Stage 1: frontend ----------
 FROM --platform=$BUILDPLATFORM node:${NODE_VERSION} AS frontend

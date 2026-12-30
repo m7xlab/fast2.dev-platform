@@ -72,7 +72,7 @@ RUN python3.13 -m pip install --upgrade -r /usr/pypi_app/requirements.txt --no-c
 RUN ln -sf /usr/local/bin/python3.13 /usr/bin/python \
   && ln -sf /usr/local/bin/pip3.13 /usr/bin/pip
 
-ARG YQ_VERSION=v4.54.3
+ARG YQ_VERSION=v4.55.1
 RUN curl -fsSL -o /usr/local/bin/yqs https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64 \
   && chmod a+x /usr/local/bin/yqs
 
@@ -82,8 +82,8 @@ ARG GLAB_VERSION=1.141.0
 ARG GLAB_SHA256=0147da1669cc0833533cc31d444294a9cac14577637eb181a327383c7a063893
 ARG TEA_VERSION=0.16.0
 ARG TEA_SHA256=9c142c8a0b31485eea2387031c1c404f12b7141075eb4ffbd7ced49441590636
-ARG GITEA_MCP_VERSION=1.14.0
-ARG GITEA_MCP_SHA256=38936d2c533e956caa70e986c3698f4923c57bde4c12c5b1aff59e30d3943656
+ARG GITEA_MCP_VERSION=1.15.0
+ARG GITEA_MCP_SHA256=da025fec9378f4c013b190780835c7eddc55840989c0025f042dcbb5038783da
 RUN curl -fsSL -o /tmp/gh.tgz https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_amd64.tar.gz \
   && echo "${GH_SHA256}  /tmp/gh.tgz" | sha256sum -c - \
   && tar xzf /tmp/gh.tgz --strip-components=2 -C /usr/local/bin gh_${GH_VERSION}_linux_amd64/bin/gh \
@@ -100,9 +100,9 @@ RUN curl -fsSL -o /tmp/gh.tgz https://github.com/cli/cli/releases/download/v${GH
   && gh --version && glab --version && tea --version && gitea-mcp --version
 
 ARG NODE_MAJOR=26
-ARG LIGHTDASH_CLI_VERSION=3.351.4
-ARG CLAUDE_CODE_VERSION=2.1.329
-ARG CODEX_VERSION=0.171.0
+ARG LIGHTDASH_CLI_VERSION=3.560.0
+ARG CLAUDE_CODE_VERSION=2.1.358
+ARG CODEX_VERSION=0.180.0
 RUN curl -fsSL https://deb.nodesource.com/setup_${NODE_MAJOR}.x | bash - \
   && apt-get install -yq --no-install-recommends nodejs \
   && mkdir -p /opt/npm-global \
@@ -114,7 +114,7 @@ RUN curl -fsSL https://deb.nodesource.com/setup_${NODE_MAJOR}.x | bash - \
 ENV NPM_CONFIG_PREFIX=/opt/npm-global
 ENV PATH="/home/coder/.local/bin:/opt/npm-global/bin:${PATH}"
 
-ARG GCLOUD_SDK_VERSION=594.0.0
+ARG GCLOUD_SDK_VERSION=596.0.2
 RUN curl -fsSL https://packages.cloud.google.com/apt/doc/apt-key.gpg \
     | gpg --dearmor -o /usr/share/keyrings/cloud.google.gpg \
   && echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" \

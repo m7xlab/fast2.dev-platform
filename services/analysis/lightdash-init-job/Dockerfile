@@ -1,4 +1,4 @@
-FROM python:3.11.15-slim-bookworm
+FROM python:3.11.18-slim-bookworm
 LABEL maintainer=support@fast2.dev
 RUN apt-get update \
  && apt-get upgrade -y \

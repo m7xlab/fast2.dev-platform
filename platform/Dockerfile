@@ -8,7 +8,7 @@ ARG build_for=linux/amd64
 ##
 # base image (abstract)
 ##
-FROM --platform=$build_for python:3.11.15-slim-bookworm AS base
+FROM --platform=$build_for python:3.11.18-slim-bookworm AS base
 LABEL maintainer=M7XLab(c)
 RUN apt-get update \
  && apt-get upgrade -y \
