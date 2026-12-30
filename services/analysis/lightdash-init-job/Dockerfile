@@ -11,4 +11,5 @@ RUN python -m pip install --no-cache-dir --upgrade pip \
   && fast2dev-lightdash-init --help >/dev/null
 
 ENV PYTHONUNBUFFERED=1
+USER 10001
 ENTRYPOINT ["fast2dev-lightdash-init"]

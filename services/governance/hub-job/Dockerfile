@@ -17,4 +17,5 @@ COPY customer_data_governance_hub_operator.py .
 ENV PYTHONUNBUFFERED=1
 
 # Run the script
+USER 10001
 ENTRYPOINT ["python", "customer_data_governance_hub_operator.py"] 
