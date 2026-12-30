@@ -277,8 +277,8 @@ services:
     image: docker.io/m7xlab/fast2dev-analysis-metabase
     description: "Metabase on a glibc Java runtime with the MotherDuck DuckDB driver built in."
     area: analysis
-    version: v0.66.3-1.1.1
-    upstream: "0.66.3"
+    version: v0.66.4-1.1.1
+    upstream: "0.66.4"
     chart: platform/charts/data_services_charts/data_analysis
     domain: analysis
     deps: []
