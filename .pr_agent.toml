@@ -10,6 +10,14 @@ per container image under services/, and Terraform modules (terraform-modules/).
 
 Prioritise, and report only what the diff supports:
 
+0. Private information (highest risk, always report, never a suggestion): this repository is
+   public and gets forked. Flag any added line with a personal name, personal or work email,
+   GitHub account names of individual contributors, local machine paths (/Users/, /home/<user>,
+   ~/Documents, C:\\Users), terminal or tmux session names, internal hostnames or IP addresses,
+   customer or employer names, real domains other than fast2.dev and example.com, cluster or
+   project names of real environments, or instructions written for one maintainer's machine or
+   workflow (agent skills, runbooks, personal notes). Such content must use placeholders or live
+   outside the repository.
 1. Security: secrets or credentials in code, values or logs; Keycloak, Vault or RBAC
    changes that widen access; unsafe shell, SQL or template injection; disabled TLS.
 2. Upgrade safety: chart value, secret path or database schema changes that break an
