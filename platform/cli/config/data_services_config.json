@@ -173,12 +173,12 @@
           "app_version": "6.1.0"
         },
         "lightdash": {
-          "chart_version": "2.16.2289",
-          "app_version": "3.556.1"
+          "chart_version": "2.16.2292",
+          "app_version": "3.558.0"
         },
         "metabase": {
           "chart_version": "2.27.8",
-          "app_version": "v0.66.3"
+          "app_version": "v0.66.4"
         }
       }
     },
