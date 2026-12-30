@@ -1,4 +1,4 @@
-FROM python:3.11.15-slim-bookworm
+FROM python:3.11.18-slim-bookworm
 LABEL maintainer=support@fast2.dev
 RUN apt-get update \
  && apt-get upgrade -y \
@@ -11,4 +11,5 @@ RUN python -m pip install --no-cache-dir --upgrade pip \
   && fast2dev-lightdash-init --help >/dev/null
 
 ENV PYTHONUNBUFFERED=1
+USER 10001
 ENTRYPOINT ["fast2dev-lightdash-init"]

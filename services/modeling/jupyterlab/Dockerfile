@@ -28,14 +28,14 @@ RUN apt-get update \
     gcc \
   && rm -rf /var/lib/apt/lists/*
 
-ARG YQ_VERSION=v4.54.3
+ARG YQ_VERSION=v4.55.1
 RUN curl -fsSL -o /usr/local/bin/yqs https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64 \
   && chmod a+x /usr/local/bin/yqs
 
 ARG NODE_MAJOR=26
-ARG LIGHTDASH_CLI_VERSION=3.351.4
-ARG CLAUDE_CODE_VERSION=2.1.329
-ARG CODEX_VERSION=0.171.0
+ARG LIGHTDASH_CLI_VERSION=3.560.0
+ARG CLAUDE_CODE_VERSION=2.1.358
+ARG CODEX_VERSION=0.180.0
 RUN curl -fsSL https://deb.nodesource.com/setup_${NODE_MAJOR}.x | bash - \
   && apt-get install -yq --no-install-recommends nodejs \
   && mkdir -p /opt/npm-global \
@@ -47,7 +47,7 @@ RUN curl -fsSL https://deb.nodesource.com/setup_${NODE_MAJOR}.x | bash - \
 ENV NPM_CONFIG_PREFIX=/opt/npm-global
 ENV PATH="/home/jovyan/.local/bin:/opt/npm-global/bin:${PATH}"
 
-ARG GCLOUD_SDK_VERSION=594.0.0
+ARG GCLOUD_SDK_VERSION=596.0.2
 RUN curl -fsSL https://packages.cloud.google.com/apt/doc/apt-key.gpg \
     | gpg --dearmor -o /usr/share/keyrings/cloud.google.gpg \
   && echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" \

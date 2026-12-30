@@ -1,4 +1,4 @@
-FROM python:3.11.15-slim-bookworm
+FROM python:3.11.18-slim-bookworm
 LABEL maintainer=support@fast2.dev
 RUN apt-get update \
  && apt-get upgrade -y \
@@ -17,4 +17,5 @@ COPY customer_data_governance_hub_operator.py .
 ENV PYTHONUNBUFFERED=1
 
 # Run the script
+USER 10001
 ENTRYPOINT ["python", "customer_data_governance_hub_operator.py"] 

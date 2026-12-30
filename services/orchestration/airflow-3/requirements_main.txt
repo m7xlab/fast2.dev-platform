@@ -8,7 +8,7 @@ apache-airflow-providers-cncf-kubernetes==10.25.0
 apache-airflow-providers-snowflake==6.20.0
 apache-airflow-providers-fab==3.10.2
 cryptography>=44.0.3
-pyarrow==25.0.1
+pyarrow==26.0.1
 opentelemetry-exporter-otlp==1.45.2
 opentelemetry-exporter-otlp-proto-common==1.45.2
 opentelemetry-exporter-otlp-proto-http==1.45.2

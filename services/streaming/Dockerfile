@@ -6,7 +6,7 @@ ARG SEATUNNEL_VERSION=3.1.0
 ARG CONNECTOR_REPO=https://github.com/m7xlab/fast2.dev-data-streaming-seatunnel.git
 ARG CONNECTOR_REF=2312a38d248dd95337ac75f78d1ea1fcb3f7820c
 
-FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/maven:3.9-eclipse-temurin-11 AS connectors
+FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/maven:3.10-eclipse-temurin-11 AS connectors
 ARG CONNECTOR_REPO
 ARG CONNECTOR_REF
 RUN set -eu; \
@@ -23,7 +23,7 @@ RUN set -eu; \
       cp --parents org/apache/seatunnel/engine/server/"$class"*.class /out/engine-classes/; \
     done
 
-FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/maven:3.9-eclipse-temurin-11 AS drivers
+FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/maven:3.10-eclipse-temurin-11 AS drivers
 ARG DUCKDB_JDBC_VERSION=1.5.6.0
 ARG DUCKDB_JDBC_SHA256=04ae3375d7c40dc88dc9bf0014b82ba5e66715564584af4e3abea39c7ba144d3
 ARG POSTGRESQL_JDBC_VERSION=42.7.15
@@ -40,7 +40,7 @@ RUN set -eu; \
     fetch org/postgresql postgresql "${POSTGRESQL_JDBC_VERSION}" "${POSTGRESQL_JDBC_SHA256}"; \
     fetch com/amazonaws aws-java-sdk-bundle "${AWS_SDK_BUNDLE_VERSION}" "${AWS_SDK_BUNDLE_SHA256}"
 
-FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/node:20 AS ui
+FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/node:24 AS ui
 COPY --from=connectors /src/seatunnel-engine/seatunnel-engine-ui /ui
 COPY ui/ /ui/
 RUN set -eu; cd /ui; \
@@ -52,7 +52,7 @@ RUN set -eu; cd /ui; \
 
 FROM docker.io/apache/seatunnel:${SEATUNNEL_VERSION} AS dist
 
-FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/maven:3.9-eclipse-temurin-11 AS starter
+FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/maven:3.10-eclipse-temurin-11 AS starter
 COPY --from=dist /opt/seatunnel/starter/seatunnel-starter.jar /work/seatunnel-starter.jar
 COPY --from=connectors /out/engine-classes/ /work/classes/
 COPY --from=ui /out/ui/ /work/ui-root/ui/

@@ -18,7 +18,7 @@ USER 0
 # Bumped 512.0.0 -> 573.0.0: rebuilt Go binaries (gcloud-crc32c, gke-gcloud-auth-plugin)
 # remediate CVE-2025-68121 (crypto/tls). kubectl is installed standalone below instead
 # of via the gcloud component (the bundled multi-version kubectl ships old Go 1.22.x).
-ARG CLOUD_SDK_VERSION=573.0.0
+ARG CLOUD_SDK_VERSION=596.0.2
 # Pinned kubectl built with patched Go (>=1.24.13) — also remediates CVE-2025-68121.
 ARG KUBECTL_VERSION=v1.38.0
 ENV GCLOUD_HOME=/opt/google-cloud-sdk

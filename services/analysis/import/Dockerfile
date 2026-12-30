@@ -3,7 +3,7 @@
 ##
 ARG build_for=linux/amd64
 
-FROM --platform=$build_for python:3.11.15-slim-bookworm
+FROM --platform=$build_for python:3.11.18-slim-bookworm
 LABEL maintainer=support@fast2.dev
 RUN apt-get update \
  && apt-get upgrade -y \

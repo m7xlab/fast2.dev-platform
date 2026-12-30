@@ -13,6 +13,10 @@ vulnerabilities:
     paths:
       - opt/seatunnel/starter/seatunnel-starter.jar
     statement: hazelcast is embedded in SeaTunnel 3.1.0 (latest upstream); the cluster port only accepts SeaTunnel pods via the chart NetworkPolicy
+  - id: CVE-2026-111497
+    paths:
+      - usr/local/lib/python3.12/site-packages/pyarrow-*.dist-info/METADATA
+    statement: pyarrow is pinned below 22 by PyAirbyte (airbyte-mcp image); the MCP server only calls the Airbyte API and never decodes Brotli-compressed Arrow or Parquet input
 secrets:
   - id: gcp-service-account
     paths:
