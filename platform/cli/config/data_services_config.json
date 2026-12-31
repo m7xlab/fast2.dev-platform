@@ -25,7 +25,7 @@
     },
     "2.0_object_storage_operator": {
       "name": "Object Storage",
-      "chart_version": "1.0.7",
+      "chart_version": "1.1.0",
       "namespace": "global-object-storage",
       "required_params": [
         "customer",
@@ -39,7 +39,7 @@
     },
     "2.5_services_logs": {
       "name": "Services Logs",
-      "chart_version": "22.8.1",
+      "chart_version": "22.8.2",
       "alloy_chart_version": "1.17.0",
       "namespace": "monitoring",
       "required_params": [
@@ -200,7 +200,7 @@
     "13.0_data_mcp_hub": {
       "name": "MCP Hub",
       "chart_version": "1.0.0",
-      "app_version": "1.8.1",
+      "app_version": "1.9.0",
       "grafana_mcp_version": "2.10.0",
       "kubernetes_mcp_version": "v0.2.0",
       "airbyte_mcp_version": "v1.0.2",
