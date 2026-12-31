@@ -25,7 +25,7 @@
     },
     "2.0_object_storage_operator": {
       "name": "Object Storage",
-      "chart_version": "1.1.0",
+      "chart_version": "1.0.7",
       "namespace": "global-object-storage",
       "required_params": [
         "customer",
