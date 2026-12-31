@@ -4,6 +4,13 @@ All notable changes to fast2.dev are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.7.15](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.14...v1.7.15) (2026-12-31)
+
+
+### Bug Fixes
+
+* **deps:** agentgateway 1.9.0, Loki 22.8.2, StackGres 1.19.9 ([#134](https://github.com/m7xlab/fast2.dev-platform/issues/134)) ([91ff71f](https://github.com/m7xlab/fast2.dev-platform/commit/91ff71f189c32cb8652c9e0fadd4ce343161761f))
+
 ## [1.7.14](https://github.com/m7xlab/fast2.dev-platform/compare/v1.7.13...v1.7.14) (2026-12-30)
 
 
