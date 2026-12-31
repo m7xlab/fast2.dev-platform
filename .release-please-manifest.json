@@ -1,5 +1,5 @@
 {
-  ".": "1.7.14",
+  ".": "1.7.15",
   "platform/charts/data_services_charts/data_orchestration/airflow-cleanup": "1.0.1",
   "platform/charts/data_services_charts/data_replication/airbyte-cleanup": "1.0.1",
   "services/analysis/import": "1.1.2",
