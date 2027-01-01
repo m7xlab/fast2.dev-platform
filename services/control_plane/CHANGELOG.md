@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.10](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.6.9...control-plane-v1.6.10) (2027-01-01)
+
+
+### Bug Fixes
+
+* Keycloak login logo follows Appearance, bump Superset, Grafana, Lightdash, Keycloak and Loki ([#136](https://github.com/m7xlab/fast2.dev-platform/issues/136)) ([838782a](https://github.com/m7xlab/fast2.dev-platform/commit/838782a0c2964012bc0336bdb1c0e69b5e272f6f))
+
 ## [1.6.9](https://github.com/m7xlab/fast2.dev-platform/compare/control-plane-v1.6.8...control-plane-v1.6.9) (2026-12-30)
 
 
