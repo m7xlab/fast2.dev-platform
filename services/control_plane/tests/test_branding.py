@@ -105,6 +105,25 @@ def test_default_state_has_no_custom_logos(make_client):
     assert client.get("/api/branding/logo/horizontal").status_code == 404
 
 
+def test_default_fallback_redirects_to_bundled_logo(make_client):
+    anon = make_client(None)
+    r = anon.get("/api/branding/logo/vertical?fallback=default", follow_redirects=False)
+    assert r.status_code == 307
+    assert r.headers["location"] == "/logo-vertical-dark.png"
+    r = anon.get("/api/branding/logo/horizontal?fallback=default", follow_redirects=False)
+    assert r.headers["location"] == "/logo-horizontal-dark-bg.png"
+    assert anon.get("/api/branding/logo/vertical?fallback=other").status_code == 422
+
+
+def test_default_fallback_serves_uploaded_logo(make_client):
+    admin = make_client(ADMIN)
+    png = _image()
+    assert _upload(admin, "vertical", png).status_code == 200
+    r = make_client(None).get("/api/branding/logo/vertical?fallback=default", follow_redirects=False)
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "image/png"
+
+
 def test_single_logo_is_served_for_both_slots(make_client, fake_db):
     admin = make_client(ADMIN)
     png = _image()

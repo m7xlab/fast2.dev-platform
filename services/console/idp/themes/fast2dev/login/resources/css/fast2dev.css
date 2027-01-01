@@ -18,7 +18,6 @@
     --f2-wordmark-ink: #484848;
     --f2-wordmark-mist: #E8E9ED;
 
-    --keycloak-logo-url: url("../img/logo-horizontal-dark-bg.png");
     --keycloak-bg-logo-url: url("../img/keycloak-bg.png");
     --keycloak-logo-height: 72px;
     --keycloak-logo-width: 282px;
@@ -33,7 +32,6 @@
 }
 
 .pf-v5-theme-dark {
-    --keycloak-logo-url: url("../img/logo-horizontal-dark-bg.png");
     --keycloak-bg-logo-url: url("../img/keycloak-bg-dark.png");
     --keycloak-card-top-color: var(--f2-orange-highlight);
 
@@ -51,18 +49,23 @@
     }
 }
 
-div.kc-logo-text {
-    background-image: var(--keycloak-logo-url);
-    background-repeat: no-repeat;
-    background-position: center;
-    background-size: contain;
-    height: var(--keycloak-logo-height);
-    width: var(--keycloak-logo-width);
+/* Logo: the realm "HTML Display name" (an <img> pointing at the control
+   plane's /api/branding/logo/vertical), so Admin -> Appearance uploads show
+   here without a Keycloak change. Inline width/height from older snippets
+   are capped so a large logo cannot push the card down. */
+#kc-header-wrapper img {
+    display: block;
+    margin: 0 auto;
+    max-width: min(var(--keycloak-logo-width), 80vw) !important;
+    max-height: 200px !important;
+    width: auto !important;
+    height: auto !important;
+    object-fit: contain;
     filter: drop-shadow(0 28px 56px rgba(248, 131, 47, 0.40))
         drop-shadow(0 8px 18px rgba(201, 33, 37, 0.28));
 }
 
-.pf-v5-theme-dark div.kc-logo-text {
+.pf-v5-theme-dark #kc-header-wrapper img {
     filter: drop-shadow(0 28px 56px rgba(248, 131, 47, 0.32))
         drop-shadow(0 8px 18px rgba(201, 33, 37, 0.22));
 }

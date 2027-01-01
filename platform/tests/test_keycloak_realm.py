@@ -330,3 +330,33 @@ def test_realms_get_lockout_and_audit_events():
     changes.clear()
     kc.harden_realm(api, "master", changes)
     assert changes == []
+
+
+def test_login_logo_comes_from_the_control_plane(monkeypatch, tmp_path):
+    deployer = _deployer(monkeypatch, tmp_path, {})
+    realm = _realm(deployer, **deployer._realm_extras())
+    src = f"https://{deployer.customer_root_domain}/api/branding/logo/vertical?fallback=default"
+    assert f'src="{src}"' in realm["displayNameHtml"]
+    assert "https://fast2.dev/" not in realm["displayNameHtml"]
+
+
+DESIRED_LOGO = '<img src="https://data.example.com/api/branding/logo/vertical?fallback=default" alt="Data logo">'
+
+
+@pytest.mark.parametrize("current, updated", [
+    ("", True),
+    ('<img src="https://fast2.dev/logo-vertical-light.png" alt="Fast2.Dev Logo" style="width: 200px; height: 200px;">', True),
+    ('<img src="https://data.example.com/api/branding/logo/vertical" alt="Company Logo">', True),
+    (DESIRED_LOGO, False),
+    ("<b>Acme</b>", False),
+])
+def test_login_logo_migration_keeps_custom_display_names(current, updated):
+    from utils import keycloak_realm_reconcile as kc
+
+    api = _RealmApi({"data": {"displayNameHtml": current}})
+    changes = []
+    kc.brand_realm(api, {"displayNameHtml": DESIRED_LOGO}, changes)
+    assert ("data" in api.updates) is updated
+    if updated:
+        assert api.updates["data"] == {"displayNameHtml": DESIRED_LOGO}
+        assert changes == ["realm data login logo"]

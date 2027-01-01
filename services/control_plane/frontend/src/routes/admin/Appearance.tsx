@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle,
   Check,
-  Copy,
   Loader2,
   RotateCcw,
   Trash2,
@@ -64,9 +62,6 @@ const SLOT_COPY: Record<
   },
 };
 
-const DEFAULT_KEYCLOAK_SNIPPET =
-  '<img src="https://fast2.dev/logo-vertical-light.png" alt="Fast2.Dev Logo" style="width: 200px; height: 200px;">';
-
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
@@ -124,7 +119,7 @@ export function AdminAppearance() {
         </Button>
       </header>
 
-      <KeycloakCaution hasCustom={Boolean(state?.effective.vertical)} />
+      <KeycloakNote />
 
       {branding.isLoading && (
         <div className="flex justify-center p-8 text-sm text-muted-foreground">
@@ -153,61 +148,12 @@ export function AdminAppearance() {
   );
 }
 
-function KeycloakCaution({ hasCustom }: { hasCustom: boolean }) {
-  const [copied, setCopied] = useState(false);
-  const origin = typeof window === "undefined" ? "" : window.location.origin;
-  const snippet = hasCustom
-    ? `<img src="${origin}/api/branding/logo/vertical" alt="Company Logo" style="width: 200px; height: 200px;">`
-    : DEFAULT_KEYCLOAK_SNIPPET;
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(snippet);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      toast.error("Copy failed — select the snippet and copy it manually.");
-    }
-  }
-
+function KeycloakNote() {
   return (
-    <div
-      role="alert"
-      className="flex gap-3 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
-    >
-      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
-      <div className="min-w-0 flex-1 space-y-2">
-        <p className="font-semibold">Caution — the Keycloak login screen is separate</p>
-        <p>
-          Users sign in on the Keycloak page, which does not use these
-          logos. Update it too in Keycloak:{" "}
-          <strong>Realm Settings → HTML Display name</strong>, and paste
-          this snippet:
-        </p>
-        <div className="flex items-start gap-2">
-          <pre className="min-w-0 flex-1 overflow-x-auto whitespace-pre-wrap break-all rounded border border-amber-300 bg-white/70 p-2 font-mono text-xs text-foreground dark:border-amber-800 dark:bg-black/30">
-            {snippet}
-          </pre>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={copy}
-            aria-label="Copy snippet"
-            className="shrink-0 bg-white/70 dark:bg-black/30"
-          >
-            {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-            {copied ? "Copied" : "Copy"}
-          </Button>
-        </div>
-        {!hasCustom && (
-          <p className="text-xs opacity-80">
-            No custom logo yet — this is the default fast2.dev example.
-            Upload a logo to get a snippet pointing at your own image.
-          </p>
-        )}
-      </div>
-    </div>
+    <p className="text-sm text-muted-foreground">
+      The Keycloak sign-in page shows the vertical logo too, on a dark
+      background. Changes appear there on the next page load.
+    </p>
   );
 }
 

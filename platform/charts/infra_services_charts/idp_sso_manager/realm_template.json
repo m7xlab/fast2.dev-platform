@@ -2,7 +2,7 @@
   "id": "068ed079-21f8-461d-a7ee-4cf3a4ee7063",
   "realm": "{{ realm_name }}",
   "displayName": "{{ customer|title }} Fast2.Dev Platform Realm",
-  "displayNameHtml": "<img src=\"https://fast2.dev/logo-vertical-light.png\" alt=\"Fast2.Dev Logo\" style=\"width: 200px; height: 200px;\">",
+  "displayNameHtml": "<img src=\"https://{{ customer_main_domain }}/api/branding/logo/vertical?fallback=default\" alt=\"{{ customer|title }} logo\">",
   "notBefore": 0,
   "defaultSignatureAlgorithm": "RS256",
   "revokeRefreshToken": false,
