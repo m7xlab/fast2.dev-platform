@@ -4487,11 +4487,11 @@ class DeploymentManager:
             image_versions = service_config.get('image_versions', {})
             params['code_server_image'] = image_versions.get(
                 'code_server_image',
-                'docker.io/m7xlab/fast2dev-modeling-code-server:v4.151.0-1.3.2'
+                'docker.io/m7xlab/fast2dev-modeling-code-server:v4.151.0-1.3.3'
             )
             params['jupyterlab_image'] = image_versions.get(
                 'jupyterlab_image',
-                'docker.io/m7xlab/fast2dev-modeling-jupyterlab:v2026-12-28-1.1.3'
+                'docker.io/m7xlab/fast2dev-modeling-jupyterlab:v2026-12-28-1.1.4'
             )
             params['bi_system'] = data_config.get('bi_system') or self.state.config.get('data_bi_system', '')
             params['airflow_mcp_enabled'] = self.state.is_service_deployed("data_services", "5.0_data_orchestration")
