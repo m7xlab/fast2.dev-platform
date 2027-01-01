@@ -39,7 +39,7 @@
     },
     "2.5_services_logs": {
       "name": "Services Logs",
-      "chart_version": "22.8.2",
+      "chart_version": "22.8.3",
       "alloy_chart_version": "1.17.0",
       "namespace": "monitoring",
       "required_params": [
@@ -169,12 +169,12 @@
       ],
       "bi_systems": {
         "superset": {
-          "chart_version": "0.23.1",
+          "chart_version": "0.24.0",
           "app_version": "6.1.0"
         },
         "lightdash": {
-          "chart_version": "2.16.2294",
-          "app_version": "3.560.0"
+          "chart_version": "2.16.2296",
+          "app_version": "3.562.0"
         },
         "metabase": {
           "chart_version": "2.27.8",

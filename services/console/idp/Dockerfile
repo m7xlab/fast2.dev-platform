@@ -9,7 +9,10 @@ USER root
 COPY themes /opt/keycloak/themes/
 
 # Set the correct permissions for the new theme files
-RUN chown -R 1000:root /opt/keycloak/themes && \
+RUN v=$(sha256sum /opt/keycloak/themes/fast2dev/login/resources/css/fast2dev.css | cut -c1-12) && \
+    sed -i "s|css/fast2dev.css\$|css/fast2dev.css?v=${v}|" /opt/keycloak/themes/fast2dev/login/theme.properties && \
+    grep -q "fast2dev.css?v=${v}" /opt/keycloak/themes/fast2dev/login/theme.properties && \
+    chown -R 1000:root /opt/keycloak/themes && \
     chmod -R g+rwX /opt/keycloak/themes
 
 # Switch back to the non-root user
