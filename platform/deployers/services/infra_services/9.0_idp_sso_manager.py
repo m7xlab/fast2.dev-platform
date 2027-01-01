@@ -235,6 +235,7 @@ class IdpSsoManager:
             context = {
                 'realm_name': self.customer,
                 'customer': self.customer,
+                'customer_main_domain': self.customer_root_domain,
                 **client_configs
             }
             

@@ -100,7 +100,7 @@ RUN curl -fsSL -o /tmp/gh.tgz https://github.com/cli/cli/releases/download/v${GH
   && gh --version && glab --version && tea --version && gitea-mcp --version
 
 ARG NODE_MAJOR=26
-ARG LIGHTDASH_CLI_VERSION=3.560.0
+ARG LIGHTDASH_CLI_VERSION=3.562.0
 ARG CLAUDE_CODE_VERSION=2.1.358
 ARG CODEX_VERSION=0.180.0
 RUN curl -fsSL https://deb.nodesource.com/setup_${NODE_MAJOR}.x | bash - \

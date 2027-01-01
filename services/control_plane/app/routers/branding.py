@@ -3,14 +3,17 @@
 Lets an administrator replace the default fast2.dev logos with their own
 company logo. Two slots:
 
-  * ``vertical``    — rendered on the SPA login page (and copied into the
-                      Keycloak "HTML Display name" by the operator).
+  * ``vertical``    — rendered on the SPA login page and on the Keycloak
+                      login page (the realm "HTML Display name" points here).
   * ``horizontal``  — rendered in the app sidebar header.
 
 Fallback rules (applied server-side so the Keycloak snippet URL follows
 them too): when only one slot is uploaded it is served for BOTH slots.
 When neither is uploaded the logo endpoints 404 and the SPA renders the
-bundled fast2.dev assets (with their light / dark variants).
+bundled fast2.dev assets (with their light / dark variants). With
+``?fallback=default`` they redirect to the bundled dark-background logo
+instead, so the Keycloak login page (which points at the vertical slot)
+always has an image and follows uploads without any Keycloak change.
 
 Routes
 ------
@@ -49,7 +52,7 @@ from io import BytesIO
 from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
-from fastapi.responses import Response
+from fastapi.responses import RedirectResponse, Response
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
@@ -89,6 +92,10 @@ CACHE_UNVERSIONED = "public, max-age=60"
 CACHE_VERSIONED = "public, max-age=31536000, immutable"
 # Applied to every logo response. ``sandbox`` + ``default-src 'none'``
 # neuters script even if an SVG is opened directly as a document.
+DEFAULT_LOGOS = {
+    "vertical": "/logo-vertical-dark.png",
+    "horizontal": "/logo-horizontal-dark-bg.png",
+}
 LOGO_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox"
 
 _SVG_NS = "http://www.w3.org/2000/svg"
@@ -330,16 +337,24 @@ async def serve_logo(
     slot: Slot,
     request: Request,
     v: Optional[str] = None,
+    fallback: Optional[Literal["default"]] = None,
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     """Public: effective logo bytes for ``slot`` (with fallback).
 
     404 when no custom logo exists — the SPA then shows the bundled
-    fast2.dev assets.
+    fast2.dev assets. With ``fallback=default`` it redirects to the bundled
+    dark-background logo instead (used by the Keycloak login page).
     """
     rows = await _load_logos(db)
     source = effective_slot(slot, set(rows))
     if source is None:
+        if fallback == "default":
+            return RedirectResponse(
+                DEFAULT_LOGOS[slot],
+                status_code=307,
+                headers={"Cache-Control": CACHE_UNVERSIONED},
+            )
         raise HTTPException(status_code=404, detail="no custom logo uploaded")
     row = rows[source]
     etag = f'"{row.version}"'

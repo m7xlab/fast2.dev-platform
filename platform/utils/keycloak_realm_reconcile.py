@@ -315,11 +315,33 @@ def harden_realm(api, name: str, changes: list[str]) -> None:
         changes.append(f"realm {name} security settings {sorted(update)}")
 
 
+LEGACY_LOGO_MARKERS = ("https://fast2.dev/logo-vertical-light.png", "/api/branding/logo/vertical\"")
+
+
+def brand_realm(api, realm: dict, changes: list[str]) -> None:
+    """Point the login logo at the control plane's branding endpoint.
+
+    Replaces an empty display name, the old fast2.dev-hosted logo and the old
+    Appearance snippet (no default fallback); keeps anything else an admin set.
+    """
+    desired = realm.get("displayNameHtml")
+    if not desired:
+        return
+    current = api.realm_settings(api.realm).get("displayNameHtml") or ""
+    if current == desired:
+        return
+    if current and not any(marker in current for marker in LEGACY_LOGO_MARKERS):
+        return
+    api.update_realm_settings(api.realm, {"displayNameHtml": desired})
+    changes.append(f"realm {api.realm} login logo")
+
+
 def reconcile_realm(api, realm: dict) -> list[str]:
     """Create what ``realm`` defines but the live realm lacks. Returns a list of changes."""
     changes: list[str] = []
     harden_realm(api, "master", changes)
     harden_realm(api, api.realm, changes)
+    brand_realm(api, realm, changes)
     _reconcile_clients(api, realm.get("clients") or [], changes)
     roles = _Roles(api, realm)
     roles.ensure_all(changes)

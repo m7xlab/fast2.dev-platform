@@ -84,7 +84,7 @@
     },
     "7.0_services_monitoring": {
       "name": "Services Monitoring",
-      "chart_version": "15.7.1",
+      "chart_version": "15.9.0",
       "namespace": "monitoring",
       "required_params": [
         "user_email",
@@ -112,7 +112,7 @@
     },
     "9.0_idp_sso_manager": {
       "name": "IDP SSO Manager",
-      "chart_version": "0.24.4",
+      "chart_version": "0.24.6",
       "image_tag": "v26.8.4-1.0.2",
       "namespace": "sso-keycloak",
       "required_params": [
